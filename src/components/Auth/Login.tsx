@@ -1,0 +1,186 @@
+'use client';
+
+import Link from 'next/link';
+import { useState } from 'react';
+import { useRouter } from 'next/navigation';
+import {
+  isValidEmail,
+  normalizeEmail,
+  signInWithEmail,
+} from '@/lib/authService';
+import { ensureUser } from '@/lib/userService';
+import { useAuthStore } from '@/store/useAuthStore';
+import { toast } from '@/store/useToast';
+import { Icon } from '@/components/ui/Icon';
+
+export default function Login() {
+  const router = useRouter();
+  const setUser = useAuthStore((state) => state.setUser);
+
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [resetting, setResetting] = useState(false);
+  const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+
+  const submit = async () => {
+    if (loading) return;
+    setError('');
+    setNotice('');
+
+    if (!isValidEmail(email)) {
+      setError('Enter a valid email address.');
+      return;
+    }
+    if (!password) {
+      setError('Enter your password.');
+      return;
+    }
+
+    setLoading(true);
+    try {
+      const credential = await signInWithEmail(email, password);
+      const profile = await ensureUser(credential.user);
+      setUser(profile);
+      toast.success('Welcome back.');
+      router.replace('/posts');
+    } catch (submitError) {
+      setError(submitError instanceof Error ? submitError.message : 'Could not sign you in.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const resetPassword = async () => {
+    if (resetting) return;
+    setError('');
+    setNotice('');
+    if (!isValidEmail(email)) {
+      setError('Enter your email above, then choose "Forgot password".');
+      return;
+    }
+
+    setResetting(true);
+    try {
+      const response = await fetch('/api/auth/reset-password', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: normalizeEmail(email) }),
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.message || 'Could not send the reset email');
+      }
+
+      setNotice(`If an account uses ${normalizeEmail(email)}, a reset link is on its way.`);
+      toast.success('Password reset email sent.');
+    } catch (resetError) {
+      setError(resetError instanceof Error ? resetError.message : 'Could not send the reset email.');
+    } finally {
+      setResetting(false);
+    }
+  };
+
+  return (
+    <div>
+      <h1 className="auth-title">Sign in</h1>
+      <p className="auth-sub">Use the email and password you signed up with.</p>
+
+      <div className="auth-form">
+        <div>
+          <label className="field-label" htmlFor="email">
+            Email address
+          </label>
+          <input
+            id="email"
+            className="input"
+            type="email"
+            inputMode="email"
+            autoComplete="email"
+            placeholder="you@example.com"
+            value={email}
+            onChange={(event) => setEmail(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === 'Enter') submit();
+            }}
+            autoFocus
+          />
+        </div>
+
+        <div>
+          <label className="field-label" htmlFor="password">
+            Password
+          </label>
+          <div className="input-wrap">
+            <input
+              id="password"
+              className="input"
+              type={showPassword ? 'text' : 'password'}
+              autoComplete="current-password"
+              placeholder="Your password"
+              value={password}
+              onChange={(event) => setPassword(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter') submit();
+              }}
+            />
+            <button
+              type="button"
+              className="input-action"
+              onClick={() => setShowPassword((value) => !value)}
+              aria-label={showPassword ? 'Hide password' : 'Show password'}
+              tabIndex={-1}
+            >
+              <Icon name={showPassword ? 'eye-off' : 'eye'} size={17} />
+            </button>
+          </div>
+        </div>
+
+        {error ? (
+          <div className="error-banner" role="alert">
+            <Icon name="alert" size={15} />
+            <span>{error}</span>
+          </div>
+        ) : null}
+
+        {notice ? (
+          <div className="notice-banner" role="status">
+            <Icon name="check" size={15} />
+            <span>{notice}</span>
+          </div>
+        ) : null}
+
+        <button type="button" className="btn btn-primary" onClick={submit} disabled={loading}>
+          {loading ? (
+            <>
+              <span className="spinner" /> Signing in…
+            </>
+          ) : (
+            <>
+              Sign in
+              <Icon name="arrow-up" size={16} style={{ transform: 'rotate(45deg)' }} />
+            </>
+          )}
+        </button>
+
+        <div className="auth-links">
+          <button type="button" className="link-btn" onClick={resetPassword} disabled={resetting || loading}>
+            {resetting ? 'Sending…' : 'Forgot password?'}
+          </button>
+          <Link href="/auth/signup" className="link-btn">
+            Create an account
+          </Link>
+        </div>
+      </div>
+
+      <p className="auth-legal">
+        Passwords are handled by Supabase Authentication and are never stored in this app. Your email signs you in,
+        your username is how people find and mention you on Safe Conn.
+      </p>
+    </div>
+  );
+}

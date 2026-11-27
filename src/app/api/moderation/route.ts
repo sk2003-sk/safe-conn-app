@@ -1,0 +1,99 @@
+import { NextRequest, NextResponse } from 'next/server';
+import OpenAI from 'openai';
+import { localModeration } from '@/lib/moderationFallback';
+
+const CATEGORY_LABELS: Record<string, string> = {
+  harassment: 'Harassment',
+  'harassment/threatening': 'Threatening harassment',
+  hate: 'Hate speech',
+  'hate/threatening': 'Hateful threats',
+  illicit: 'Illegal activity',
+  'illicit/violent': 'Violent illegal activity',
+  'self-harm': 'Self-harm',
+  'self-harm/intent': 'Self-harm intent',
+  'self-harm/instructions': 'Self-harm instructions',
+  sexual: 'Sexual content',
+  'sexual/minors': 'Sexual content involving minors',
+  violence: 'Violence',
+  'violence/graphic': 'Graphic violence',
+};
+
+const MAX_TEXT = 4000;
+const MAX_IMAGE_CHARS = 8 * 1024 * 1024;
+
+let keyRejected = false;
+
+function labelFor(category: string) {
+  if (CATEGORY_LABELS[category]) return CATEGORY_LABELS[category];
+  const cleaned = category.replace(/[/_]/g, ' ');
+  return cleaned.charAt(0).toUpperCase() + cleaned.slice(1);
+}
+
+function apiKey() {
+  return process.env.OPENAI_API_KEY || '';
+}
+
+export async function POST(req: NextRequest) {
+  const key = apiKey();
+
+  let body: { text?: unknown; imageDataUrl?: unknown };
+  try {
+    body = await req.json();
+  } catch {
+    return NextResponse.json({ message: 'Invalid request body.' }, { status: 400 });
+  }
+
+  const text = typeof body.text === 'string' ? body.text.slice(0, MAX_TEXT).trim() : '';
+  const imageDataUrl = typeof body.imageDataUrl === 'string' ? body.imageDataUrl : '';
+
+  if (!text && !imageDataUrl) {
+    return NextResponse.json({ message: 'Nothing to check.' }, { status: 400 });
+  }
+  if (imageDataUrl && imageDataUrl.length > MAX_IMAGE_CHARS) {
+    return NextResponse.json({ message: 'That image is too large to scan. Use a file under 6 MB.' }, { status: 413 });
+  }
+  if (imageDataUrl && !imageDataUrl.startsWith('data:image/')) {
+    return NextResponse.json({ message: 'Unsupported image payload.' }, { status: 400 });
+  }
+
+  const input: Array<{ type: 'text'; text: string } | { type: 'image_url'; image_url: { url: string } }> = [];
+  if (text) input.push({ type: 'text', text });
+  if (imageDataUrl) input.push({ type: 'image_url', image_url: { url: imageDataUrl } });
+
+  if (key && !keyRejected) {
+    try {
+      const openai = new OpenAI({ apiKey: key });
+      // omni-moderation-latest is multimodal and free of charge.
+      const result = await openai.moderations.create({
+        model: 'omni-moderation-latest',
+        input: input as never,
+      });
+
+      const first = result.results[0];
+      const flaggedCategories = Object.entries(first?.categories || {})
+        .filter(([, isFlagged]) => Boolean(isFlagged))
+        .map(([category]) => labelFor(category));
+
+      return NextResponse.json({
+        flagged: Boolean(first?.flagged),
+        reasons: flaggedCategories,
+        provider: 'openai',
+      });
+    } catch (error) {
+      const status = (error as { status?: number }).status;
+      if (status === 401 || status === 403) {
+        keyRejected = true;
+        console.warn('OpenAI key was rejected; using offline moderation from now on.');
+      } else {
+        console.warn('OpenAI moderation unavailable; using offline moderation.', error);
+      }
+    }
+  }
+
+  const local = localModeration(text);
+  return NextResponse.json({
+    flagged: local.flagged,
+    reasons: local.reasons,
+    provider: 'local',
+  });
+}

@@ -1,0 +1,93 @@
+# Safe Conn
+
+A private, AI-protected social app built with Next.js 15 (App Router), React 19, TypeScript, SCSS, and Supabase (Postgres, Auth, Storage, Realtime). It has an Instagram-style feed with stories, realtime two-way messaging, notifications, and profiles.
+
+## What works
+
+- Two-step signup like Instagram: email/password/birthday, then username, full name, and optional profile photo
+- Email + password sign-in with password reset and session persistence across reloads
+- Usernames with live availability checking, editable bio, and profile photos
+- Follow and unfollow people, with followers/following lists and follow notifications
+- Home feed built from the people you follow, with suggestions when you are new
+- Explore page with people search and a photo grid; tap a photo for its own post page
+- Posts, likes, comments, 24-hour stories, and a profile grid of your own posts
+- Realtime two-way chat: both participants see new messages immediately
+- Notifications for likes, comments, follows, and new messages, linking to the right place
+- Delete your own posts from the post menu
+- Image previews before publishing a post or story
+- AI moderation on messages, captions, comments, and images (OpenAI or offline fallback)
+- Data persistence everywhere: Postgres stores everything, and every list (feed, chats, notifications, follows) updates live over Supabase Realtime
+
+## 1. Create your own Supabase project
+
+1. Go to https://supabase.com/dashboard and sign in (or sign up free).
+2. Click **New project**. Pick a name, a region close to you, and the **Free** plan.
+3. Save the **Database Password** in your password manager — you will not need it in the app, but keep it.
+4. When the project finishes provisioning, click **Connect → App Frameworks → Next.js** and copy the **Project URL** and **Publishable key** (`sb_publishable_...`). They are also under **Project Settings → API Keys**. Never use the secret key in this app.
+
+## 2. Run the database schema
+
+1. In the dashboard open **SQL Editor → New query**.
+2. Copy everything from [db/schema.sql](./db/schema.sql) and click **Run** (or press Cmd/Ctrl + Enter).
+
+This creates the tables (`profiles`, `posts`, `post_likes`, `post_comments`, `follows`, `stories`, `chats`, `messages`, `notifications`), enables Row Level Security with policies, adds the tables to the realtime publication, and creates a public `media` storage bucket with a 50 MB file limit. Uploads are only allowed inside each user's own folder.
+
+## 3. Turn off email confirmation
+
+Supabase asks new users to confirm their email by default, which breaks the instant-signup flow this app uses.
+
+1. Open **Authentication → Sign In / Providers → Email**.
+2. Switch **Confirm email** off and save.
+
+## 4. Configure environment variables
+
+```bash
+cp .env.example .env.local
+```
+
+Fill in the two `NEXT_PUBLIC_SUPABASE_*` values from step 1. Optionally set `OPENAI_API_KEY` (server-only — never prefix it with `NEXT_PUBLIC_`); without it the app uses built-in offline moderation.
+
+### Videos over 50 MB
+
+Supabase Free rejects any single file over 50 MB, and phone videos often exceed that. Set the two optional Cloudinary values so larger uploads skip Supabase and go straight to your own Cloudinary account (Free plan: 25 GB storage, videos up to 100 MB per file). Photos always stay on Supabase — they are compressed in the browser first, so size is never a problem there.
+
+1. Create a free account at https://cloudinary.com/users/register_free
+2. Open **Settings (gear) → Upload → Upload presets → Add upload preset**.
+3. Name it e.g. `safeconn`, set **Signing Mode = Unsigned**, save.
+4. Copy the **Cloud name** from the Cloudinary **Dashboard** home page.
+5. Add to `.env.local`:
+
+```bash
+NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME=your-cloud-name
+NEXT_PUBLIC_CLOUDINARY_UPLOAD_PRESET=safeconn
+```
+
+Without those two values, uploads over 50 MB are refused with a message telling you they are missing.
+
+## 5. Run locally
+
+```bash
+npm install
+npm run dev
+```
+
+Open http://localhost:3000, create an account through the signup wizard, and keep a second browser (or private window) signed in as another account. From either account, search on Explore, open a profile, follow it, then test realtime chat and notifications.
+
+## 6. Deploy to Vercel
+
+1. Push this repository to GitHub.
+2. On https://vercel.com, **Add New → Project** and import the repo.
+3. Add the same environment variables from `.env.local` in **Settings → Environment Variables** (Production, Preview, and Development).
+4. Click **Deploy**. Vercel detects Next.js automatically.
+
+In Supabase, set **Authentication → URL Configuration → Site URL** to your Vercel domain and add it under **Redirect URLs** so password-reset emails return to your app.
+
+## Scripts
+
+```bash
+npm run dev      # development server
+npm run lint     # ESLint
+npx tsc --noEmit # type check
+npm run build    # production build
+npm start        # serve the production build
+```

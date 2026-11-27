@@ -1,0 +1,234 @@
+'use client';
+
+import Link from 'next/link';
+import { useEffect, useState } from 'react';
+import { useRouter } from 'next/navigation';
+import { MIN_PASSWORD_LENGTH, isValidPassword, updatePassword } from '@/lib/authService';
+import { supabase } from '@/lib/supabase';
+import { toast } from '@/store/useToast';
+import { Icon } from '@/components/ui/Icon';
+import { Logo } from '@/components/ui/Logo';
+
+type Phase = 'checking' | 'invalid' | 'ready';
+
+export default function ResetPasswordPage() {
+  const router = useRouter();
+
+  const [phase, setPhase] = useState<Phase>('checking');
+  const [password, setPassword] = useState('');
+  const [confirm, setConfirm] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    let active = true;
+
+    const hashParams = new URLSearchParams(window.location.hash.replace(/^#/, ''));
+    const queryParams = new URLSearchParams(window.location.search);
+    const linkError = hashParams.get('error_code') || queryParams.get('error_code');
+    if (linkError) {
+      setPhase('invalid');
+      return;
+    }
+
+    const { data: subscription } = supabase.auth.onAuthStateChange((event, session) => {
+      if (!active) return;
+      if (event === 'PASSWORD_RECOVERY' || session) setPhase('ready');
+    });
+
+    void supabase.auth.getSession().then(({ data }) => {
+      if (active && data.session) setPhase('ready');
+    });
+
+    const timer = setTimeout(() => {
+      if (active) setPhase((current) => (current === 'checking' ? 'invalid' : current));
+    }, 5000);
+
+    return () => {
+      active = false;
+      clearTimeout(timer);
+      subscription.subscription.unsubscribe();
+    };
+  }, []);
+
+  const save = async () => {
+    if (saving) return;
+    setError('');
+
+    if (!isValidPassword(password)) {
+      setError(`Use at least ${MIN_PASSWORD_LENGTH} characters for your password.`);
+      return;
+    }
+    if (password !== confirm) {
+      setError('The two passwords do not match.');
+      return;
+    }
+
+    setSaving(true);
+    try {
+      await updatePassword(password);
+      toast.success('Password updated. You are signed in.');
+      router.replace('/posts');
+    } catch (saveError) {
+      setError(saveError instanceof Error ? saveError.message : 'Could not update your password.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <div className="auth-page">
+      <section className="auth-art" aria-hidden="true">
+        <div className="brand">
+          <Logo size={38} />
+          <div>
+            <div className="brand-name">Safe Conn</div>
+            <div className="brand-sub">AI protected social</div>
+          </div>
+        </div>
+
+        <div className="auth-headline">
+          <h1>
+            Back into your
+            <br />
+            <span className="gradient-text">safe space.</span>
+          </h1>
+          <p>
+            Choose a new password and you are straight back in — your chats, posts, and stories stay exactly where
+            you left them.
+          </p>
+        </div>
+
+        <ul className="auth-features">
+          <li className="auth-feature">
+            <span className="auth-feature-icon">
+              <Icon name="lock" size={15} />
+            </span>
+            Reset links are single-use and expire after a short time.
+          </li>
+          <li className="auth-feature">
+            <span className="auth-feature-icon">
+              <Icon name="shield" size={15} />
+            </span>
+            Passwords are handled by Supabase Authentication, never stored in this app.
+          </li>
+        </ul>
+      </section>
+
+      <section className="auth-panel">
+        <div className="auth-card">
+          <div className="auth-card-brand">
+            <Logo size={32} />
+            <span className="brand-name">Safe Conn</span>
+          </div>
+
+          <h1 className="auth-title">Set a new password</h1>
+          <p className="auth-sub">
+            {phase === 'invalid'
+              ? 'This reset link is invalid or has expired.'
+              : 'Pick a new password for your account.'}
+          </p>
+
+          {phase === 'invalid' ? (
+            <div className="auth-form">
+              <div className="error-banner" role="alert">
+                <Icon name="alert" size={15} />
+                <span>
+                  Request a fresh link from the sign-in page — open it from the same device and within the hour.
+                </span>
+              </div>
+              <Link href="/auth/login" className="btn btn-primary">
+                Back to sign in
+                <Icon name="arrow-up" size={16} style={{ transform: 'rotate(45deg)' }} />
+              </Link>
+            </div>
+          ) : phase === 'checking' ? (
+            <div className="auth-form">
+              <p className="hint">
+                <span className="spinner dark" /> Checking your reset link…
+              </p>
+            </div>
+          ) : (
+            <div className="auth-form">
+              <div>
+                <label className="field-label" htmlFor="reset-password">
+                  New password
+                </label>
+                <div className="input-wrap">
+                  <input
+                    id="reset-password"
+                    className="input"
+                    type={showPassword ? 'text' : 'password'}
+                    autoComplete="new-password"
+                    placeholder={`At least ${MIN_PASSWORD_LENGTH} characters`}
+                    value={password}
+                    onChange={(event) => setPassword(event.target.value)}
+                    autoFocus
+                  />
+                  <button
+                    type="button"
+                    className="input-action"
+                    onClick={() => setShowPassword((value) => !value)}
+                    aria-label={showPassword ? 'Hide password' : 'Show password'}
+                    tabIndex={-1}
+                  >
+                    <Icon name={showPassword ? 'eye-off' : 'eye'} size={17} />
+                  </button>
+                </div>
+              </div>
+
+              <div>
+                <label className="field-label" htmlFor="reset-confirm">
+                  Confirm password
+                </label>
+                <input
+                  id="reset-confirm"
+                  className="input"
+                  type={showPassword ? 'text' : 'password'}
+                  autoComplete="new-password"
+                  placeholder="Repeat the password"
+                  value={confirm}
+                  onChange={(event) => setConfirm(event.target.value)}
+                  onKeyDown={(event) => {
+                    if (event.key === 'Enter') save();
+                  }}
+                />
+              </div>
+
+              {error ? (
+                <div className="error-banner" role="alert">
+                  <Icon name="alert" size={15} />
+                  <span>{error}</span>
+                </div>
+              ) : null}
+
+              <button type="button" className="btn btn-primary" onClick={save} disabled={saving}>
+                {saving ? (
+                  <>
+                    <span className="spinner" /> Saving…
+                  </>
+                ) : (
+                  <>
+                    Save new password
+                    <Icon name="arrow-up" size={16} style={{ transform: 'rotate(45deg)' }} />
+                  </>
+                )}
+              </button>
+
+              <div className="auth-links">
+                <Link href="/auth/login" className="link-btn">
+                  Back to sign in
+                </Link>
+              </div>
+            </div>
+          )}
+
+          <p className="auth-legal">
+            After saving, your new password works immediately on this device and anywhere else you sign in.
+          </p>
+        </div>
+      </section>
+    </div>
+  );
+}

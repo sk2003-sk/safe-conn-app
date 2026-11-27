@@ -1,0 +1,195 @@
+import { supabase, type AuthUser } from './supabase';
+import type { UserProfile } from '@/types';
+
+const profileCache = new Map<string, UserProfile | null>();
+
+const defaultName = (uid: string) => `User_${uid.slice(-4)}`;
+
+export type ProfileUpdates = Partial<
+  Pick<UserProfile, 'name' | 'username' | 'bio' | 'avatarUrl' | 'birthday'>
+>;
+
+export interface PendingSignupProfile {
+  name: string;
+  birthday?: string;
+}
+
+// The auth listener can run before the signup form finishes writing the
+// profile. This carries the chosen details across that race.
+let pendingSignupProfile: PendingSignupProfile | null = null;
+
+export function queueSignupProfile(profile: PendingSignupProfile) {
+  pendingSignupProfile = profile;
+}
+
+function takePendingSignupProfile() {
+  const pending = pendingSignupProfile;
+  pendingSignupProfile = null;
+  return pending;
+}
+
+interface ProfileRow {
+  id: string;
+  email: string | null;
+  name: string;
+  username: string | null;
+  bio: string | null;
+  avatar_url: string | null;
+  birthday: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+function mapProfile(row: ProfileRow): UserProfile {
+  return {
+    uid: row.id,
+    name: row.name,
+    username: row.username ?? undefined,
+    bio: row.bio ?? undefined,
+    avatarUrl: row.avatar_url,
+    birthday: row.birthday ?? undefined,
+    email: row.email ?? undefined,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+  };
+}
+
+function columnsFromUpdates(updates: ProfileUpdates & { email?: string }) {
+  const patch: Record<string, string | null> = {};
+  if (updates.email !== undefined) patch.email = updates.email;
+  if (updates.name !== undefined) patch.name = updates.name;
+  if (updates.username !== undefined) patch.username = updates.username ?? null;
+  if (updates.bio !== undefined) patch.bio = updates.bio ?? null;
+  if (updates.avatarUrl !== undefined) patch.avatar_url = updates.avatarUrl ?? null;
+  if (updates.birthday !== undefined) patch.birthday = updates.birthday ?? null;
+  return patch;
+}
+
+export async function createUser(uid: string, name: string, email: string, extras: ProfileUpdates = {}) {
+  const now = new Date().toISOString();
+  const row = {
+    id: uid,
+    name,
+    email,
+    ...columnsFromUpdates(extras),
+    created_at: now,
+    updated_at: now,
+  };
+  const { error } = await supabase.from('profiles').upsert(row, { onConflict: 'id' });
+  if (error) throw new Error(error.message);
+  const profile: UserProfile = {
+    uid,
+    name,
+    email,
+    createdAt: now,
+    updatedAt: now,
+    ...extras,
+  };
+  profileCache.set(uid, profile);
+  return profile;
+}
+
+export async function getUser(uid: string): Promise<UserProfile | null> {
+  if (profileCache.has(uid)) return profileCache.get(uid) ?? null;
+  const { data, error } = await supabase.from('profiles').select('*').eq('id', uid).maybeSingle();
+  if (error) throw new Error(error.message);
+  const profile = data ? mapProfile(data as ProfileRow) : null;
+  profileCache.set(uid, profile);
+  return profile;
+}
+
+export async function getUserByUsername(username: string): Promise<UserProfile | null> {
+  const name = username.trim().toLowerCase().replace(/^@+/, '');
+  if (!name) return null;
+  const { data, error } = await supabase
+    .from('profiles')
+    .select('*')
+    .ilike('username', name)
+    .limit(1)
+    .maybeSingle();
+  if (error) throw new Error(error.message);
+  if (!data) return null;
+  const profile = mapProfile(data as ProfileRow);
+  profileCache.set(profile.uid, profile);
+  return profile;
+}
+
+export async function ensureUser(authUser: AuthUser) {
+  const pending = takePendingSignupProfile();
+  const existing = await getUser(authUser.uid);
+  const email = authUser.email || '';
+
+  if (existing) {
+    const patch: ProfileUpdates & { email?: string } = {};
+    if (email && existing.email !== email) patch.email = email;
+    if (pending) {
+      patch.name = pending.name;
+      if (pending.birthday) patch.birthday = pending.birthday;
+    }
+    if (Object.keys(patch).length === 0) return existing;
+
+    const updated = await updateUser(authUser.uid, patch);
+    return updated ?? existing;
+  }
+
+  return createUser(authUser.uid, pending?.name || defaultName(authUser.uid), email, {
+    birthday: pending?.birthday,
+  });
+}
+
+export async function updateUser(uid: string, updates: ProfileUpdates & { email?: string }) {
+  const patch = { ...columnsFromUpdates(updates), updated_at: new Date().toISOString() };
+  const { error } = await supabase.from('profiles').update(patch).eq('id', uid);
+  if (error) {
+    if (error.code === '23505') throw new Error('That username is taken. Try another one.');
+    throw new Error(error.message);
+  }
+  profileCache.delete(uid);
+  return getUser(uid);
+}
+
+export async function listUsers(excludeUid: string, max = 50) {
+  const { data, error } = await supabase
+    .from('profiles')
+    .select('*')
+    .neq('id', excludeUid)
+    .order('created_at', { ascending: false })
+    .limit(max);
+  if (error) throw new Error(error.message);
+  return (data as ProfileRow[]).map(mapProfile);
+}
+
+export async function searchUsers(term: string, excludeUid: string) {
+  const needle = term.trim().toLowerCase().replace(/^@+/, '');
+  if (!needle) return [];
+  const { data, error } = await supabase
+    .from('profiles')
+    .select('*')
+    .neq('id', excludeUid)
+    .limit(500);
+  if (error) throw new Error(error.message);
+
+  return (data as ProfileRow[])
+    .map(mapProfile)
+    .filter((profile) => {
+      const contact = (profile.email || profile.phoneNumber || '').toLowerCase();
+      const name = (profile.name || '').toLowerCase();
+      const username = (profile.username || '').toLowerCase();
+      return username.includes(needle) || name.includes(needle) || contact.includes(needle);
+    })
+    .sort((a, b) => {
+      const score = (profile: UserProfile) => {
+        const username = (profile.username || '').toLowerCase();
+        const name = (profile.name || '').toLowerCase();
+        if (username === needle || name === needle) return 0;
+        if (username.startsWith(needle) || name.startsWith(needle)) return 1;
+        return 2;
+      };
+      return score(a) - score(b);
+    })
+    .slice(0, 20);
+}
+
+export function primeProfile(profile: UserProfile | null) {
+  if (profile) profileCache.set(profile.uid, profile);
+}

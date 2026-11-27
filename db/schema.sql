@@ -1,0 +1,393 @@
+-- Safe Conn — Supabase schema
+-- Paste this whole file into the Supabase dashboard: SQL Editor -> New query -> Run.
+
+-- ---------------------------------------------------------------- tables
+
+create table if not exists public.profiles (
+  id uuid primary key references auth.users (id) on delete cascade,
+  email text,
+  name text not null,
+  username text,
+  bio text,
+  avatar_url text,
+  birthday text,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create unique index if not exists profiles_username_key
+  on public.profiles (lower(username));
+
+create table if not exists public.posts (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references public.profiles (id) on delete cascade,
+  caption text not null default '',
+  file_url text,
+  file_type text,
+  created_at timestamptz not null default now()
+);
+
+create index if not exists posts_created_idx on public.posts (created_at desc);
+create index if not exists posts_user_idx on public.posts (user_id);
+
+create table if not exists public.post_likes (
+  post_id uuid not null references public.posts (id) on delete cascade,
+  user_id uuid not null references public.profiles (id) on delete cascade,
+  created_at timestamptz not null default now(),
+  primary key (post_id, user_id)
+);
+
+create table if not exists public.post_comments (
+  id uuid primary key default gen_random_uuid(),
+  post_id uuid not null references public.posts (id) on delete cascade,
+  user_id uuid not null references public.profiles (id) on delete cascade,
+  body text not null,
+  created_at timestamptz not null default now()
+);
+
+create index if not exists post_comments_post_idx
+  on public.post_comments (post_id, created_at);
+
+create table if not exists public.follows (
+  follower_id uuid not null references public.profiles (id) on delete cascade,
+  following_id uuid not null references public.profiles (id) on delete cascade,
+  created_at timestamptz not null default now(),
+  primary key (follower_id, following_id),
+  check (follower_id <> following_id)
+);
+
+create table if not exists public.stories (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references public.profiles (id) on delete cascade,
+  file_url text not null,
+  file_type text not null,
+  created_at timestamptz not null default now()
+);
+
+create index if not exists stories_created_idx on public.stories (created_at desc);
+
+create table if not exists public.chats (
+  id uuid primary key default gen_random_uuid(),
+  participants uuid[] not null,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  check (array_length(participants, 1) >= 2)
+);
+
+create index if not exists chats_participants_idx
+  on public.chats using gin (participants);
+
+create table if not exists public.messages (
+  id uuid primary key default gen_random_uuid(),
+  chat_id uuid not null references public.chats (id) on delete cascade,
+  sender_id uuid not null references public.profiles (id) on delete cascade,
+  content text not null default '',
+  file_url text,
+  file_type text,
+  ai_response jsonb,
+  created_at timestamptz not null default now()
+);
+
+create index if not exists messages_chat_idx on public.messages (chat_id, created_at);
+
+create table if not exists public.notifications (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references public.profiles (id) on delete cascade,
+  type text not null,
+  content text not null,
+  post_id uuid,
+  chat_id uuid,
+  username text,
+  created_at timestamptz not null default now()
+);
+
+create index if not exists notifications_user_idx
+  on public.notifications (user_id, created_at desc);
+
+-- ---------------------------------------------------------------- helpers
+
+-- Username checks need to work before the visitor has an account (signup step 2).
+create or replace function public.username_taken(candidate text)
+returns boolean
+language sql
+security definer
+set search_path = public
+stable
+as $$
+  select exists (
+    select 1 from public.profiles
+    where lower(username) = lower(trim(candidate))
+  );
+$$;
+
+revoke all on function public.username_taken(text) from public;
+grant execute on function public.username_taken(text) to anon, authenticated;
+
+-- Atomically claim a username for the signed-in user.
+create or replace function public.reserve_username(candidate text)
+returns text
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  uid uuid := auth.uid();
+  holder uuid;
+  cleaned text := lower(trim(both '@' from candidate));
+begin
+  if uid is null then
+    raise exception 'You must be signed in to choose a username.';
+  end if;
+  if cleaned !~ '^[a-z0-9._]{3,24}$' then
+    raise exception 'Usernames use 3-24 letters, numbers, periods, or underscores.';
+  end if;
+
+  select id into holder
+  from public.profiles
+  where lower(username) = cleaned
+  limit 1;
+
+  if holder is not null and holder <> uid then
+    raise exception 'That username is taken. Try another one.';
+  end if;
+
+  insert into public.profiles (id, email, name, username)
+  values (
+    uid,
+    auth.jwt() ->> 'email',
+    coalesce(auth.jwt() ->> 'email', 'Member'),
+    cleaned
+  )
+  on conflict (id) do update
+    set username = excluded.username,
+        updated_at = now();
+
+  return cleaned;
+end;
+$$;
+
+revoke all on function public.reserve_username(text) from public;
+grant execute on function public.reserve_username(text) to authenticated;
+
+create or replace function public.is_chat_participant(cid uuid)
+returns boolean
+language sql
+security definer
+set search_path = public
+stable
+as $$
+  select exists (
+    select 1 from public.chats
+    where id = cid and auth.uid() = any (participants)
+  );
+$$;
+
+revoke all on function public.is_chat_participant(uuid) from public;
+grant execute on function public.is_chat_participant(uuid) to authenticated;
+
+-- ---------------------------------------------------------------- row level security
+
+alter table public.profiles enable row level security;
+alter table public.posts enable row level security;
+alter table public.post_likes enable row level security;
+alter table public.post_comments enable row level security;
+alter table public.follows enable row level security;
+alter table public.stories enable row level security;
+alter table public.chats enable row level security;
+alter table public.messages enable row level security;
+alter table public.notifications enable row level security;
+
+drop policy if exists "profiles read" on public.profiles;
+create policy "profiles read" on public.profiles
+  for select to authenticated using (true);
+
+drop policy if exists "profiles insert own" on public.profiles;
+create policy "profiles insert own" on public.profiles
+  for insert to authenticated with check (auth.uid() = id);
+
+drop policy if exists "profiles update own" on public.profiles;
+create policy "profiles update own" on public.profiles
+  for update to authenticated using (auth.uid() = id) with check (auth.uid() = id);
+
+drop policy if exists "posts read" on public.posts;
+create policy "posts read" on public.posts
+  for select to authenticated using (true);
+
+drop policy if exists "posts insert own" on public.posts;
+create policy "posts insert own" on public.posts
+  for insert to authenticated with check (auth.uid() = user_id);
+
+drop policy if exists "posts update own" on public.posts;
+create policy "posts update own" on public.posts
+  for update to authenticated using (auth.uid() = user_id) with check (auth.uid() = user_id);
+
+drop policy if exists "posts delete own" on public.posts;
+create policy "posts delete own" on public.posts
+  for delete to authenticated using (auth.uid() = user_id);
+
+drop policy if exists "likes read" on public.post_likes;
+create policy "likes read" on public.post_likes
+  for select to authenticated using (true);
+
+drop policy if exists "likes insert own" on public.post_likes;
+create policy "likes insert own" on public.post_likes
+  for insert to authenticated with check (auth.uid() = user_id);
+
+drop policy if exists "likes delete own" on public.post_likes;
+create policy "likes delete own" on public.post_likes
+  for delete to authenticated using (auth.uid() = user_id);
+
+drop policy if exists "comments read" on public.post_comments;
+create policy "comments read" on public.post_comments
+  for select to authenticated using (true);
+
+drop policy if exists "comments insert own" on public.post_comments;
+create policy "comments insert own" on public.post_comments
+  for insert to authenticated with check (auth.uid() = user_id);
+
+drop policy if exists "comments delete own" on public.post_comments;
+create policy "comments delete own" on public.post_comments
+  for delete to authenticated using (auth.uid() = user_id);
+
+drop policy if exists "follows read" on public.follows;
+create policy "follows read" on public.follows
+  for select to authenticated using (true);
+
+drop policy if exists "follows insert own" on public.follows;
+create policy "follows insert own" on public.follows
+  for insert to authenticated with check (auth.uid() = follower_id);
+
+drop policy if exists "follows delete own" on public.follows;
+create policy "follows delete own" on public.follows
+  for delete to authenticated using (auth.uid() = follower_id);
+
+drop policy if exists "stories read" on public.stories;
+create policy "stories read" on public.stories
+  for select to authenticated using (true);
+
+drop policy if exists "stories insert own" on public.stories;
+create policy "stories insert own" on public.stories
+  for insert to authenticated with check (auth.uid() = user_id);
+
+drop policy if exists "stories delete own" on public.stories;
+create policy "stories delete own" on public.stories
+  for delete to authenticated using (auth.uid() = user_id);
+
+drop policy if exists "chats read participant" on public.chats;
+create policy "chats read participant" on public.chats
+  for select to authenticated using (auth.uid() = any (participants));
+
+drop policy if exists "chats insert participant" on public.chats;
+create policy "chats insert participant" on public.chats
+  for insert to authenticated with check (auth.uid() = any (participants));
+
+drop policy if exists "chats update participant" on public.chats;
+create policy "chats update participant" on public.chats
+  for update to authenticated using (auth.uid() = any (participants));
+
+drop policy if exists "messages read participant" on public.messages;
+create policy "messages read participant" on public.messages
+  for select to authenticated using (public.is_chat_participant(chat_id));
+
+drop policy if exists "messages insert own" on public.messages;
+create policy "messages insert own" on public.messages
+  for insert to authenticated
+  with check (auth.uid() = sender_id and public.is_chat_participant(chat_id));
+
+drop policy if exists "notifications read own" on public.notifications;
+create policy "notifications read own" on public.notifications
+  for select to authenticated using (auth.uid() = user_id);
+
+drop policy if exists "notifications insert any" on public.notifications;
+create policy "notifications insert any" on public.notifications
+  for insert to authenticated with check (true);
+
+drop policy if exists "notifications delete own" on public.notifications;
+create policy "notifications delete own" on public.notifications
+  for delete to authenticated using (auth.uid() = user_id);
+
+-- ---------------------------------------------------------------- grants
+
+grant usage on schema public to anon, authenticated;
+
+grant select, insert, update, delete on
+  public.profiles,
+  public.posts,
+  public.post_likes,
+  public.post_comments,
+  public.follows,
+  public.stories,
+  public.chats,
+  public.messages,
+  public.notifications
+to authenticated;
+
+-- ---------------------------------------------------------------- realtime
+
+do $$ begin
+  alter publication supabase_realtime add table public.posts;
+exception when duplicate_object then null; end $$;
+
+do $$ begin
+  alter publication supabase_realtime add table public.post_likes;
+exception when duplicate_object then null; end $$;
+
+do $$ begin
+  alter publication supabase_realtime add table public.post_comments;
+exception when duplicate_object then null; end $$;
+
+do $$ begin
+  alter publication supabase_realtime add table public.follows;
+exception when duplicate_object then null; end $$;
+
+do $$ begin
+  alter publication supabase_realtime add table public.stories;
+exception when duplicate_object then null; end $$;
+
+do $$ begin
+  alter publication supabase_realtime add table public.chats;
+exception when duplicate_object then null; end $$;
+
+do $$ begin
+  alter publication supabase_realtime add table public.messages;
+exception when duplicate_object then null; end $$;
+
+do $$ begin
+  alter publication supabase_realtime add table public.notifications;
+exception when duplicate_object then null; end $$;
+
+-- ---------------------------------------------------------------- storage
+
+insert into storage.buckets (id, name, public, file_size_limit)
+values ('media', 'media', true, 52428800)
+on conflict (id) do update
+  set public = excluded.public,
+      file_size_limit = excluded.file_size_limit;
+
+drop policy if exists "media public read" on storage.objects;
+create policy "media public read" on storage.objects
+  for select using (bucket_id = 'media');
+
+drop policy if exists "media insert own folder" on storage.objects;
+create policy "media insert own folder" on storage.objects
+  for insert to authenticated
+  with check (
+    bucket_id = 'media'
+    and (storage.foldername(name))[1] = auth.uid()::text
+  );
+
+drop policy if exists "media update own folder" on storage.objects;
+create policy "media update own folder" on storage.objects
+  for update to authenticated
+  using (
+    bucket_id = 'media'
+    and (storage.foldername(name))[1] = auth.uid()::text
+  );
+
+drop policy if exists "media delete own folder" on storage.objects;
+create policy "media delete own folder" on storage.objects
+  for delete to authenticated
+  using (
+    bucket_id = 'media'
+    and (storage.foldername(name))[1] = auth.uid()::text
+  );

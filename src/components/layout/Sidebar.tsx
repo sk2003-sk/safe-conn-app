@@ -1,0 +1,88 @@
+'use client';
+
+import Link from 'next/link';
+import { usePathname, useRouter } from 'next/navigation';
+import { signOutUser } from '@/lib/authService';
+import { useAuthStore } from '@/store/useAuthStore';
+import { useCreateUI } from '@/contexts/CreateContext';
+import { Avatar } from '@/components/ui/Avatar';
+import { Icon, type IconName } from '@/components/ui/Icon';
+import { Logo } from '@/components/ui/Logo';
+
+const NAV: Array<{ href: string; label: string; icon: IconName }> = [
+  { href: '/posts', label: 'Home', icon: 'home' },
+  { href: '/explore', label: 'Explore', icon: 'search' },
+  { href: '/stories', label: 'Stories', icon: 'image' },
+  { href: '/chat', label: 'Messages', icon: 'chat' },
+  { href: '/notifications', label: 'Notifications', icon: 'bell' },
+];
+
+export function Sidebar() {
+  const pathname = usePathname();
+  const router = useRouter();
+  const user = useAuthStore((state) => state.user);
+  const logout = useAuthStore((state) => state.logout);
+  const { openCreate } = useCreateUI();
+
+  const handleLogout = async () => {
+    try {
+      await signOutUser();
+    } catch (error) {
+      console.error('Sign out failed', error);
+    }
+    logout();
+    router.replace('/auth/login');
+  };
+
+  const isActive = (href: string) => pathname === href || pathname.startsWith(`${href}/`);
+
+  return (
+    <aside className="side" aria-label="Navigation">
+      <Link href="/posts" className="brand">
+        <Logo size={32} />
+        <span className="brand-name">Safe Conn</span>
+      </Link>
+
+      <nav className="side-nav">
+        {NAV.map((item) => (
+          <Link
+            key={item.href}
+            href={item.href}
+            className={`nav-link${isActive(item.href) ? ' active' : ''}`}
+          >
+            <span className="nav-icon">
+              <Icon name={item.icon} size={21} />
+            </span>
+            {item.label}
+          </Link>
+        ))}
+
+        <button type="button" className="nav-link" onClick={() => openCreate('post')}>
+          <span className="nav-icon">
+            <Icon name="plus" size={21} />
+          </span>
+          Create
+        </button>
+
+        <Link
+          href={`/profile/${user?.username || 'me'}`}
+          className={`nav-link${isActive('/profile') ? ' active' : ''}`}
+        >
+          <span className="nav-icon nav-avatar">
+            <Avatar name={user?.name || 'Member'} size={24} src={user?.avatarUrl} />
+          </span>
+          Profile
+        </Link>
+      </nav>
+
+      <div className="side-foot">
+        <button type="button" className="nav-link" onClick={handleLogout}>
+          <span className="nav-icon">
+            <Icon name="logout" size={20} />
+          </span>
+          Sign out
+        </button>
+      </div>
+    </aside>
+  );
+}

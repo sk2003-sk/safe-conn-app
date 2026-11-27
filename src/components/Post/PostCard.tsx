@@ -1,0 +1,244 @@
+'use client';
+
+import Link from 'next/link';
+import { usePathname } from 'next/navigation';
+import { useState } from 'react';
+import { useAuthStore } from '@/store/useAuthStore';
+import { addComment, deletePost, toggleLike } from '@/lib/postService';
+import { moderateContent } from '@/lib/moderation';
+import { relativeTime, clockTime } from '@/lib/storage';
+import { toast } from '@/store/useToast';
+import type { Post } from '@/types';
+import { Avatar } from '@/components/ui/Avatar';
+import { Icon } from '@/components/ui/Icon';
+import { Dialog, SafetyDialog } from '@/components/ui/Dialog';
+import { MediaPreview } from '@/components/media/MediaPreview';
+
+export default function PostCard({ post }: { post: Post }) {
+  const pathname = usePathname();
+  const user = useAuthStore((state) => state.user);
+  const [comment, setComment] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [reasons, setReasons] = useState<string[] | null>(null);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [confirming, setConfirming] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+
+  if (!user) return null;
+
+  const own = post.userId === user.uid;
+  const displayName = post.userName || post.username || 'Member';
+  const profileHref = `/profile/${post.username || post.userId}`;
+  const onPermalink = pathname === `/p/${post.id}`;
+  const liked = (post.likes || []).includes(user.uid);
+  const comments = post.comments || [];
+  const likeCount = (post.likes || []).length;
+
+  const handleLike = async () => {
+    try {
+      await toggleLike(post, user);
+    } catch (likeError) {
+      console.error(likeError);
+      toast.error('Could not update that like.');
+    }
+  };
+
+  const removePost = async () => {
+    setDeleting(true);
+    try {
+      await deletePost(post.id);
+      toast.success('Post deleted.');
+    } catch (deleteError) {
+      console.error(deleteError);
+      toast.error('Could not delete that post.');
+    } finally {
+      setDeleting(false);
+      setConfirming(false);
+    }
+  };
+
+  const submitComment = async () => {
+    const text = comment.trim();
+    if (!text || busy) return;
+
+    setBusy(true);
+    setReasons(null);
+    try {
+      const verdict = await moderateContent({ text });
+      if (verdict.flagged) {
+        setReasons(verdict.reasons.length ? verdict.reasons : ['This comment breaks the community rules.']);
+        return;
+      }
+      await addComment(post, user, text);
+      setComment('');
+    } catch (commentError) {
+      console.error(commentError);
+      toast.error(commentError instanceof Error ? commentError.message : 'Could not post that comment.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <article className="post" id={`post-${post.id}`}>
+      <header className="post-head">
+        <Link href={profileHref} className="post-avatar" aria-label={`Open ${displayName}'s profile`}>
+          <Avatar name={displayName} size={42} src={post.avatarUrl} />
+        </Link>
+        <div className="post-identity">
+          <Link href={profileHref} className="post-author-name">
+            {displayName}
+          </Link>
+          <div className="post-meta-line">
+            {post.username ? <span className="post-author-handle">@{post.username}</span> : null}
+            {post.username ? <span className="dot">·</span> : null}
+            <span>{relativeTime(post.createdAt)}</span>
+            <span className="ai-tag" title="This post was screened by AI">
+              <Icon name="shield" size={11} />
+              AI screened
+            </span>
+          </div>
+        </div>
+
+        {own ? (
+          <div className="post-options post-menu">
+            <button
+              type="button"
+              className="icon-btn"
+              onClick={() => setMenuOpen((open) => !open)}
+              aria-label="Post options"
+              aria-expanded={menuOpen}
+            >
+              <Icon name="more" size={18} />
+            </button>
+            {menuOpen ? (
+              <div className="post-menu-panel">
+                <button
+                  type="button"
+                  className="post-menu-item"
+                  onClick={() => {
+                    setMenuOpen(false);
+                    setConfirming(true);
+                  }}
+                >
+                  <Icon name="trash" size={14} />
+                  Delete post
+                </button>
+              </div>
+            ) : null}
+          </div>
+        ) : null}
+      </header>
+
+      {post.caption ? <p className="post-caption">{post.caption}</p> : null}
+
+      {post.fileUrl ? (
+        <div className="post-media">
+          {post.fileType === 'image' && !onPermalink ? (
+            <Link href={`/p/${post.id}`} aria-label="Open post">
+              <MediaPreview url={post.fileUrl} kind={post.fileType} />
+            </Link>
+          ) : (
+            <MediaPreview url={post.fileUrl} kind={post.fileType} />
+          )}
+          {post.fileType && post.fileType !== 'image' ? (
+            <span className="media-badge">
+              <Icon
+                name={post.fileType === 'video' ? 'video' : post.fileType === 'audio' ? 'audio' : 'file'}
+                size={12}
+              />
+              {post.fileType === 'video' ? 'Video' : post.fileType === 'audio' ? 'Audio' : 'Document'}
+            </span>
+          ) : null}
+        </div>
+      ) : null}
+
+      <div className="post-actions">
+        <button
+          type="button"
+          className={`action-btn${liked ? ' liked' : ''}`}
+          onClick={handleLike}
+          aria-pressed={liked}
+          aria-label={liked ? 'Unlike post' : 'Like post'}
+        >
+          <Icon name={liked ? 'heart-filled' : 'heart'} size={23} />
+        </button>
+
+        <button
+          type="button"
+          className="action-btn"
+          aria-label="Comment on post"
+          onClick={() => document.getElementById(`comment-${post.id}`)?.focus()}
+        >
+          <Icon name="comment" size={22} />
+        </button>
+      </div>
+
+      <div className="post-body">
+        {likeCount > 0 ? (
+          <div className="post-likes">
+            {likeCount} like{likeCount === 1 ? '' : 's'}
+          </div>
+        ) : null}
+
+        {comments.length > 0 ? (
+          <div className="post-comments">
+            {comments.map((entry, index) => (
+              <p className="comment-line" key={`${entry.createdAt}-${index}`}>
+                <strong>{entry.name || 'Member'}</strong> {entry.comment}
+                <span className="comment-time">{clockTime(entry.createdAt)}</span>
+              </p>
+            ))}
+          </div>
+        ) : null}
+      </div>
+
+      <div className="comment-form">
+        <Avatar name={user.name || 'Member'} size={28} src={user.avatarUrl} />
+        <input
+          id={`comment-${post.id}`}
+          className="comment-input"
+          value={comment}
+          onChange={(event) => setComment(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key === 'Enter') {
+              event.preventDefault();
+              submitComment();
+            }
+          }}
+          placeholder="Add a comment…"
+          aria-label="Write a comment"
+          disabled={busy}
+        />
+        <button
+          type="button"
+          className="link-btn"
+          onClick={submitComment}
+          disabled={busy || !comment.trim()}
+          aria-label="Post comment"
+        >
+          {busy ? <span className="spinner dark" /> : 'Post'}
+        </button>
+      </div>
+
+      {reasons ? (
+        <SafetyDialog reasons={reasons} onClose={() => setReasons(null)} actionLabel="Edit comment" />
+      ) : null}
+
+      {confirming ? (
+        <Dialog title="Delete this post?" onClose={() => setConfirming(false)}>
+          <p>This removes the post, its likes, and its comments for everyone. This cannot be undone.</p>
+          <div className="dialog-actions">
+            <button type="button" className="btn btn-ghost" onClick={() => setConfirming(false)} disabled={deleting}>
+              Cancel
+            </button>
+            <button type="button" className="btn btn-danger" onClick={removePost} disabled={deleting}>
+              {deleting ? <span className="spinner" /> : <Icon name="trash" size={14} />}
+              Delete
+            </button>
+          </div>
+        </Dialog>
+      ) : null}
+    </article>
+  );
+}
