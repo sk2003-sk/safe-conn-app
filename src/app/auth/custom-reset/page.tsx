@@ -1,13 +1,13 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, Suspense } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Icon } from '@/components/ui/Icon';
 import { Logo } from '@/components/ui/Logo';
 
 const MIN_PASSWORD_LENGTH = 6;
 
-export default function CustomResetPage() {
+function CustomResetContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const token = searchParams.get('token');
@@ -226,5 +226,27 @@ export default function CustomResetPage() {
         </div>
       </section>
     </div>
+  );
+}
+
+export default function CustomResetPage() {
+  return (
+    <Suspense fallback={
+      <div className="auth-page">
+        <section className="auth-panel">
+          <div className="auth-card">
+            <div className="auth-card-brand">
+              <Logo size={32} />
+              <span className="brand-name">Safe Conn</span>
+            </div>
+            <p className="hint">
+              <span className="spinner dark" /> Loading…
+            </p>
+          </div>
+        </section>
+      </div>
+    }>
+      <CustomResetContent />
+    </Suspense>
   );
 }
