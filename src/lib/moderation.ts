@@ -1,4 +1,5 @@
 import { readImageAsDataUrl } from './storage';
+import { supabase } from './supabase';
 import type { SafetyCheck } from '@/types';
 
 export async function moderateContent(input: {
@@ -13,9 +14,16 @@ export async function moderateContent(input: {
     return { flagged: false, reasons: [] };
   }
 
+  const { data: sessionData } = await supabase.auth.getSession();
+  const accessToken = sessionData.session?.access_token;
+  if (!accessToken) throw new Error('Sign in again to run the safety check.');
+
   const response = await fetch('/api/moderation', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${accessToken}`,
+    },
     body: JSON.stringify({ text, imageDataUrl }),
   });
 
