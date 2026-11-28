@@ -37,6 +37,27 @@ export default function ResetPasswordPage() {
       if (event === 'PASSWORD_RECOVERY' || session) setPhase('ready');
     });
 
+    const tokenHash = queryParams.get('token_hash');
+    if (tokenHash) {
+      // Token-hash links go straight to this page, so mail scanners that open
+      // links cannot consume the single-use token before the user clicks.
+      void supabase.auth
+        .verifyOtp({ type: 'recovery', token_hash: tokenHash })
+        .then(({ data, error }) => {
+          if (!active) return;
+          if (error) {
+            console.error('Recovery link rejected', error);
+            setPhase('invalid');
+            return;
+          }
+          setPhase(data.session ? 'ready' : 'invalid');
+        });
+      return () => {
+        active = false;
+        subscription.subscription.unsubscribe();
+      };
+    }
+
     void supabase.auth.getSession().then(({ data }) => {
       if (active && data.session) setPhase('ready');
     });
