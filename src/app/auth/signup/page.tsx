@@ -81,7 +81,9 @@ export default function SignupPage() {
   const [error, setError] = useState('');
   const avatarInputRef = useRef<HTMLInputElement | null>(null);
 
-  const birthday = birth.year && birth.month && birth.day ? `${birth.year}-${birth.month}-${birth.day}` : '';
+  const birthday = birth.year && birth.month && birth.day
+    ? `${birth.year}-${birth.month}-${String(birth.day).padStart(2, '0')}`
+    : '';
 
   const setBirthPart = (part: 'year' | 'month' | 'day', value: string) => {
     setBirth((prev) => {
