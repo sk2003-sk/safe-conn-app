@@ -33,13 +33,15 @@ export function AppShell({ children }: { children: ReactNode }) {
   const { openCreate } = useCreateUI();
 
   const isAuthRoute = pathname.startsWith('/auth');
-  const isSignupRoute = pathname === '/auth/signup';
+  // Password recovery signs the user in before the new password is saved,
+  // so /auth/reset must stay reachable while a session exists.
+  const reachableWhileSignedIn = pathname === '/auth/signup' || pathname === '/auth/reset';
 
   useEffect(() => {
     if (!ready) return;
     if (!user && !isAuthRoute) router.replace('/auth/login');
-    if (user && isAuthRoute && !isSignupRoute) router.replace('/posts');
-  }, [ready, user, isAuthRoute, isSignupRoute, router]);
+    if (user && isAuthRoute && !reachableWhileSignedIn) router.replace('/posts');
+  }, [ready, user, isAuthRoute, reachableWhileSignedIn, router]);
 
   if (isAuthRoute) return <>{children}</>;
 
