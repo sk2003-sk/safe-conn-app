@@ -49,7 +49,7 @@ export default function ResetPasswordPage() {
           if (!active) return;
           if (error) {
             console.error('Recovery link rejected', error);
-            setLinkUsed(true);
+            setLinkUsed(error.code === 'otp_expired');
             setPhase('invalid');
             return;
           }

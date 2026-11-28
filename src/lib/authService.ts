@@ -89,16 +89,7 @@ export async function sendPasswordReset(email: string) {
 
   if (error) {
     console.error('Password reset failed', error);
-    console.error('Error details:', {
-      message: error.message,
-      code: error.code,
-      status: error.status,
-    });
-    // Provide more detailed error for email configuration issues
-    if (error.message?.toLowerCase().includes('email') || error.code?.includes('email')) {
-      throw new Error(`Email configuration error: ${error.message}. Check your Supabase email provider settings in Authentication → Email Templates.`);
-    }
-    throw new Error(messageFor(error, 'Could not send the reset email.'));
+    throw new Error(messageFor(error, 'Could not send the reset email. Please try again in a minute.'));
   }
 }
 
