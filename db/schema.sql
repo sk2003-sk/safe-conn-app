@@ -334,10 +334,13 @@ grant select, insert, update, delete on
   public.post_comments,
   public.follows,
   public.stories,
-  public.chats,
   public.messages,
   public.notifications
 to authenticated;
+
+grant select, insert on public.chats to authenticated;
+revoke update on public.chats from authenticated;
+grant update (updated_at) on public.chats to authenticated;
 
 grant insert, update, delete on public.profiles to authenticated;
 revoke select on public.profiles from anon, authenticated;
