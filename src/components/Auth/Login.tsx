@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import {
   isValidEmail,
@@ -23,8 +23,15 @@ export default function Login() {
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [resetting, setResetting] = useState(false);
+  const [cooldown, setCooldown] = useState(0);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+
+  useEffect(() => {
+    if (!cooldown) return;
+    const timer = setTimeout(() => setCooldown((seconds) => seconds - 1), 1000);
+    return () => clearTimeout(timer);
+  }, [cooldown]);
 
   const submit = async () => {
     if (loading) return;
@@ -55,7 +62,7 @@ export default function Login() {
   };
 
   const resetPassword = async () => {
-    if (resetting) return;
+    if (resetting || cooldown) return;
     setError('');
     setNotice('');
     if (!isValidEmail(email)) {
@@ -66,7 +73,10 @@ export default function Login() {
     setResetting(true);
     try {
       await sendPasswordReset(email);
-      setNotice(`If an account uses ${normalizeEmail(email)}, a reset link is on its way.`);
+      setCooldown(45);
+      setNotice(
+        `If an account uses ${normalizeEmail(email)}, a reset link is on its way. It can take a minute — check Spam too. The link works once and expires in an hour.`,
+      );
       toast.success('Password reset email sent.');
     } catch (resetError) {
       setError(resetError instanceof Error ? resetError.message : 'Could not send the reset email.');
@@ -158,8 +168,13 @@ export default function Login() {
         </button>
 
         <div className="auth-links">
-          <button type="button" className="link-btn" onClick={resetPassword} disabled={resetting || loading}>
-            {resetting ? 'Sending…' : 'Forgot password?'}
+          <button
+            type="button"
+            className="link-btn"
+            onClick={resetPassword}
+            disabled={resetting || loading || cooldown > 0}
+          >
+            {resetting ? 'Sending…' : cooldown > 0 ? `Resend in ${cooldown}s` : 'Forgot password?'}
           </button>
           <Link href="/auth/signup" className="link-btn">
             Create an account
