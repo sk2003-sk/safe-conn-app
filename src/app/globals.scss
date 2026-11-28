@@ -383,11 +383,11 @@ select.input option {
 .logo {
   display: grid;
   place-items: center;
-  color: #000000;
-  background: #f5f5f5;
+  overflow: hidden;
   box-shadow:
-    0 14px 34px -16px rgba(0, 0, 0, 0.6),
-    inset 0 0 0 1px rgba(255, 255, 255, 0.6);
+    0 14px 34px -16px rgba(0, 0, 0, 0.8),
+    0 0 0 1px rgba(117, 225, 255, 0.16),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.08);
   flex-shrink: 0;
   user-select: none;
 }
