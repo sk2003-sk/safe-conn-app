@@ -37,7 +37,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
     };
 
-    const { data: subscription } = supabase.auth.onAuthStateChange((_event, session) => {
+    const { data: subscription } = supabase.auth.onAuthStateChange((event, session) => {
+      if (event === 'PASSWORD_RECOVERY' && window.location.pathname !== '/auth/reset') {
+        // Recovery link landed on another page (e.g. Supabase fell back to the Site URL).
+        setTimeout(() => window.location.replace('/auth/reset'), 0);
+        return;
+      }
       // Defer Supabase calls out of the auth callback to avoid a deadlock.
       setTimeout(() => {
         void handle(

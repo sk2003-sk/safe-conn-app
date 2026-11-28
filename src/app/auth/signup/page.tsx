@@ -68,10 +68,12 @@ export default function SignupPage() {
   const [step, setStep] = useState<Step>(1);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
   const [birth, setBirth] = useState({ year: '', month: '', day: '' });
   const [name, setName] = useState('');
   const [username, setUsername] = useState('');
   const [showPassword, setShowPassword] = useState(false);
+  const [showConfirm, setShowConfirm] = useState(false);
   const [usernameStatus, setUsernameStatus] = useState<UsernameStatus>('idle');
   const [avatarFile, setAvatarFile] = useState<File | null>(null);
   const [avatarPreview, setAvatarPreview] = useState<string | null>(null);
@@ -142,6 +144,10 @@ export default function SignupPage() {
     }
     if (!isValidPassword(password)) {
       setError(`Use at least ${MIN_PASSWORD_LENGTH} characters for your password.`);
+      return;
+    }
+    if (password !== confirmPassword) {
+      setError('The two passwords do not match.');
       return;
     }
     if (!birthday) {
@@ -377,6 +383,35 @@ export default function SignupPage() {
                     <Icon name={showPassword ? 'eye-off' : 'eye'} size={17} />
                   </button>
                 </div>
+              </div>
+
+              <div>
+                <label className="field-label" htmlFor="signup-confirm-password">
+                  Confirm password
+                </label>
+                <div className="input-wrap">
+                  <input
+                    id="signup-confirm-password"
+                    className="input"
+                    type={showConfirm ? 'text' : 'password'}
+                    autoComplete="new-password"
+                    placeholder="Type it again"
+                    value={confirmPassword}
+                    onChange={(event) => setConfirmPassword(event.target.value)}
+                  />
+                  <button
+                    type="button"
+                    className="input-action"
+                    onClick={() => setShowConfirm((value) => !value)}
+                    aria-label={showConfirm ? 'Hide confirm password' : 'Show confirm password'}
+                    tabIndex={-1}
+                  >
+                    <Icon name={showConfirm ? 'eye-off' : 'eye'} size={17} />
+                  </button>
+                </div>
+                {confirmPassword.length > 0 && confirmPassword !== password && (
+                  <p className="field-hint field-hint-error">Passwords do not match yet.</p>
+                )}
               </div>
 
               <div>

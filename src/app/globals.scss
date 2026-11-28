@@ -272,6 +272,16 @@ select.input option {
   gap: 8px;
 }
 
+.field-hint {
+  margin: 6px 0 0;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.field-hint-error {
+  color: #ff8a8a;
+}
+
 .error-banner {
   display: flex;
   gap: 8px;

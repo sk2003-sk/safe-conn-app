@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import {
   isValidEmail,
   normalizeEmail,
+  sendPasswordReset,
   signInWithEmail,
 } from '@/lib/authService';
 import { ensureUser } from '@/lib/userService';
@@ -64,18 +65,7 @@ export default function Login() {
 
     setResetting(true);
     try {
-      const response = await fetch('/api/auth/reset-password', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email: normalizeEmail(email) }),
-      });
-
-      const data = await response.json();
-
-      if (!response.ok) {
-        throw new Error(data.message || 'Could not send the reset email');
-      }
-
+      await sendPasswordReset(email);
       setNotice(`If an account uses ${normalizeEmail(email)}, a reset link is on its way.`);
       toast.success('Password reset email sent.');
     } catch (resetError) {

@@ -4,9 +4,6 @@ import { supabase, type AuthUser } from './supabase';
 
 export const MIN_PASSWORD_LENGTH = 6;
 
-// DEV MODE: Show reset link in console for testing
-const DEV_MODE = process.env.NODE_ENV === 'development';
-
 function messageFor(error: { message?: string; code?: string } | null, fallback: string) {
   const raw = (error?.message || '').toLowerCase();
 
@@ -102,15 +99,6 @@ export async function sendPasswordReset(email: string) {
       throw new Error(`Email configuration error: ${error.message}. Check your Supabase email provider settings in Authentication → Email Templates.`);
     }
     throw new Error(messageFor(error, 'Could not send the reset email.'));
-  }
-
-  // DEV MODE: Log helpful information
-  if (DEV_MODE) {
-    console.log('\n🔧 DEV MODE: Password reset initiated');
-    console.log('📧 Email:', normalizeEmail(email));
-    console.log('⚠️  Email may not be delivered if your email is not in Supabase team members');
-    console.log('📋 To fix: Add your email to Supabase team members or configure custom SMTP');
-    console.log('   See QUICK_EMAIL_FIX.md for instructions\n');
   }
 }
 
