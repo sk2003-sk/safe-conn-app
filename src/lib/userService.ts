@@ -78,8 +78,14 @@ export async function createUser(uid: string, name: string, email: string, extra
     created_at: now,
     updated_at: now,
   };
-  const { error } = await supabase.from('profiles').upsert(row, { onConflict: 'id' });
-  if (error) throw new Error(error.message);
+  const { error } = await supabase.from('profiles').insert(row).select('id');
+  if (error) {
+    if (error.code === '23505') {
+      const existing = await getOwnUser(uid);
+      if (existing) return existing;
+    }
+    throw new Error(error.message);
+  }
   const profile: UserProfile = {
     uid,
     name,
