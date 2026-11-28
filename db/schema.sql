@@ -93,6 +93,7 @@ create index if not exists messages_chat_idx on public.messages (chat_id, create
 create table if not exists public.notifications (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null references public.profiles (id) on delete cascade,
+  actor_id uuid default auth.uid(),
   type text not null,
   content text not null,
   post_id uuid,
@@ -299,8 +300,9 @@ create policy "notifications read own" on public.notifications
   for select to authenticated using (auth.uid() = user_id);
 
 drop policy if exists "notifications insert any" on public.notifications;
-create policy "notifications insert any" on public.notifications
-  for insert to authenticated with check (true);
+drop policy if exists "notifications insert as actor" on public.notifications;
+create policy "notifications insert as actor" on public.notifications
+  for insert to authenticated with check (actor_id = auth.uid());
 
 drop policy if exists "notifications delete own" on public.notifications;
 create policy "notifications delete own" on public.notifications
