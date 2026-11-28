@@ -341,13 +341,21 @@ export default function SignupPage() {
           </p>
 
           {step === 1 ? (
-            <div className="auth-form">
+            <form
+              className="auth-form"
+              noValidate
+              onSubmit={(event) => {
+                event.preventDefault();
+                continueToUsername();
+              }}
+            >
               <div>
                 <label className="field-label" htmlFor="signup-email">
                   Email address
                 </label>
                 <input
                   id="signup-email"
+                  name="email"
                   className="input"
                   type="email"
                   inputMode="email"
@@ -366,6 +374,7 @@ export default function SignupPage() {
                 <div className="input-wrap">
                   <input
                     id="signup-password"
+                    name="password"
                     className="input"
                     type={showPassword ? 'text' : 'password'}
                     autoComplete="new-password"
@@ -378,7 +387,6 @@ export default function SignupPage() {
                     className="input-action"
                     onClick={() => setShowPassword((value) => !value)}
                     aria-label={showPassword ? 'Hide password' : 'Show password'}
-                    tabIndex={-1}
                   >
                     <Icon name={showPassword ? 'eye-off' : 'eye'} size={17} />
                   </button>
@@ -392,6 +400,7 @@ export default function SignupPage() {
                 <div className="input-wrap">
                   <input
                     id="signup-confirm-password"
+                    name="confirmPassword"
                     className="input"
                     type={showConfirm ? 'text' : 'password'}
                     autoComplete="new-password"
@@ -404,7 +413,6 @@ export default function SignupPage() {
                     className="input-action"
                     onClick={() => setShowConfirm((value) => !value)}
                     aria-label={showConfirm ? 'Hide confirm password' : 'Show confirm password'}
-                    tabIndex={-1}
                   >
                     <Icon name={showConfirm ? 'eye-off' : 'eye'} size={17} />
                   </button>
@@ -479,7 +487,7 @@ export default function SignupPage() {
                 </div>
               ) : null}
 
-              <button type="button" className="btn btn-primary" onClick={continueToUsername} disabled={loading}>
+              <button type="submit" className="btn btn-primary" disabled={loading}>
                 Continue
                 <Icon name="arrow-up" size={16} style={{ transform: 'rotate(45deg)' }} />
               </button>
@@ -490,9 +498,16 @@ export default function SignupPage() {
                   Sign in
                 </Link>
               </div>
-            </div>
+            </form>
           ) : (
-            <div className="auth-form">
+            <form
+              className="auth-form"
+              noValidate
+              onSubmit={(event) => {
+                event.preventDefault();
+                void createAccount();
+              }}
+            >
               <div className="avatar-picker-row">
                 <button
                   type="button"
@@ -519,6 +534,7 @@ export default function SignupPage() {
                   <span aria-hidden="true">@</span>
                   <input
                     id="signup-username"
+                    name="username"
                     className="input"
                     value={username}
                     onChange={(event) => setUsername(event.target.value)}
@@ -552,6 +568,7 @@ export default function SignupPage() {
                 </label>
                 <input
                   id="signup-name"
+                  name="name"
                   className="input"
                   value={name}
                   onChange={(event) => setName(event.target.value)}
@@ -568,7 +585,7 @@ export default function SignupPage() {
                 </div>
               ) : null}
 
-              <button type="button" className="btn btn-primary" onClick={createAccount} disabled={loading}>
+              <button type="submit" className="btn btn-primary" disabled={loading}>
                 {loading ? (
                   <>
                     <span className="spinner" /> Creating your account…
@@ -577,7 +594,7 @@ export default function SignupPage() {
                   'Create account'
                 )}
               </button>
-            </div>
+            </form>
           )}
 
           <p className="auth-legal">

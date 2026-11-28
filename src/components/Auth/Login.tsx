@@ -90,13 +90,21 @@ export default function Login() {
       <h1 className="auth-title">Sign in</h1>
       <p className="auth-sub">Use the email and password you signed up with.</p>
 
-      <div className="auth-form">
+      <form
+        className="auth-form"
+        noValidate
+        onSubmit={(event) => {
+          event.preventDefault();
+          void submit();
+        }}
+      >
         <div>
           <label className="field-label" htmlFor="email">
             Email address
           </label>
           <input
             id="email"
+            name="email"
             className="input"
             type="email"
             inputMode="email"
@@ -104,9 +112,6 @@ export default function Login() {
             placeholder="you@example.com"
             value={email}
             onChange={(event) => setEmail(event.target.value)}
-            onKeyDown={(event) => {
-              if (event.key === 'Enter') submit();
-            }}
             autoFocus
           />
         </div>
@@ -118,22 +123,19 @@ export default function Login() {
           <div className="input-wrap">
             <input
               id="password"
+              name="password"
               className="input"
               type={showPassword ? 'text' : 'password'}
               autoComplete="current-password"
               placeholder="Your password"
               value={password}
               onChange={(event) => setPassword(event.target.value)}
-              onKeyDown={(event) => {
-                if (event.key === 'Enter') submit();
-              }}
             />
             <button
               type="button"
               className="input-action"
               onClick={() => setShowPassword((value) => !value)}
               aria-label={showPassword ? 'Hide password' : 'Show password'}
-              tabIndex={-1}
             >
               <Icon name={showPassword ? 'eye-off' : 'eye'} size={17} />
             </button>
@@ -154,7 +156,7 @@ export default function Login() {
           </div>
         ) : null}
 
-        <button type="button" className="btn btn-primary" onClick={submit} disabled={loading}>
+        <button type="submit" className="btn btn-primary" disabled={loading}>
           {loading ? (
             <>
               <span className="spinner" /> Signing in…
@@ -180,7 +182,7 @@ export default function Login() {
             Create an account
           </Link>
         </div>
-      </div>
+      </form>
 
       <p className="auth-legal">
         Passwords are handled by Supabase Authentication and are never stored in this app. Your email signs you in,

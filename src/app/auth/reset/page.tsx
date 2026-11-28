@@ -178,7 +178,14 @@ export default function ResetPasswordPage() {
               </p>
             </div>
           ) : (
-            <div className="auth-form">
+            <form
+              className="auth-form"
+              noValidate
+              onSubmit={(event) => {
+                event.preventDefault();
+                void save();
+              }}
+            >
               <div>
                 <label className="field-label" htmlFor="reset-password">
                   New password
@@ -186,6 +193,7 @@ export default function ResetPasswordPage() {
                 <div className="input-wrap">
                   <input
                     id="reset-password"
+                    name="password"
                     className="input"
                     type={showPassword ? 'text' : 'password'}
                     autoComplete="new-password"
@@ -199,7 +207,6 @@ export default function ResetPasswordPage() {
                     className="input-action"
                     onClick={() => setShowPassword((value) => !value)}
                     aria-label={showPassword ? 'Hide password' : 'Show password'}
-                    tabIndex={-1}
                   >
                     <Icon name={showPassword ? 'eye-off' : 'eye'} size={17} />
                   </button>
@@ -212,15 +219,13 @@ export default function ResetPasswordPage() {
                 </label>
                 <input
                   id="reset-confirm"
+                  name="confirmPassword"
                   className="input"
                   type={showPassword ? 'text' : 'password'}
                   autoComplete="new-password"
                   placeholder="Repeat the password"
                   value={confirm}
                   onChange={(event) => setConfirm(event.target.value)}
-                  onKeyDown={(event) => {
-                    if (event.key === 'Enter') save();
-                  }}
                 />
               </div>
 
@@ -231,7 +236,7 @@ export default function ResetPasswordPage() {
                 </div>
               ) : null}
 
-              <button type="button" className="btn btn-primary" onClick={save} disabled={saving}>
+              <button type="submit" className="btn btn-primary" disabled={saving}>
                 {saving ? (
                   <>
                     <span className="spinner" /> Saving…
@@ -249,7 +254,7 @@ export default function ResetPasswordPage() {
                   Back to sign in
                 </Link>
               </div>
-            </div>
+            </form>
           )}
 
           <p className="auth-legal">
