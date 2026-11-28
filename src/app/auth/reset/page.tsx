@@ -15,6 +15,7 @@ export default function ResetPasswordPage() {
   const router = useRouter();
 
   const [phase, setPhase] = useState<Phase>('checking');
+  const [linkUsed, setLinkUsed] = useState(false);
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -28,6 +29,7 @@ export default function ResetPasswordPage() {
     const queryParams = new URLSearchParams(window.location.search);
     const linkError = hashParams.get('error_code') || queryParams.get('error_code');
     if (linkError) {
+      setLinkUsed(linkError === 'otp_expired');
       setPhase('invalid');
       return;
     }
@@ -47,6 +49,7 @@ export default function ResetPasswordPage() {
           if (!active) return;
           if (error) {
             console.error('Recovery link rejected', error);
+            setLinkUsed(true);
             setPhase('invalid');
             return;
           }
@@ -147,7 +150,9 @@ export default function ResetPasswordPage() {
           <h1 className="auth-title">Set a new password</h1>
           <p className="auth-sub">
             {phase === 'invalid'
-              ? 'This reset link is invalid or has expired.'
+              ? linkUsed
+                ? 'This reset link has already been used or replaced by a newer one.'
+                : 'This reset link is invalid or has expired.'
               : 'Pick a new password for your account.'}
           </p>
 
@@ -156,7 +161,9 @@ export default function ResetPasswordPage() {
               <div className="error-banner" role="alert">
                 <Icon name="alert" size={15} />
                 <span>
-                  Request a fresh link from the sign-in page — open it from the same device and within the hour.
+                  {linkUsed
+                    ? 'Every new reset request replaces the previous link — request a fresh one and open the newest email right away.'
+                    : 'Request a fresh link from the sign-in page — open it from the same device and within the hour.'}
                 </span>
               </div>
               <Link href="/auth/login" className="btn btn-primary">
