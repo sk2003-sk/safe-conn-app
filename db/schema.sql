@@ -170,6 +170,22 @@ $$;
 revoke all on function public.reserve_username(text) from public;
 grant execute on function public.reserve_username(text) to authenticated;
 
+-- Private profile fields are only readable through this own-row function.
+create or replace function public.get_my_profile()
+returns setof public.profiles
+language sql
+security definer
+set search_path = public
+stable
+as $$
+  select *
+  from public.profiles
+  where id = auth.uid();
+$$;
+
+revoke all on function public.get_my_profile() from public;
+grant execute on function public.get_my_profile() to authenticated;
+
 create or replace function public.is_chat_participant(cid uuid)
 returns boolean
 language sql
@@ -313,7 +329,6 @@ create policy "notifications delete own" on public.notifications
 grant usage on schema public to anon, authenticated;
 
 grant select, insert, update, delete on
-  public.profiles,
   public.posts,
   public.post_likes,
   public.post_comments,
@@ -323,6 +338,11 @@ grant select, insert, update, delete on
   public.messages,
   public.notifications
 to authenticated;
+
+grant insert, update, delete on public.profiles to authenticated;
+revoke select on public.profiles from anon, authenticated;
+grant select (id, name, username, bio, avatar_url, created_at, updated_at)
+  on public.profiles to authenticated;
 
 -- ---------------------------------------------------------------- realtime
 

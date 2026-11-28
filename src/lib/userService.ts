@@ -2,6 +2,9 @@ import { supabase, type AuthUser } from './supabase';
 import type { UserProfile } from '@/types';
 
 const profileCache = new Map<string, UserProfile | null>();
+const ownProfileCache = new Map<string, UserProfile | null>();
+
+const PUBLIC_PROFILE_COLUMNS = 'id, name, username, bio, avatar_url, created_at, updated_at';
 
 const defaultName = (uid: string) => `User_${uid.slice(-4)}`;
 
@@ -30,12 +33,12 @@ function takePendingSignupProfile() {
 
 interface ProfileRow {
   id: string;
-  email: string | null;
+  email?: string | null;
   name: string;
   username: string | null;
   bio: string | null;
   avatar_url: string | null;
-  birthday: string | null;
+  birthday?: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -86,15 +89,32 @@ export async function createUser(uid: string, name: string, email: string, extra
     ...extras,
   };
   profileCache.set(uid, profile);
+  ownProfileCache.set(uid, profile);
   return profile;
 }
 
 export async function getUser(uid: string): Promise<UserProfile | null> {
   if (profileCache.has(uid)) return profileCache.get(uid) ?? null;
-  const { data, error } = await supabase.from('profiles').select('*').eq('id', uid).maybeSingle();
+  const { data, error } = await supabase
+    .from('profiles')
+    .select(PUBLIC_PROFILE_COLUMNS)
+    .eq('id', uid)
+    .maybeSingle();
   if (error) throw new Error(error.message);
   const profile = data ? mapProfile(data as ProfileRow) : null;
   profileCache.set(uid, profile);
+  return profile;
+}
+
+export async function getOwnUser(uid: string): Promise<UserProfile | null> {
+  if (ownProfileCache.has(uid)) return ownProfileCache.get(uid) ?? null;
+  const { data, error } = await supabase.rpc('get_my_profile');
+  if (error) throw new Error(error.message);
+  const row = (Array.isArray(data) ? data[0] : data) as ProfileRow | null;
+  if (!row || row.id !== uid) return null;
+  const profile = mapProfile(row);
+  profileCache.set(uid, profile);
+  ownProfileCache.set(uid, profile);
   return profile;
 }
 
@@ -103,7 +123,7 @@ export async function getUserByUsername(username: string): Promise<UserProfile |
   if (!name) return null;
   const { data, error } = await supabase
     .from('profiles')
-    .select('*')
+    .select(PUBLIC_PROFILE_COLUMNS)
     .ilike('username', name)
     .limit(1)
     .maybeSingle();
@@ -116,7 +136,7 @@ export async function getUserByUsername(username: string): Promise<UserProfile |
 
 export async function ensureUser(authUser: AuthUser) {
   const pending = takePendingSignupProfile();
-  const existing = await getUser(authUser.uid);
+  const existing = await getOwnUser(authUser.uid);
   const email = authUser.email || '';
 
   if (existing) {
@@ -145,13 +165,14 @@ export async function updateUser(uid: string, updates: ProfileUpdates & { email?
     throw new Error(error.message);
   }
   profileCache.delete(uid);
-  return getUser(uid);
+  ownProfileCache.delete(uid);
+  return getOwnUser(uid);
 }
 
 export async function listUsers(excludeUid: string, max = 50) {
   const { data, error } = await supabase
     .from('profiles')
-    .select('*')
+    .select(PUBLIC_PROFILE_COLUMNS)
     .neq('id', excludeUid)
     .order('created_at', { ascending: false })
     .limit(max);
@@ -164,7 +185,7 @@ export async function searchUsers(term: string, excludeUid: string) {
   if (!needle) return [];
   const { data, error } = await supabase
     .from('profiles')
-    .select('*')
+    .select(PUBLIC_PROFILE_COLUMNS)
     .neq('id', excludeUid)
     .limit(500);
   if (error) throw new Error(error.message);
@@ -172,10 +193,9 @@ export async function searchUsers(term: string, excludeUid: string) {
   return (data as ProfileRow[])
     .map(mapProfile)
     .filter((profile) => {
-      const contact = (profile.email || profile.phoneNumber || '').toLowerCase();
       const name = (profile.name || '').toLowerCase();
       const username = (profile.username || '').toLowerCase();
-      return username.includes(needle) || name.includes(needle) || contact.includes(needle);
+      return username.includes(needle) || name.includes(needle);
     })
     .sort((a, b) => {
       const score = (profile: UserProfile) => {
