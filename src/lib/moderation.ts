@@ -7,7 +7,11 @@ export async function moderateContent(input: {
   file?: File | null;
 }): Promise<SafetyCheck> {
   const text = input.text?.trim() || '';
-  const imageDataUrl = input.file ? await readImageAsDataUrl(input.file) : undefined;
+  const imageFile = input.file?.type.startsWith('image/') ? input.file : null;
+  const imageDataUrl = imageFile ? await readImageAsDataUrl(imageFile) : undefined;
+  if (imageFile && !imageDataUrl) {
+    throw new Error('This image could not be prepared for the AI safety check. Try a JPEG, PNG, or WebP image.');
+  }
 
   if (!text && !imageDataUrl) {
     // Non-image attachment with no message: nothing the AI can inspect.

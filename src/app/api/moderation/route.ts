@@ -93,7 +93,8 @@ export async function POST(req: NextRequest) {
       });
 
       const first = result.results[0];
-      const flaggedCategories = Object.entries(first?.categories || {})
+      if (!first) throw new Error('Moderation provider returned no result.');
+      const flaggedCategories = Object.entries(first.categories || {})
         .filter(([, isFlagged]) => Boolean(isFlagged))
         .map(([category]) => labelFor(category));
 
@@ -111,6 +112,13 @@ export async function POST(req: NextRequest) {
         console.warn('OpenAI moderation unavailable; using offline moderation.', error);
       }
     }
+  }
+
+  if (imageDataUrl) {
+    return NextResponse.json(
+      { message: 'Image safety checks are temporarily unavailable. Try again shortly.' },
+      { status: 503 },
+    );
   }
 
   const local = localModeration(text);

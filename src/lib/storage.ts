@@ -84,7 +84,7 @@ async function encode(source: Decoded, maxDimension: number, quality: number) {
   return new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/webp', quality));
 }
 
-async function shrinkImage(file: File): Promise<File> {
+async function shrinkImage(file: File, maxBytes = TARGET_IMAGE_BYTES): Promise<File> {
   if (!isPhoto(file)) return file;
   if (file.size <= COMPRESS_ABOVE_BYTES) return file;
 
@@ -103,9 +103,9 @@ async function shrinkImage(file: File): Promise<File> {
         const blob = await encode(source, dimension, quality);
         if (!blob) continue;
         if (!best || blob.size < best.size) best = blob;
-        if (blob.size <= TARGET_IMAGE_BYTES) break;
+        if (blob.size <= maxBytes) break;
       }
-      if (best && best.size <= TARGET_IMAGE_BYTES) break;
+      if (best && best.size <= maxBytes) break;
     }
     if (!best || best.size >= file.size) return file;
     const name = file.name.replace(/\.[^.]+$/, '') + '.webp';
@@ -186,15 +186,18 @@ export async function uploadFile(folder: string, file: File) {
   return { url: data.publicUrl, type: fileKind(prepared.type) };
 }
 
-export function readImageAsDataUrl(file: File): Promise<string | undefined> {
-  if (!file.type.startsWith('image/') || file.size > MAX_MODERATION_IMAGE_BYTES) {
-    return Promise.resolve(undefined);
+export async function readImageAsDataUrl(file: File): Promise<string | undefined> {
+  if (!file.type.startsWith('image/') || file.type === 'image/svg+xml') {
+    return undefined;
   }
+  const prepared = await shrinkImage(file, MAX_MODERATION_IMAGE_BYTES);
+  if (prepared.size > MAX_MODERATION_IMAGE_BYTES) return undefined;
+
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => resolve(typeof reader.result === 'string' ? reader.result : undefined);
     reader.onerror = () => reject(new Error('Could not read that image.'));
-    reader.readAsDataURL(file);
+    reader.readAsDataURL(prepared);
   });
 }
 
