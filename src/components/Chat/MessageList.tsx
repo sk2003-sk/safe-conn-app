@@ -6,7 +6,7 @@ import { clockTime } from '@/lib/storage';
 import type { ChatMessage } from '@/types';
 import { Avatar } from '@/components/ui/Avatar';
 import { Icon } from '@/components/ui/Icon';
-import { MediaPreview } from '@/components/media/MediaPreview';
+import { PrivateMediaPreview } from '@/components/media/MediaPreview';
 
 function dayLabel(iso: string) {
   const date = new Date(iso);
@@ -85,7 +85,7 @@ export default function MessageList({
                 <div className="bubble">
                   {message.fileUrl ? (
                     <div className="bubble-media">
-                      <MediaPreview url={message.fileUrl} kind={message.fileType} />
+                      <PrivateMediaPreview path={message.fileUrl} kind={message.fileType} />
                     </div>
                   ) : null}
                   {text ? <p>{text}</p> : null}

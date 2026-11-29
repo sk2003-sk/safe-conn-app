@@ -1,6 +1,31 @@
 'use client';
 
+import { useEffect, useState } from 'react';
+import { createChatAttachmentUrl } from '@/lib/storage';
 import { Icon } from '@/components/ui/Icon';
+
+export function PrivateMediaPreview({ path, kind }: { path: string; kind?: string | null }) {
+  const [url, setUrl] = useState('');
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    void createChatAttachmentUrl(path)
+      .then((signedUrl) => {
+        if (active) setUrl(signedUrl);
+      })
+      .catch(() => {
+        if (active) setFailed(true);
+      });
+    return () => {
+      active = false;
+    };
+  }, [path]);
+
+  if (failed) return <span className="hint">Attachment unavailable.</span>;
+  if (!url) return <span className="hint">Loading attachment…</span>;
+  return <MediaPreview url={url} kind={kind} />;
+}
 
 export function MediaPreview({ url, kind }: { url: string; kind?: string | null }) {
   if (!url) return null;

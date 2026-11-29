@@ -65,7 +65,7 @@ export default function MessageInput({ chatId }: { chatId: string }) {
       let fileType: string | null = null;
       if (file) {
         setStatus('Uploading attachment…');
-        const uploaded = await uploadFile('chats', file);
+        const uploaded = await uploadFile(`chats/${chatId}`, file);
         fileUrl = uploaded.url;
         fileType = uploaded.type;
       }

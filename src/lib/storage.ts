@@ -16,6 +16,7 @@ const TARGET_IMAGE_BYTES = 4 * 1024 * 1024;
 const IMAGE_QUALITY = 0.82;
 const FALLBACK_QUALITY = 0.7;
 const BUCKET = 'media';
+const CHAT_MEDIA_BUCKET = 'chat-media';
 
 export function isPhoto(file: File) {
   return file.type.startsWith('image/') && file.type !== 'image/gif' && file.type !== 'image/svg+xml';
@@ -146,6 +147,7 @@ async function uploadToCloudinary(file: File) {
 }
 
 export async function uploadFile(folder: string, file: File) {
+  const bucket = folder.startsWith('chats/') ? CHAT_MEDIA_BUCKET : BUCKET;
   if (!isPhoto(file) && file.size > MAX_UPLOAD_BYTES) {
     throw new Error(`Videos and files must be ${MAX_UPLOAD_LABEL} or smaller.`);
   }
@@ -155,6 +157,9 @@ export async function uploadFile(folder: string, file: File) {
     if (isPhoto(prepared)) {
       throw new Error('That photo is too large to compress. Try a smaller version.');
     }
+    if (bucket === CHAT_MEDIA_BUCKET) {
+      throw new Error(`Private chat attachments must be ${MAX_FILE_LABEL} or smaller.`);
+    }
     return uploadToCloudinary(prepared);
   }
   const { data: sessionData } = await supabase.auth.getUser();
@@ -163,7 +168,7 @@ export async function uploadFile(folder: string, file: File) {
 
   const path = `${uid}/${folder}/${Date.now()}-${safeName(prepared.name)}`;
 
-  const { error } = await supabase.storage.from(BUCKET).upload(path, prepared, {
+  const { error } = await supabase.storage.from(bucket).upload(path, prepared, {
     contentType: prepared.type,
     upsert: false,
   });
@@ -182,8 +187,18 @@ export async function uploadFile(folder: string, file: File) {
     throw new Error(`Could not upload that file. ${error.message}`);
   }
 
+  if (bucket === CHAT_MEDIA_BUCKET) return { url: path, type: fileKind(prepared.type) };
+
   const { data } = supabase.storage.from(BUCKET).getPublicUrl(path);
   return { url: data.publicUrl, type: fileKind(prepared.type) };
+}
+
+export async function createChatAttachmentUrl(path: string) {
+  const { data, error } = await supabase.storage
+    .from(CHAT_MEDIA_BUCKET)
+    .createSignedUrl(path, 60 * 60);
+  if (error || !data) throw new Error(error?.message || 'Could not open that attachment.');
+  return data.signedUrl;
 }
 
 export async function readImageAsDataUrl(file: File): Promise<string | undefined> {
