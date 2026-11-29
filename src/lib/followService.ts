@@ -1,5 +1,4 @@
 import { supabase, uniqueChannel } from './supabase';
-import { createNotification } from './notificationService';
 import type { Follow, UserProfile } from '@/types';
 
 interface FollowRow {
@@ -26,11 +25,6 @@ export async function followUser(actor: UserProfile, targetUid: string) {
       { onConflict: 'follower_id,following_id', ignoreDuplicates: true },
     );
   if (error) throw new Error(error.message);
-
-  const handle = actor.username ? `@${actor.username}` : actor.name;
-  createNotification(targetUid, 'follow', `${handle} started following you.`, {
-    username: actor.username,
-  }).catch((notifyError) => console.error('Could not create follow notification', notifyError));
 }
 
 export async function unfollowUser(followerId: string, followingId: string) {

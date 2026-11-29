@@ -1,12 +1,6 @@
 import { supabase, uniqueChannel } from './supabase';
 import type { AppNotification } from '@/types';
 
-export interface NotificationLink {
-  postId?: string;
-  chatId?: string;
-  username?: string;
-}
-
 interface NotificationRow {
   id: string;
   user_id: string;
@@ -29,27 +23,6 @@ function mapNotification(row: NotificationRow): AppNotification {
     username: row.username,
     createdAt: row.created_at,
   };
-}
-
-export async function createNotification(
-  userId: string,
-  type: string,
-  content: string,
-  link: NotificationLink = {},
-) {
-  try {
-    const { error } = await supabase.from('notifications').insert({
-      user_id: userId,
-      type,
-      content,
-      post_id: link.postId ?? null,
-      chat_id: link.chatId ?? null,
-      username: link.username ?? null,
-    });
-    if (error) throw new Error(error.message);
-  } catch (error) {
-    console.error('Could not create notification', error);
-  }
 }
 
 export function listenToNotifications(

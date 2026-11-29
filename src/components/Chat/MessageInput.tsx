@@ -2,8 +2,7 @@
 
 import { useRef, useState } from 'react';
 import { useAuthStore } from '@/store/useAuthStore';
-import { getChat, sendMessage } from '@/lib/chatService';
-import { createNotification } from '@/lib/notificationService';
+import { sendMessage } from '@/lib/chatService';
 import { moderateContent } from '@/lib/moderation';
 import { MAX_UPLOAD_BYTES, fileKind, uploadFile } from '@/lib/storage';
 import { toast } from '@/store/useToast';
@@ -77,19 +76,6 @@ export default function MessageInput({ chatId }: { chatId: string }) {
         fileType,
         aiResponse: { flagged: false, reasons: [] },
       });
-
-      try {
-        const chat = await getChat(chatId);
-        const recipient = chat?.participants.find((participant) => participant !== user.uid);
-        if (recipient) {
-          const handle = user.username ? `@${user.username}` : user.name;
-          createNotification(recipient, 'message', `${handle} sent you a message.`, { chatId }).catch((error) =>
-            console.error(error),
-          );
-        }
-      } catch (notificationError) {
-        console.error(notificationError);
-      }
 
       setText('');
       setFile(null);

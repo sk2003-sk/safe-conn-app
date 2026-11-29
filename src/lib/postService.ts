@@ -1,5 +1,4 @@
 import { supabase, uniqueChannel } from './supabase';
-import { createNotification } from './notificationService';
 import type { Post, PostComment, UserProfile } from '@/types';
 
 const POST_SELECT = `
@@ -175,13 +174,6 @@ export async function toggleLike(post: Post, user: UserProfile) {
     .from('post_likes')
     .insert({ post_id: post.id, user_id: user.uid });
   if (error) throw new Error(error.message);
-
-  if (post.userId !== user.uid) {
-    const handle = user.username ? `@${user.username}` : user.name;
-    createNotification(post.userId, 'like', `${handle} liked your post.`, { postId: post.id }).catch(
-      (notifyError) => console.error('Could not create like notification', notifyError),
-    );
-  }
 }
 
 export async function addComment(post: Post, user: UserProfile, comment: string) {
@@ -194,11 +186,4 @@ export async function addComment(post: Post, user: UserProfile, comment: string)
     body: text,
   });
   if (error) throw new Error(error.message);
-
-  if (post.userId !== user.uid) {
-    const handle = user.username ? `@${user.username}` : user.name;
-    createNotification(post.userId, 'comment', `${handle} commented on your post.`, {
-      postId: post.id,
-    }).catch((notifyError) => console.error('Could not create comment notification', notifyError));
-  }
 }

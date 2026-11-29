@@ -202,6 +202,148 @@ $$;
 revoke all on function public.is_chat_participant(uuid) from public;
 grant execute on function public.is_chat_participant(uuid) to authenticated;
 
+-- Notifications are written only by triggers so clients cannot forge actors or recipients.
+create or replace function public.insert_event_notification(
+  recipient_id uuid,
+  actor_id uuid,
+  event_type text,
+  related_post_id uuid default null,
+  related_chat_id uuid default null
+)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  actor_name text;
+  actor_username text;
+  notification_text text;
+begin
+  if recipient_id is null or actor_id is null or recipient_id = actor_id then
+    return;
+  end if;
+  if not exists (select 1 from public.profiles where id = recipient_id) then
+    return;
+  end if;
+
+  select p.name, p.username
+    into actor_name, actor_username
+    from public.profiles p
+    where p.id = actor_id;
+
+  actor_name := coalesce(nullif(actor_username, ''), actor_name, 'Someone');
+  if left(actor_name, 1) <> '@' then
+    actor_name := '@' || actor_name;
+  end if;
+
+  case event_type
+    when 'like' then notification_text := format('%s liked your post.', actor_name);
+    when 'comment' then notification_text := format('%s commented on your post.', actor_name);
+    when 'follow' then notification_text := format('%s started following you.', actor_name);
+    when 'message' then notification_text := format('%s sent you a message.', actor_name);
+    else return;
+  end case;
+
+  insert into public.notifications (
+    user_id, actor_id, type, content, post_id, chat_id, username
+  ) values (
+    recipient_id, actor_id, event_type, notification_text,
+    related_post_id, related_chat_id, actor_username
+  );
+end;
+$$;
+
+revoke all on function public.insert_event_notification(uuid, uuid, text, uuid, uuid) from public, anon, authenticated;
+
+create or replace function public.notify_on_post_like()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  recipient_id uuid;
+begin
+  select p.user_id into recipient_id from public.posts p where p.id = new.post_id;
+  perform public.insert_event_notification(recipient_id, new.user_id, 'like', new.post_id);
+  return new;
+end;
+$$;
+
+revoke all on function public.notify_on_post_like() from public, anon, authenticated;
+
+create or replace function public.notify_on_post_comment()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  recipient_id uuid;
+begin
+  select p.user_id into recipient_id from public.posts p where p.id = new.post_id;
+  perform public.insert_event_notification(recipient_id, new.user_id, 'comment', new.post_id);
+  return new;
+end;
+$$;
+
+revoke all on function public.notify_on_post_comment() from public, anon, authenticated;
+
+create or replace function public.notify_on_follow()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  perform public.insert_event_notification(new.following_id, new.follower_id, 'follow');
+  return new;
+end;
+$$;
+
+revoke all on function public.notify_on_follow() from public, anon, authenticated;
+
+create or replace function public.notify_on_message()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  recipient_id uuid;
+begin
+  for recipient_id in
+    select unnest(c.participants) from public.chats c where c.id = new.chat_id
+  loop
+    perform public.insert_event_notification(recipient_id, new.sender_id, 'message', null, new.chat_id);
+  end loop;
+  return new;
+end;
+$$;
+
+revoke all on function public.notify_on_message() from public, anon, authenticated;
+
+drop trigger if exists "notify on post like" on public.post_likes;
+create trigger "notify on post like"
+  after insert on public.post_likes
+  for each row execute function public.notify_on_post_like();
+
+drop trigger if exists "notify on post comment" on public.post_comments;
+create trigger "notify on post comment"
+  after insert on public.post_comments
+  for each row execute function public.notify_on_post_comment();
+
+drop trigger if exists "notify on follow" on public.follows;
+create trigger "notify on follow"
+  after insert on public.follows
+  for each row execute function public.notify_on_follow();
+
+drop trigger if exists "notify on message" on public.messages;
+create trigger "notify on message"
+  after insert on public.messages
+  for each row execute function public.notify_on_message();
+
 -- ---------------------------------------------------------------- row level security
 
 alter table public.profiles enable row level security;
@@ -317,8 +459,6 @@ create policy "notifications read own" on public.notifications
 
 drop policy if exists "notifications insert any" on public.notifications;
 drop policy if exists "notifications insert as actor" on public.notifications;
-create policy "notifications insert as actor" on public.notifications
-  for insert to authenticated with check (actor_id = auth.uid());
 
 drop policy if exists "notifications delete own" on public.notifications;
 create policy "notifications delete own" on public.notifications
@@ -334,9 +474,11 @@ grant select, insert, update, delete on
   public.post_comments,
   public.follows,
   public.stories,
-  public.messages,
-  public.notifications
+  public.messages
 to authenticated;
+
+grant select, delete on public.notifications to authenticated;
+revoke insert, update on public.notifications from authenticated;
 
 grant select, insert on public.chats to authenticated;
 revoke update on public.chats from authenticated;
