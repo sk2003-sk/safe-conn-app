@@ -213,7 +213,8 @@ export function listenToMessages(
       .from('messages')
       .select('*')
       .eq('chat_id', chatId)
-      .order('created_at', { ascending: true })
+      .order('created_at', { ascending: false })
+      .order('id', { ascending: false })
       .limit(500)
       .then(({ data, error }) => {
         if (!active) return;
@@ -221,7 +222,7 @@ export function listenToMessages(
           onError?.(new Error(error.message));
           return;
         }
-        onData(((data ?? []) as MessageRow[]).map(mapMessage));
+        onData(((data ?? []) as MessageRow[]).reverse().map(mapMessage));
       });
 
   void load();
