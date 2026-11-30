@@ -3312,3 +3312,12 @@ h3,
 .story-stage-video .story-nav-next {
   right: 0;
 }
+
+.people-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  margin: 16px 0;
+  color: var(--muted);
+}

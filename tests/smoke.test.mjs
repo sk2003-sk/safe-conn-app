@@ -47,7 +47,7 @@ const pages = {
 };
 
 const protectedPages = {
-  social: ['/posts', '/explore', '/stories', '/profile/smoke-user', '/p/00000000-0000-4000-8000-000000000001'],
+  social: ['/posts', '/explore', '/explore/people', '/stories', '/profile/smoke-user', '/p/00000000-0000-4000-8000-000000000001'],
   messaging: ['/chat', '/chat/00000000-0000-4000-8000-000000000001', '/notifications'],
 };
 
@@ -110,7 +110,7 @@ test('moderation rejects anonymous requests before reading the payload', async (
   assert.deepEqual(await response.json(), { message: 'Sign in to use the safety check.' });
 });
 
-test('signed-in SSR includes feed, Explore, permalink, and fresh story content', {
+test('signed-in SSR includes feed, Explore, permalink, fresh story, and people directory content', {
   skip: !process.env.SMA_TEST_SUPABASE_URL,
 }, async () => {
   const { randomUUID } = await import('node:crypto');
@@ -165,9 +165,9 @@ test('signed-in SSR includes feed, Explore, permalink, and fresh story content',
     return response.text();
   }
 
-  const [feed, explore, post, stories, missing] = await Promise.all([
+  const [feed, explore, post, stories, missing, directory] = await Promise.all([
     render('/posts'), render('/explore'), render(`/p/${unrelated.postId}`),
-    render('/stories'), render('/p/00000000-0000-4000-8000-000000000001'),
+    render('/stories'), render('/p/00000000-0000-4000-8000-000000000001'), render('/explore/people'),
   ]);
   assert.ok(feed.includes(`>${member.caption}</`));
   assert.ok(!feed.includes(unrelated.caption));
@@ -175,6 +175,11 @@ test('signed-in SSR includes feed, Explore, permalink, and fresh story content',
   assert.ok(explore.includes(`>${unrelated.caption}</`));
   assert.ok(post.includes(`>${unrelated.caption}</`));
   assert.ok(missing.includes('This post is no longer available.'));
+  assert.ok(directory.includes('>All people</'));
+  const profileRows = directory.split('<section class="feed-card explore-people"')[1]?.split('</section>')[0];
+  assert.ok(profileRows?.includes(`>@${unrelated.caption}</`));
+  assert.ok(!profileRows.includes(`>@${member.caption}</`));
+  assert.ok(!directory.includes(`${unrelated.caption}@example.com`));
   for (const page of [feed, stories]) {
     assert.ok(page.includes(`src="${fresh}"`));
     assert.ok(!page.includes(expired));

@@ -48,7 +48,7 @@ export function PeopleSuggestions({ limit = 4 }: { limit?: number }) {
     <section className="feed-card suggest-card">
       <header className="suggest-head">
         <h2>Suggested for you</h2>
-        <Link href="/explore" className="link-btn">
+        <Link href="/explore/people" className="link-btn">
           See all
         </Link>
       </header>
