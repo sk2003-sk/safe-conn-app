@@ -3321,3 +3321,153 @@ h3,
   margin: 16px 0;
   color: var(--muted);
 }
+
+.story-share {
+  position: absolute;
+  right: 52px;
+  top: 42px;
+  z-index: 4;
+  background: rgba(0, 0, 0, 0.6);
+}
+
+.story-share-panel {
+  position: absolute;
+  z-index: 5;
+  left: 12px;
+  right: 12px;
+  bottom: 16px;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--panel);
+  color: var(--text);
+}
+
+.story-share-panel p {
+  margin: 0 0 10px;
+  font-size: 13px;
+}
+
+.story-share-panel .input {
+  width: 100%;
+}
+
+.story-share-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.post-sheet-list {
+  max-height: min(52dvh, 420px);
+  overflow-y: auto;
+}
+
+.post-comment-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 5px 0;
+}
+
+.post-comment-row > a {
+  flex-shrink: 0;
+}
+
+.post-comment-row .comment-line {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  margin: 0;
+}
+
+.unread-dot {
+  display: inline-block;
+  flex: 0 0 8px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #ff495b;
+  box-shadow: 0 0 0 2px var(--panel);
+}
+
+.nav-icon,
+.mobile-top .icon-btn {
+  position: relative;
+}
+
+.nav-icon .unread-dot,
+.mobile-top .icon-btn .unread-dot {
+  position: absolute;
+  top: 0;
+  right: 0;
+}
+
+.rail-item-time .unread-dot {
+  margin-left: 6px;
+}
+
+.notif-unread {
+  background: var(--accent-soft);
+}
+
+.notification-read-actions {
+  display: flex;
+  justify-content: flex-end;
+  padding: 10px 14px;
+}
+
+.settings-column {
+  gap: 14px;
+}
+
+.settings-card {
+  padding: 16px;
+}
+
+.settings-card h2 {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin: 0 0 6px;
+}
+
+.settings-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 0;
+}
+
+.settings-row + .settings-row {
+  border-top: 1px solid var(--line);
+}
+
+.settings-row p,
+.settings-row small {
+  display: block;
+  margin: 4px 0 0;
+  color: var(--muted);
+}
+
+.settings-row select {
+  width: auto;
+  max-width: 100%;
+}
+
+.settings-row input[type='checkbox'] {
+  width: 20px;
+  height: 20px;
+  accent-color: var(--accent);
+}
+
+[data-reduce-motion='true'] *,
+[data-reduce-motion='true'] *::before,
+[data-reduce-motion='true'] *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+  scroll-behavior: auto !important;
+}

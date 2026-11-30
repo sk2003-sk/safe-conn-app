@@ -3,12 +3,18 @@ import StoryCarousel from '@/components/Story/StoryCarousel';
 
 import { redirect } from 'next/navigation';
 import { getServerSession } from '@/lib/serverSession';
-import { fetchStories } from '@/lib/storyQueries';
+import { STORY_ID_PATTERN } from '@/lib/storyMedia';
+import { fetchSharedStory, fetchStories } from '@/lib/storyQueries';
 
-export default async function StoriesPage() {
+export default async function StoriesPage({ searchParams }: { searchParams: Promise<{ story?: string }> }) {
   const { client, user } = await getServerSession();
   if (!user) redirect('/auth/login');
-  const stories = await fetchStories(client).catch(() => null);
+  const { story } = await searchParams;
+  const [stories, shared] = await Promise.all([
+    fetchStories(client).catch(() => null),
+    typeof story === 'string' && STORY_ID_PATTERN.test(story) ? fetchSharedStory(client, story) : null,
+  ]);
+  const initialStories = shared ? [shared, ...(stories ?? []).filter((item) => item.id !== shared.id)] : stories;
   return (
     <div className="page feed-page">
       <div className="feed-column">
@@ -18,7 +24,8 @@ export default async function StoriesPage() {
         </header>
 
         <div className="feed-card">
-          <StoryCarousel key={user.uid} initialStories={stories} />
+          {story && !shared ? <p className="rail-empty">This story has expired or its audience does not include your account.</p> : null}
+          <StoryCarousel key={`${user.uid}:${shared?.id ?? ''}`} initialStories={initialStories} sharedStoryId={shared?.id} />
         </div>
 
         <div className="feed-card create-story-card">

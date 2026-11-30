@@ -31,9 +31,17 @@ export type IconName =
   | 'file'
   | 'lock'
   | 'more'
-  | 'trash';
+  | 'trash'
+  | 'settings';
 
 const shapes: Record<IconName, ReactNode> = {
+  settings: (
+    <>
+      <path d="M4 7h16M4 17h16" />
+      <rect x="7" y="4" width="4" height="6" rx="1" fill="var(--panel)" />
+      <rect x="13" y="14" width="4" height="6" rx="1" fill="var(--panel)" />
+    </>
+  ),
   home: (
     <>
       <path d="M3 10.5L12 3l9 7.5" />

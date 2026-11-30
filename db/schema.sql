@@ -15,6 +15,12 @@ create table if not exists public.profiles (
   updated_at timestamptz not null default now()
 );
 
+alter table public.profiles
+  add column if not exists default_story_visibility text not null default 'private'
+    check (default_story_visibility in ('private', 'public')),
+  add column if not exists show_unread_badges boolean not null default true,
+  add column if not exists reduce_motion boolean not null default false;
+
 create unique index if not exists profiles_username_key
   on public.profiles (lower(username));
 
@@ -63,6 +69,12 @@ create table if not exists public.stories (
   file_type text not null,
   created_at timestamptz not null default now()
 );
+
+alter table public.stories
+  add column if not exists visibility text not null default 'private'
+  check (visibility in ('private', 'public'));
+
+create index if not exists stories_file_url_idx on public.stories (file_url);
 
 create index if not exists stories_created_idx on public.stories (created_at desc);
 
@@ -135,6 +147,28 @@ create table if not exists public.notifications (
   username text,
   created_at timestamptz not null default now()
 );
+
+alter table public.notifications add column if not exists read_at timestamptz;
+
+create index if not exists notifications_unread_user_idx
+  on public.notifications (user_id) where read_at is null;
+
+create or replace function public.get_unread_activity()
+returns table (has_notifications boolean, chat_ids uuid[])
+language sql
+stable
+set search_path = public
+as $$
+  select count(*) > 0, coalesce(
+    array_agg(distinct chat_id) filter (where type = 'message' and chat_id is not null),
+    '{}'::uuid[]
+  )
+  from public.notifications
+  where user_id = auth.uid() and read_at is null;
+$$;
+
+revoke all on function public.get_unread_activity() from public;
+grant execute on function public.get_unread_activity() to authenticated;
 
 create index if not exists notifications_user_idx
   on public.notifications (user_id, created_at desc);
@@ -461,11 +495,34 @@ create policy "follows delete own" on public.follows
 
 drop policy if exists "stories read" on public.stories;
 create policy "stories read" on public.stories
-  for select to authenticated using (true);
+  for select to authenticated using (
+    created_at > now() - interval '24 hours'
+    and (
+      auth.uid() = user_id
+      or visibility = 'public'
+      or (
+        exists (
+          select 1 from public.follows f
+          where f.follower_id = auth.uid() and f.following_id = stories.user_id
+        )
+        and exists (
+          select 1 from public.follows f
+          where f.follower_id = stories.user_id and f.following_id = auth.uid()
+        )
+      )
+    )
+  );
 
 drop policy if exists "stories insert own" on public.stories;
 create policy "stories insert own" on public.stories
-  for insert to authenticated with check (auth.uid() = user_id);
+  for insert to authenticated with check (
+    auth.uid() = user_id
+    and split_part(file_url, '/', 1) = auth.uid()::text
+    and split_part(file_url, '/', 2) = 'stories'
+    and split_part(file_url, '/', 3) <> ''
+    and split_part(file_url, '/', 4) = ''
+    and file_type in ('image', 'video')
+  );
 
 drop policy if exists "stories delete own" on public.stories;
 create policy "stories delete own" on public.stories
@@ -517,6 +574,11 @@ create policy "notifications read own" on public.notifications
 drop policy if exists "notifications insert any" on public.notifications;
 drop policy if exists "notifications insert as actor" on public.notifications;
 
+drop policy if exists "notifications mark own read" on public.notifications;
+create policy "notifications mark own read" on public.notifications
+  for update to authenticated using (auth.uid() = user_id)
+  with check (auth.uid() = user_id);
+
 drop policy if exists "notifications delete own" on public.notifications;
 create policy "notifications delete own" on public.notifications
   for delete to authenticated using (auth.uid() = user_id);
@@ -536,6 +598,7 @@ to authenticated;
 
 grant select, delete on public.notifications to authenticated;
 revoke insert, update on public.notifications from authenticated;
+grant update (read_at) on public.notifications to authenticated;
 
 grant select, insert on public.chats to authenticated;
 revoke update on public.chats from authenticated;
@@ -598,7 +661,7 @@ create policy "media insert own folder" on storage.objects
   with check (
     bucket_id = 'media'
     and (storage.foldername(name))[1] = auth.uid()::text
-    and (storage.foldername(name))[2] in ('posts', 'stories', 'avatars')
+    and (storage.foldername(name))[2] in ('posts', 'avatars')
   );
 
 drop policy if exists "media update own folder" on storage.objects;
@@ -614,6 +677,42 @@ create policy "media delete own folder" on storage.objects
   for delete to authenticated
   using (
     bucket_id = 'media'
+    and (storage.foldername(name))[1] = auth.uid()::text
+  );
+
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('story-media', 'story-media', false, 52428800, array[
+  'image/jpeg', 'image/png', 'image/webp', 'image/gif',
+  'video/mp4', 'video/webm', 'video/quicktime', 'video/ogg'
+])
+on conflict (id) do update
+  set public = excluded.public,
+      file_size_limit = excluded.file_size_limit,
+      allowed_mime_types = excluded.allowed_mime_types;
+
+drop policy if exists "story media read audience" on storage.objects;
+create policy "story media read audience" on storage.objects
+  for select to authenticated using (
+    bucket_id = 'story-media'
+    and (
+      (storage.foldername(name))[1] = auth.uid()::text
+      or exists (select 1 from public.stories s where s.file_url = storage.objects.name)
+    )
+  );
+
+drop policy if exists "story media upload owner" on storage.objects;
+create policy "story media upload owner" on storage.objects
+  for insert to authenticated with check (
+    bucket_id = 'story-media'
+    and (storage.foldername(name))[1] = auth.uid()::text
+    and (storage.foldername(name))[2] = 'stories'
+    and cardinality(storage.foldername(name)) = 2
+  );
+
+drop policy if exists "story media delete owner" on storage.objects;
+create policy "story media delete owner" on storage.objects
+  for delete to authenticated using (
+    bucket_id = 'story-media'
     and (storage.foldername(name))[1] = auth.uid()::text
   );
 

@@ -10,6 +10,7 @@ import {
   signInWithEmail,
 } from '@/lib/authService';
 import { ensureUser } from '@/lib/userService';
+import { signedInDestination } from '@/lib/storyMedia';
 import { useAuthStore } from '@/store/useAuthStore';
 import { toast } from '@/store/useToast';
 import { Icon } from '@/components/ui/Icon';
@@ -53,7 +54,7 @@ export default function Login() {
       const profile = await ensureUser(credential.user);
       setUser(profile);
       toast.success('Welcome back.');
-      router.replace('/posts');
+      router.replace(signedInDestination(window.location.search));
     } catch (submitError) {
       setError(submitError instanceof Error ? submitError.message : 'Could not sign you in.');
     } finally {

@@ -3,11 +3,14 @@
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, type ReactNode } from 'react';
+import { signedInDestination } from '@/lib/storyMedia';
 import { useAuthStore } from '@/store/useAuthStore';
 import { useCreateUI } from '@/contexts/CreateContext';
 import { Sidebar } from './Sidebar';
 import { CreateModal } from '@/components/Create/CreateModal';
 import { Avatar } from '@/components/ui/Avatar';
+import { useUnreadActivity } from '@/contexts/UnreadActivityContext';
+import { UnreadDot } from '@/components/ui/UnreadDot';
 import { Icon } from '@/components/ui/Icon';
 import type { UserProfile } from '@/types';
 import { Logo } from '@/components/ui/Logo';
@@ -27,6 +30,7 @@ function Splash({ label = 'Loading your workspace…' }: { label?: string }) {
 }
 
 export function AppShell({ children, initialUser }: { children: ReactNode; initialUser: UserProfile | null }) {
+  const { hasNotifications, chatIds } = useUnreadActivity();
   const pathname = usePathname();
   const router = useRouter();
   const currentUser = useAuthStore((state) => state.user);
@@ -42,7 +46,7 @@ export function AppShell({ children, initialUser }: { children: ReactNode; initi
   useEffect(() => {
     if (!ready) return;
     if (!user && !isAuthRoute) router.replace('/auth/login');
-    if (user && isAuthRoute && !reachableWhileSignedIn) router.replace('/posts');
+    if (user && isAuthRoute && !reachableWhileSignedIn) router.replace(signedInDestination(window.location.search));
   }, [ready, user, isAuthRoute, reachableWhileSignedIn, router]);
 
   if (isAuthRoute) return <>{children}</>;
@@ -50,10 +54,13 @@ export function AppShell({ children, initialUser }: { children: ReactNode; initi
   if (!ready && !user) return <Splash label="Checking your session…" />;
   if (!user) return <Splash label="Taking you to sign in…" />;
 
+  const showBadges = user.showUnreadBadges !== false;
+  const unreadNotifications = showBadges && hasNotifications;
+  const unreadMessages = showBadges && chatIds.length > 0;
   const isActive = (href: string) => pathname === href || pathname.startsWith(`${href}/`);
 
   return (
-    <div className="shell">
+    <div className="shell" data-reduce-motion={user.reduceMotion || undefined}>
       <Sidebar />
 
       <div className="main">
@@ -67,12 +74,14 @@ export function AppShell({ children, initialUser }: { children: ReactNode; initi
             <Link
               href="/notifications"
               className={`icon-btn${isActive('/notifications') ? ' active' : ''}`}
-              aria-label="Notifications"
+              aria-label={unreadNotifications ? 'Notifications, unread activity' : 'Notifications'}
             >
               <Icon name="bell" size={21} />
+              {unreadNotifications ? <UnreadDot /> : null}
             </Link>
-            <Link href="/chat" className="icon-btn" aria-label="Messages">
+            <Link href="/chat" className="icon-btn" aria-label={unreadMessages ? 'Messages, unread activity' : 'Messages'}>
               <Icon name="chat" size={21} />
+              {unreadMessages ? <UnreadDot /> : null}
             </Link>
           </header>
         )}

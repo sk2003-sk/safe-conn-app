@@ -7,10 +7,12 @@ export function Dialog({
   title,
   children,
   onClose,
+  showAlertIcon = true,
 }: {
   title: string;
   children: ReactNode;
   onClose: () => void;
+  showAlertIcon?: boolean;
 }) {
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -30,7 +32,7 @@ export function Dialog({
         onClick={(event) => event.stopPropagation()}
       >
         <h3>
-          <Icon name="alert" size={18} style={{ color: 'var(--bad)' }} />
+          {showAlertIcon ? <Icon name="alert" size={18} style={{ color: 'var(--bad)' }} /> : null}
           {title}
         </h3>
         {children}

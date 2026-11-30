@@ -102,7 +102,7 @@ export default function ChatWindow({ chatId }: { chatId: string }) {
         </span>
       </header>
 
-      <MessageList chatId={chatId} currentUid={user.uid} otherName={name} />
+      <MessageList key={chatId} chatId={chatId} currentUid={user.uid} otherName={name} />
       <MessageInput chatId={chatId} />
     </section>
   );

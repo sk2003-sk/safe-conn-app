@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { createRequire } from 'node:module';
@@ -49,6 +50,7 @@ const pages = {
 const protectedPages = {
   social: ['/posts', '/explore', '/explore/people', '/stories', '/profile/smoke-user', '/p/00000000-0000-4000-8000-000000000001'],
   messaging: ['/chat', '/chat/00000000-0000-4000-8000-000000000001', '/notifications'],
+  account: ['/settings'],
 };
 
 for (const [phase, routes] of Object.entries(pages)) {
@@ -147,12 +149,20 @@ test('signed-in SSR includes feed, Explore, permalink, fresh story, and people d
   }
 
   const [member, unrelated] = await Promise.all([createMember(), createMember()]);
-  const fresh = `/smoke-story-${member.userId}.png`;
-  const expired = `/smoke-expired-${member.userId}.png`;
-  assert.ifError((await member.client.from('stories').insert([
-    { user_id: member.userId, file_url: fresh, file_type: 'image', created_at: new Date().toISOString() },
-    { user_id: member.userId, file_url: expired, file_type: 'image', created_at: '2000-01-01T00:00:00Z' },
-  ])).error);
+  const freshPath = `${member.userId}/stories/fresh.png`;
+  const expiredPath = `${member.userId}/stories/expired.png`;
+  const image = await readFile('public/icons/icon-192.png');
+  assert.ifError((await member.client.storage.from('story-media').upload(freshPath, image, {
+    contentType: 'image/png',
+  })).error);
+  const freshStory = await member.client.from('stories').insert({
+    user_id: member.userId, file_url: freshPath, file_type: 'image',
+  }).select('id').single();
+  assert.ifError(freshStory.error);
+  assert.ifError((await member.client.from('stories').insert({
+    user_id: member.userId, file_url: expiredPath, file_type: 'image', created_at: '2000-01-01T00:00:00Z',
+  })).error);
+  const fresh = `/api/story-media/${freshStory.data.id}`;
 
   async function render(path) {
     const response = await fetch(origin + path, {
@@ -165,9 +175,9 @@ test('signed-in SSR includes feed, Explore, permalink, fresh story, and people d
     return response.text();
   }
 
-  const [feed, explore, post, stories, missing, directory] = await Promise.all([
+  const [feed, explore, post, stories, missing, directory, settings] = await Promise.all([
     render('/posts'), render('/explore'), render(`/p/${unrelated.postId}`),
-    render('/stories'), render('/p/00000000-0000-4000-8000-000000000001'), render('/explore/people'),
+    render('/stories'), render('/p/00000000-0000-4000-8000-000000000001'), render('/explore/people'), render('/settings'),
   ]);
   assert.ok(feed.includes(`>${member.caption}</`));
   assert.ok(!feed.includes(unrelated.caption));
@@ -176,12 +186,49 @@ test('signed-in SSR includes feed, Explore, permalink, fresh story, and people d
   assert.ok(post.includes(`>${unrelated.caption}</`));
   assert.ok(missing.includes('This post is no longer available.'));
   assert.ok(directory.includes('>All people</'));
+  assert.ok(settings.includes('>Settings</h1>'));
+  for (const label of ['Default story audience', 'Show unread badges', 'Reduce motion', 'Send reset email']) {
+    assert.ok(settings.includes(label), label);
+  }
   const profileRows = directory.split('<section class="feed-card explore-people"')[1]?.split('</section>')[0];
   assert.ok(profileRows?.includes(`>@${unrelated.caption}</`));
   assert.ok(!profileRows.includes(`>@${member.caption}</`));
   assert.ok(!directory.includes(`${unrelated.caption}@example.com`));
   for (const page of [feed, stories]) {
     assert.ok(page.includes(`src="${fresh}"`));
-    assert.ok(!page.includes(expired));
+    assert.ok(!page.includes(expiredPath));
+    assert.ok(!page.includes(freshPath));
   }
+  const sharedUrl = `/stories?story=${freshStory.data.id}`;
+  const sharedHtml = await render(sharedUrl);
+  assert.ok(sharedHtml.includes('>Share</button>'));
+  assert.ok(sharedHtml.includes(`src="${fresh}"`));
+  const anonymousShare = await fetch(origin + sharedUrl, {
+    redirect: 'manual', signal: AbortSignal.timeout(10_000),
+  });
+  assert.equal(anonymousShare.status, 307);
+  const loginTarget = new URL(anonymousShare.headers.get('location'), origin);
+  assert.equal(loginTarget.pathname, '/auth/login');
+  assert.equal(loginTarget.searchParams.get('story'), freshStory.data.id);
+  await anonymousShare.body?.cancel();
+  const outsideShare = await fetch(origin + sharedUrl, {
+    headers: { cookie: unrelated.cookie }, signal: AbortSignal.timeout(10_000),
+  });
+  assert.equal(outsideShare.status, 200);
+  const outsideHtml = await outsideShare.text();
+  assert.ok(outsideHtml.includes('its audience does not include your account'));
+  assert.ok(!outsideHtml.includes(fresh));
+
+  const mediaRequest = (cookie, range) => fetch(origin + fresh, {
+    headers: { ...(cookie ? { cookie } : {}), ...(range ? { Range: range } : {}) },
+    signal: AbortSignal.timeout(10_000),
+  });
+  const denied = await mediaRequest(unrelated.cookie);
+  assert.equal(denied.status, 404);
+  const anonymous = await mediaRequest();
+  assert.equal(anonymous.status, 401);
+  const allowed = await mediaRequest(member.cookie, 'bytes=0-7');
+  assert.equal(allowed.status, 206);
+  assert.match(allowed.headers.get('cache-control'), /no-store/);
+  assert.ok(Buffer.from(await allowed.arrayBuffer()).equals(image.subarray(0, 8)));
 });

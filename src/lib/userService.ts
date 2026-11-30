@@ -9,7 +9,7 @@ const PUBLIC_PROFILE_COLUMNS = 'id, name, username, bio, avatar_url, created_at,
 const defaultName = (uid: string) => `User_${uid.slice(-4)}`;
 
 export type ProfileUpdates = Partial<
-  Pick<UserProfile, 'name' | 'username' | 'bio' | 'avatarUrl' | 'birthday'>
+  Pick<UserProfile, 'name' | 'username' | 'bio' | 'avatarUrl' | 'birthday' | 'defaultStoryVisibility' | 'showUnreadBadges' | 'reduceMotion'>
 >;
 
 export interface PendingSignupProfile {
@@ -39,6 +39,9 @@ interface ProfileRow {
   bio: string | null;
   avatar_url: string | null;
   birthday?: string | null;
+  default_story_visibility?: UserProfile['defaultStoryVisibility'];
+  show_unread_badges?: boolean;
+  reduce_motion?: boolean;
   created_at: string;
   updated_at: string;
 }
@@ -51,6 +54,9 @@ function mapProfile(row: ProfileRow): UserProfile {
     bio: row.bio ?? undefined,
     avatarUrl: row.avatar_url,
     birthday: row.birthday ?? undefined,
+    defaultStoryVisibility: row.default_story_visibility,
+    showUnreadBadges: row.show_unread_badges,
+    reduceMotion: row.reduce_motion,
     email: row.email ?? undefined,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
@@ -58,13 +64,16 @@ function mapProfile(row: ProfileRow): UserProfile {
 }
 
 function columnsFromUpdates(updates: ProfileUpdates & { email?: string }) {
-  const patch: Record<string, string | null> = {};
+  const patch: Record<string, string | boolean | null> = {};
   if (updates.email !== undefined) patch.email = updates.email;
   if (updates.name !== undefined) patch.name = updates.name;
   if (updates.username !== undefined) patch.username = updates.username ?? null;
   if (updates.bio !== undefined) patch.bio = updates.bio ?? null;
   if (updates.avatarUrl !== undefined) patch.avatar_url = updates.avatarUrl ?? null;
   if (updates.birthday !== undefined) patch.birthday = updates.birthday ?? null;
+  if (updates.defaultStoryVisibility !== undefined) patch.default_story_visibility = updates.defaultStoryVisibility;
+  if (updates.showUnreadBadges !== undefined) patch.show_unread_badges = updates.showUnreadBadges;
+  if (updates.reduceMotion !== undefined) patch.reduce_motion = updates.reduceMotion;
   return patch;
 }
 

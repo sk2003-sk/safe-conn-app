@@ -6,6 +6,8 @@ import { listenToNotifications } from '@/lib/notificationService';
 import { relativeTime } from '@/lib/storage';
 import type { AppNotification } from '@/types';
 import { toast } from '@/store/useToast';
+import { useUnreadActivity } from '@/contexts/UnreadActivityContext';
+import { UnreadDot } from '@/components/ui/UnreadDot';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { Icon, type IconName } from '@/components/ui/Icon';
 
@@ -18,6 +20,7 @@ const ICONS: Record<string, IconName> = {
 };
 
 export default function NotificationList({ userId }: { userId: string }) {
+  const { hasNotifications, markRead } = useUnreadActivity();
   const router = useRouter();
   const [items, setItems] = useState<AppNotification[]>([]);
   const [loading, setLoading] = useState(true);
@@ -59,6 +62,18 @@ export default function NotificationList({ userId }: { userId: string }) {
     return null;
   };
 
+  const read = async (item?: AppNotification) => {
+    if (item?.readAt) return;
+    try {
+      await markRead(item ? { id: item.id } : undefined);
+      setItems((current) => current.map((row) => (!item || row.id === item.id)
+        ? { ...row, readAt: row.readAt ?? new Date().toISOString() } : row));
+    } catch (error) {
+      console.error(error);
+      toast.error('Could not mark the notification as read.');
+    }
+  };
+
   const body = (item: AppNotification) => (
     <>
       <div className="notif-icon">
@@ -68,21 +83,27 @@ export default function NotificationList({ userId }: { userId: string }) {
         <div className="notif-text">{item.content}</div>
         <div className="notif-time">{relativeTime(item.createdAt)}</div>
       </div>
+      {!item.readAt ? <UnreadDot /> : null}
     </>
   );
 
   return (
     <div>
+      {hasNotifications || items.some((item) => !item.readAt) ? (
+        <div className="notification-read-actions">
+          <button type="button" className="link-btn" onClick={() => void read()}>Mark all as read</button>
+        </div>
+      ) : null}
       {items.map((item) => {
         const href = hrefFor(item);
-        return href ? (
-          <button type="button" className="notif notif-link" key={item.id} onClick={() => router.push(href)}>
+        return (
+          <button type="button" className={`notif notif-link${item.readAt ? '' : ' notif-unread'}`} key={item.id}
+            onClick={async () => {
+              await read(item);
+              if (href) router.push(href);
+            }}>
             {body(item)}
           </button>
-        ) : (
-          <div className="notif" key={item.id}>
-            {body(item)}
-          </div>
         );
       })}
     </div>

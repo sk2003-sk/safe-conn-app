@@ -10,6 +10,7 @@ interface NotificationRow {
   chat_id: string | null;
   username: string | null;
   created_at: string;
+  read_at?: string | null;
 }
 
 function mapNotification(row: NotificationRow): AppNotification {
@@ -22,6 +23,7 @@ function mapNotification(row: NotificationRow): AppNotification {
     chatId: row.chat_id,
     username: row.username,
     createdAt: row.created_at,
+    readAt: row.read_at ?? null,
   };
 }
 
@@ -56,10 +58,22 @@ export function listenToNotifications(
       { event: '*', schema: 'public', table: 'notifications', filter: `user_id=eq.${userId}` },
       load,
     )
-    .subscribe();
+    .subscribe((status) => { if (status === 'SUBSCRIBED') void load(); });
 
   return () => {
     active = false;
     void supabase.removeChannel(channel);
   };
+}
+
+export async function markNotificationsRead(userId: string, target?: { id: string } | { chatId: string; through: string }) {
+  let update = supabase.from('notifications')
+    .update({ read_at: new Date().toISOString() })
+    .eq('user_id', userId).is('read_at', null);
+  if (target) {
+    update = 'id' in target ? update.eq('id', target.id)
+      : update.eq('type', 'message').eq('chat_id', target.chatId).lte('created_at', target.through);
+  }
+  const { error } = await update;
+  if (error) throw new Error(error.message);
 }

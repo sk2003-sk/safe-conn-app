@@ -24,12 +24,13 @@ function readViews(key: string): Record<string, number> {
   }
 }
 
-export default function StoryCarousel({ initialStories = null }: { initialStories?: Story[] | null }) {
+export default function StoryCarousel({ initialStories = null, sharedStoryId }: { initialStories?: Story[] | null; sharedStoryId?: string }) {
   const user = useAuthStore((state) => state.user);
   const { openCreate } = useCreateUI();
   const [stories, setStories] = useState<Story[]>(initialStories ?? []);
   const [loading, setLoading] = useState(initialStories === null);
-  const [viewing, setViewing] = useState<number | null>(null);
+  const [viewingId, setViewingId] = useState<string | null>(sharedStoryId ?? null);
+  const closeViewer = useCallback(() => setViewingId(null), []);
   const viewKey = user ? `safe-conn.story-views.${user.uid}` : null;
   const [views, setViews] = useState<{ key: string; items: Record<string, number> } | null>(null);
 
@@ -53,17 +54,19 @@ export default function StoryCarousel({ initialStories = null }: { initialStorie
       (items) => {
         setStories(items);
         setLoading(false);
-        setViewing((current) => (current !== null && current >= items.length ? null : current));
       },
       (error) => {
         console.error(error);
         toast.error('Could not load stories.');
         setLoading(false);
       },
+      sharedStoryId,
     );
     return () => unsubscribe();
-  }, []);
+  }, [sharedStoryId]);
 
+  const selectViewerIndex = useCallback((index: number) => setViewingId(stories[index]?.id ?? null), [stories]);
+  const viewing = stories.findIndex((story) => story.id === viewingId);
   const watched = views?.key === viewKey ? views?.items ?? {} : {};
   const ownIndex = user ? stories.findIndex((story) => story.userId === user.uid) : -1;
 
@@ -73,7 +76,7 @@ export default function StoryCarousel({ initialStories = null }: { initialStorie
         <button
           type="button"
           className="story-item"
-          onClick={() => (ownIndex >= 0 ? setViewing(ownIndex) : openCreate('story'))}
+          onClick={() => (ownIndex >= 0 ? setViewingId(stories[ownIndex].id) : openCreate('story'))}
           aria-label={ownIndex >= 0 ? 'View your story' : 'Add to your story'}
         >
           <span className={`story-ring story-ring-add${ownIndex >= 0 && watched[stories[ownIndex].id] ? ' story-ring-viewed' : ''}`}>
@@ -92,12 +95,12 @@ export default function StoryCarousel({ initialStories = null }: { initialStorie
             <span className="spinner dark" />
           </span>
         ) : (
-          stories.map((story, index) => (
+          stories.map((story) => (
             <button
               type="button"
               className="story-item"
               key={story.id}
-              onClick={() => setViewing(index)}
+              onClick={() => setViewingId(story.id)}
               aria-label={`Open story by ${story.userName || 'Member'}${watched[story.id] ? ', viewed' : ''}`}
             >
               <span className={`story-ring${watched[story.id] ? ' story-ring-viewed' : ''}`}>
@@ -117,13 +120,14 @@ export default function StoryCarousel({ initialStories = null }: { initialStorie
         )}
       </div>
 
-      {viewing !== null ? (
+      {viewing >= 0 ? (
         <StoryViewer
+          key={stories[viewing].id}
           stories={stories}
           index={viewing}
-          onIndex={setViewing}
+          onIndex={selectViewerIndex}
           onViewed={markViewed}
-          onClose={() => setViewing(null)}
+          onClose={closeViewer}
         />
       ) : null}
     </>

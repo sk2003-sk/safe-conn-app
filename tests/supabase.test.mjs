@@ -51,60 +51,112 @@ test('signup, login, username lookup and profile privacy', async () => {
   assert.equal(ownProfile.email, alice.email);
   const privateFields = await bob.client.from('profiles').select('email,birthday').eq('id', alice.id);
   assert.ok(privateFields.error);
+  assert.equal(ownProfile.default_story_visibility, 'private');
+  assert.equal(ownProfile.show_unread_badges, true);
+  assert.equal(ownProfile.reduce_motion, false);
+  result(await alice.client.from('profiles').update({
+    default_story_visibility: 'public', show_unread_badges: false, reduce_motion: true,
+  }).eq('id', alice.id));
+  const [preferences] = result(await alice.client.rpc('get_my_profile'));
+  assert.equal(preferences.default_story_visibility, 'public');
+  assert.equal(preferences.show_unread_badges, false);
+  assert.equal(preferences.reduce_motion, true);
+  assert.ok((await bob.client.from('profiles').select('default_story_visibility').eq('id', alice.id)).error);
   result(await alice.client.auth.resetPasswordForEmail(alice.email));
 });
 
-test('posts, follows, likes, comments, story storage and notifications', async () => {
+test('posts, follows, likes, comments and notifications', async () => {
   const post = result(await alice.client.from('posts').insert({
     user_id: alice.id, caption: 'Integration test post',
   }).select('id').single());
   result(await bob.client.from('follows').insert({ follower_id: bob.id, following_id: alice.id }));
   result(await bob.client.from('post_likes').insert({ user_id: bob.id, post_id: post.id }));
   result(await bob.client.from('post_comments').insert({ user_id: bob.id, post_id: post.id, body: 'Hello' }));
-  const notifications = result(await alice.client.from('notifications').select('type,post_id').eq('actor_id', bob.id));
+  const likes = result(await alice.client.from('post_likes')
+    .select('user_id,profile:profiles!post_likes_user_id_fkey(username)')
+    .eq('post_id', post.id));
+  assert.deepEqual(likes, [{ user_id: bob.id, profile: { username: bob.username } }]);
+  const comments = result(await alice.client.from('post_comments')
+    .select('body,author:profiles!post_comments_user_id_fkey(username)')
+    .eq('post_id', post.id));
+  assert.deepEqual(comments, [{ body: 'Hello', author: { username: bob.username } }]);
+  const notifications = result(await alice.client.from('notifications').select('id,type,post_id,read_at').eq('actor_id', bob.id));
   assert.deepEqual(notifications.map(({ type }) => type).sort(), ['comment', 'follow', 'like']);
   assert.ok(notifications.filter(({ type }) => type !== 'follow').every(({ post_id }) => post_id === post.id));
   assert.deepEqual(result(await outsider.client.from('notifications').select('id').eq('user_id', alice.id)), []);
 
-  const bucket = alice.client.storage.from('media');
-  const path = `${alice.id}/stories/test.txt`;
-  result(await bucket.upload(path, 'story fixture', { contentType: 'text/plain' }));
-  const { data: { publicUrl } } = bucket.getPublicUrl(path);
-  const story = result(await alice.client.from('stories').insert({
-    user_id: alice.id, file_url: publicUrl, file_type: 'image',
-  }).select('id').single());
-  const visible = result(await bob.client.from('stories').select('file_url').eq('id', story.id).single());
-  assert.equal(visible.file_url, publicUrl);
-  const media = await fetch(visible.file_url, { signal: AbortSignal.timeout(10_000) });
-  assert.equal(media.status, 200);
-  assert.equal(await media.text(), 'story fixture');
+  assert.ok(notifications.every(({ read_at }) => read_at === null));
+  const summary = () => alice.client.rpc('get_unread_activity').single();
+  assert.equal(result(await summary()).has_notifications, true);
+  const readAt = new Date().toISOString();
+  result(await outsider.client.from('notifications').update({ read_at: readAt }).eq('id', notifications[0].id));
+  assert.equal(result(await alice.client.from('notifications').select('read_at').eq('id', notifications[0].id).single()).read_at, null);
+  assert.ok((await alice.client.from('notifications').update({ content: 'Changed' }).eq('id', notifications[0].id)).error);
+  result(await alice.client.from('notifications').update({ read_at: readAt }).eq('user_id', alice.id));
+  assert.equal(result(await summary()).has_notifications, false);
+
   result(await alice.client.from('posts').delete().eq('id', post.id));
   assert.deepEqual(result(await bob.client.from('posts').select('id').eq('id', post.id)), []);
 });
 
-test('photo and video attachments are published and served for posts and stories', async () => {
-  const bucket = alice.client.storage.from('media');
+test('story audiences protect photos and videos and require mutual follows for private media', async () => {
+  const bucket = alice.client.storage.from('story-media');
   const fixtures = [
-    { type: 'image', mime: 'image/png', path: 'public/icons/icon-192.png' },
-    { type: 'video', mime: 'video/mp4', path: 'public/assets/video/hero-video.mp4' },
+    { type: 'image', mime: 'image/png', path: 'public/icons/icon-192.png', visibility: 'private' },
+    { type: 'video', mime: 'video/mp4', path: 'public/assets/video/hero-video.mp4', visibility: 'public' },
   ];
-  for (const folder of ['posts', 'stories']) {
-    for (const fixture of fixtures) {
-      const bytes = await readFile(fixture.path);
-      const path = `${alice.id}/${folder}/${fixture.path.split('/').pop()}`;
-      result(await bucket.upload(path, bytes, { contentType: fixture.mime }));
-      const { data: { publicUrl } } = bucket.getPublicUrl(path);
-      const { id } = result(await alice.client.from(folder).insert({
-        user_id: alice.id, file_url: publicUrl, file_type: fixture.type,
-      }).select('id').single());
-      const saved = result(await bob.client.from(folder).select('file_url,file_type').eq('id', id).single());
-      assert.equal(saved.file_type, fixture.type);
-      const served = await fetch(saved.file_url, { signal: AbortSignal.timeout(10_000) });
-      assert.equal(served.status, 200);
-      assert.equal(served.headers.get('content-type')?.split(';')[0], fixture.mime);
-      assert.ok(Buffer.from(await served.arrayBuffer()).equals(bytes));
+  // Bob follows Alice after the social notification test. Alice does not follow Bob yet.
+  for (const fixture of fixtures) {
+    const bytes = await readFile(fixture.path);
+    const path = `${alice.id}/stories/${fixture.path.split('/').pop()}`;
+    result(await bucket.upload(path, bytes, { contentType: fixture.mime }));
+    const row = { user_id: alice.id, file_url: path, file_type: fixture.type };
+    const published = result(await alice.client.from('stories').insert(fixture.visibility === 'private'
+      ? row : { ...row, visibility: 'public' }).select('id,visibility').single());
+    assert.equal(published.visibility, fixture.visibility);
+
+    const lookup = (viewer) => viewer.client.from('stories').select('id').eq('id', published.id);
+    const download = (viewer) => viewer.client.storage.from('story-media').download(path);
+    if (fixture.visibility === 'private') {
+      for (const viewer of [bob, outsider]) {
+        assert.deepEqual(result(await lookup(viewer)), []);
+        assert.ok((await download(viewer)).error);
+      }
+      result(await alice.client.from('follows').insert({ follower_id: alice.id, following_id: bob.id }));
+      assert.deepEqual(result(await lookup(bob)), [{ id: published.id }]);
+      assert.ok(Buffer.from(await result(await download(bob)).arrayBuffer()).equals(bytes));
+
+      result(await alice.client.from('follows').delete().eq('following_id', bob.id));
+      assert.deepEqual(result(await lookup(bob)), []);
+      assert.ok((await download(bob)).error);
+    } else {
+      assert.deepEqual(result(await lookup(outsider)), [{ id: published.id }]);
+      assert.ok(Buffer.from(await result(await download(outsider)).arrayBuffer()).equals(bytes));
     }
+
+    const { data: { publicUrl } } = bucket.getPublicUrl(path);
+    const anonymous = await fetch(publicUrl, { signal: AbortSignal.timeout(10_000) });
+    assert.ok(!anonymous.ok);
+    await anonymous.body?.cancel();
   }
+});
+
+test('reading one conversation clears only its message badge', async () => {
+  const chats = result(await alice.client.from('chats').insert([
+    { participants: [alice.id, bob.id] }, { participants: [alice.id, bob.id] },
+  ]).select('id'));
+  const [first, second] = chats;
+  const messages = result(await alice.client.from('messages').insert(chats.map(({ id }) => ({
+    chat_id: id, sender_id: alice.id, content: 'Unread test',
+  }))).select('chat_id,created_at'));
+  const unreadChats = async () => result(await bob.client.rpc('get_unread_activity').single()).chat_ids;
+  const initiallyUnread = await unreadChats();
+  assert.ok(initiallyUnread.includes(first.id) && initiallyUnread.includes(second.id));
+  result(await bob.client.from('notifications').update({ read_at: new Date().toISOString() })
+    .eq('chat_id', first.id).eq('type', 'message')
+    .lte('created_at', messages.find(({ chat_id }) => chat_id === first.id).created_at));
+  const remaining = await unreadChats();
+  assert.ok(!remaining.includes(first.id) && remaining.includes(second.id));
 });
 
 test('private chat membership, realtime message, and chat media', async () => {

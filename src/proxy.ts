@@ -1,5 +1,6 @@
 import { createServerClient } from '@supabase/ssr';
 import { NextResponse, type NextRequest } from 'next/server';
+import { STORY_ID_PATTERN } from '@/lib/storyMedia';
 import { key, url } from '@/lib/supabaseConfig';
 
 export async function proxy(request: NextRequest) {
@@ -20,7 +21,12 @@ export async function proxy(request: NextRequest) {
 
   const { data, error } = await client.auth.getClaims();
   if (error || !data?.claims.sub) {
-    const redirect = NextResponse.redirect(new URL('/auth/login', request.url));
+    const login = new URL('/auth/login', request.url);
+    const story = request.nextUrl.searchParams.get('story');
+    if (request.nextUrl.pathname === '/stories' && story && STORY_ID_PATTERN.test(story)) {
+      login.searchParams.set('story', story);
+    }
+    const redirect = NextResponse.redirect(login);
     for (const cookie of response.cookies.getAll()) redirect.cookies.set(cookie);
     redirect.headers.set('Cache-Control', 'private, no-store');
     return redirect;
@@ -31,5 +37,5 @@ export async function proxy(request: NextRequest) {
 
 export const config = {
   matcher: ['/posts/:path*', '/explore/:path*', '/stories/:path*', '/profile/:path*',
-    '/p/:path*', '/chat/:path*', '/notifications/:path*'],
+    '/p/:path*', '/chat/:path*', '/notifications/:path*', '/settings'],
 };

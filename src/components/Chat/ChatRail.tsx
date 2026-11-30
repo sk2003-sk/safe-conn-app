@@ -10,9 +10,12 @@ import { searchUsers } from '@/lib/userService';
 import { toast } from '@/store/useToast';
 import type { UserProfile } from '@/types';
 import { Avatar } from '@/components/ui/Avatar';
+import { useUnreadActivity } from '@/contexts/UnreadActivityContext';
+import { UnreadDot } from '@/components/ui/UnreadDot';
 import { Icon } from '@/components/ui/Icon';
 
 export function ChatRail() {
+  const { chatIds } = useUnreadActivity();
   const router = useRouter();
   const user = useAuthStore((state) => state.user);
   const { selectedChatId, openChat } = useChatUI();
@@ -143,7 +146,7 @@ export function ChatRail() {
                   <span className="rail-item-name">
                     {other?.username ? `@${other.username}` : other?.name || 'Member'}
                   </span>
-                  <span className="rail-item-time">{time}</span>
+                  <span className="rail-item-time">{time}{user?.showUnreadBadges !== false && chatIds.includes(chat.id) ? <UnreadDot /> : null}</span>
                 </span>
                 <span className="rail-item-preview">{preview}</span>
               </span>

@@ -5,7 +5,7 @@ export const POST_SELECT = `
   id, user_id, caption, file_url, file_type, created_at,
   author:profiles!posts_user_id_fkey(name, username, avatar_url),
   post_likes(user_id),
-  post_comments(id, user_id, body, created_at, author:profiles!post_comments_user_id_fkey(name))
+  post_comments(id, user_id, body, created_at, author:profiles!post_comments_user_id_fkey(name, username, avatar_url))
 `;
 
 export interface PostRow {
@@ -23,7 +23,7 @@ export interface PostRow {
         user_id: string;
         body: string;
         created_at: string;
-        author: { name: string } | null;
+        author: { name: string; username: string | null; avatar_url: string | null } | null;
       }[]
     | null;
 }
@@ -32,8 +32,11 @@ export function mapPost(row: PostRow): Post {
   const comments: PostComment[] = [...(row.post_comments ?? [])]
     .sort((a, b) => a.created_at.localeCompare(b.created_at))
     .map((entry) => ({
+      id: entry.id,
       userId: entry.user_id,
       name: entry.author?.name,
+      username: entry.author?.username ?? undefined,
+      avatarUrl: entry.author?.avatar_url,
       comment: entry.body,
       createdAt: entry.created_at,
     }));

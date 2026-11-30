@@ -1,11 +1,12 @@
 'use client';
 
-import { useRef, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import { useAuthStore } from '@/store/useAuthStore';
-import { createStory } from '@/lib/storyService';
+import { publishStory } from '@/lib/storyService';
 import { moderateContent } from '@/lib/moderation';
-import { fileKind, prepareSocialMedia, uploadFile, validateSocialMediaSize, withMediaType } from '@/lib/storage';
+import { fileKind, prepareSocialMedia, validateSocialMediaSize, withMediaType } from '@/lib/storage';
 import { SelectedMedia } from '@/components/media/SelectedMedia';
+import type { StoryVisibility } from '@/types';
 import { toast } from '@/store/useToast';
 import { Icon } from '@/components/ui/Icon';
 import { SafetyDialog } from '@/components/ui/Dialog';
@@ -13,11 +14,14 @@ import { SafetyDialog } from '@/components/ui/Dialog';
 export default function CreateStory({ onPublished }: { onPublished?: () => void }) {
   const user = useAuthStore((state) => state.user);
   const [file, setFile] = useState<File | null>(null);
+  const [visibility, setVisibility] = useState<StoryVisibility | null>(null);
   const [busy, setBusy] = useState(false);
   const [reasons, setReasons] = useState<string[] | null>(null);
+  const audienceId = useId();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   if (!user) return null;
+  const audience = visibility ?? user.defaultStoryVisibility ?? 'private';
 
   const pickFile = (event: React.ChangeEvent<HTMLInputElement>) => {
     const candidate = event.target.files?.[0];
@@ -28,7 +32,7 @@ export default function CreateStory({ onPublished }: { onPublished?: () => void 
       toast.error('Choose a photo or video for your story.');
       return;
     }
-    const sizeError = validateSocialMediaSize(selected);
+    const sizeError = validateSocialMediaSize(selected, false);
     if (sizeError) {
       toast.error(sizeError);
       return;
@@ -49,13 +53,8 @@ export default function CreateStory({ onPublished }: { onPublished?: () => void 
         return;
       }
 
-      const uploaded = await uploadFile('stories', media);
-      await createStory({
-        userId: user.uid,
-        userName: user.name,
-        fileUrl: uploaded.url,
-        fileType: uploaded.type,
-      });
+      await publishStory(user.uid, media, audience);
+      setVisibility(null);
       setFile(null);
       toast.success('Story published for 24 hours.');
       onPublished?.();
@@ -73,6 +72,13 @@ export default function CreateStory({ onPublished }: { onPublished?: () => void 
       <p className="hint" style={{ marginTop: -6, marginBottom: 12 }}>
         Share a photo or video. Stories disappear after 24 hours.
       </p>
+
+      <label className="field-label" htmlFor={audienceId}>Story audience</label>
+      <select id={audienceId} className="input" value={audience} disabled={busy}
+        onChange={(event) => setVisibility(event.target.value === 'public' ? 'public' : 'private')}>
+        <option value="private">Private · Mutual followers</option>
+        <option value="public">Public · Everyone on Safe Conn</option>
+      </select>
 
       {file ? <SelectedMedia file={file} className="story-preview" /> : null}
 

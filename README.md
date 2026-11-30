@@ -9,12 +9,13 @@ A private, AI-protected social app built with Next.js 16 (App Router), React 19,
 - Two-step signup like Instagram: email/password/birthday, then username, full name, and optional profile photo
 - Email + password sign-in with password reset and session persistence across reloads
 - Usernames with live availability checking, editable bio, and profile photos
+- Settings for account recovery, default story audience, unread badges, and reduced motion
 - Follow and unfollow people, with followers/following lists and follow notifications
 - Home feed built from the people you follow, with suggestions when you are new
 - Explore page with people search and a photo grid; tap a photo for its own post page
-- Posts, likes, comments, 24-hour stories, and a profile grid of your own posts
+- Posts with a likes list and comment panel, shareable 24-hour story links that respect each audience, and a profile grid
 - Realtime two-way chat: both participants see new messages immediately
-- Notifications for likes, comments, follows, and new messages, linking to the right place
+- Notifications for likes, comments, follows, and new messages, with unread indicators and per-account read status
 - Delete your own posts from the post menu
 - Photo and video previews before publishing a post or story. Viewed story rings turn white in the current browser.
 - AI moderation on messages, captions, comments, and images. Text has an offline fallback. Photo and video safety checks require OpenAI. Videos are checked using three sampled frames.
@@ -32,7 +33,9 @@ A private, AI-protected social app built with Next.js 16 (App Router), React 19,
 1. In the dashboard open **SQL Editor → New query**.
 2. Copy everything from [db/schema.sql](./db/schema.sql) and click **Run** (or press Cmd/Ctrl + Enter).
 
-This creates the tables (`profiles`, `posts`, `post_likes`, `post_comments`, `follows`, `stories`, `chats`, `messages`, `notifications`), enables Row Level Security, publishes realtime changes for social and chat tables, and creates two storage buckets with a 50 MB file limit. The public `media` bucket serves profile, post, and story assets. The private `chat-media` bucket restricts downloads to chat participants.
+This creates the tables (`profiles`, `posts`, `post_likes`, `post_comments`, `follows`, `stories`, `chats`, `messages`, `notifications`), enables Row Level Security, publishes realtime changes for social and chat tables, and creates three storage buckets with a 50 MB file limit. The public `media` bucket serves profile and post assets, `chat-media` restricts downloads to chat participants, and `story-media` serves authenticated story viewers.
+
+Apply the updated schema to existing projects before deploying story audience controls, unread indicators, and saved settings. New stories default to Private, which lets the author and mutual followers view them. Public stories are visible to signed-in members. Stories from the former public bucket are omitted from the new viewer. Public URLs already issued by the old app stay accessible until those objects are removed through the storage API.
 
 ## 3. Turn off email confirmation
 

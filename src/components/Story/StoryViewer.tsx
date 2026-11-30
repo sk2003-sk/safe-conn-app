@@ -1,6 +1,7 @@
 'use client';
 
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
+import { sharedStoryPath } from '@/lib/storyMedia';
 import type { Story } from '@/types';
 import { relativeTime } from '@/lib/storage';
 import { toast } from '@/store/useToast';
@@ -21,14 +22,19 @@ export default function StoryViewer({
   onViewed: (story: Story) => void;
 }) {
   const story = stories[index];
+  const [shareLink, setShareLink] = useState('');
 
   useEffect(() => {
     if (!story) return;
-    const timer = story.fileType === 'video' ? undefined : setTimeout(() => {
+    const timer = shareLink || story.fileType === 'video' ? undefined : setTimeout(() => {
       if (index + 1 >= stories.length) onClose();
       else onIndex(index + 1);
     }, 6000);
     const onKey = (event: KeyboardEvent) => {
+      if (shareLink) {
+        if (event.key === 'Escape') setShareLink('');
+        return;
+      }
       if (event.key === 'Escape') onClose();
       if (event.key === 'ArrowRight') {
         if (index + 1 >= stories.length) onClose();
@@ -41,7 +47,7 @@ export default function StoryViewer({
       clearTimeout(timer);
       window.removeEventListener('keydown', onKey);
     };
-  }, [index, stories.length, story, onClose, onIndex]);
+  }, [index, stories.length, story, onClose, onIndex, shareLink]);
 
   if (!story) return null;
 
@@ -95,7 +101,7 @@ export default function StoryViewer({
               playsInline
               controls
               onPlaying={() => onViewed(story)}
-              onEnded={next}
+              onEnded={() => { if (!shareLink) next(); }}
               onError={() => { onClose(); toast.error('This video story could not be played.'); }}
             />
           ) : (
@@ -103,6 +109,43 @@ export default function StoryViewer({
           )}
           <button type="button" className="story-nav story-nav-next" onClick={next} aria-label="Next story" />
         </div>
+
+        <button type="button" className="btn btn-ghost story-share" onClick={() => {
+          setShareLink(new URL(sharedStoryPath(story.id), window.location.origin).href);
+        }}>Share</button>
+
+        {shareLink ? (
+          <div className="story-share-panel" role="group" aria-label="Share story link">
+            <p>Share this link. Viewers still need permission to open the story.</p>
+            <input className="input" aria-label="Story link" value={shareLink} readOnly onFocus={(event) => event.target.select()} />
+            <div className="story-share-actions">
+              <a className="btn btn-ghost" target="_blank" rel="noopener noreferrer"
+                href={`https://wa.me/?text=${encodeURIComponent(shareLink)}`}>WhatsApp</a>
+              <button type="button" className="btn btn-ghost" onClick={async () => {
+                try {
+                  if (navigator.share) await navigator.share({ title: 'Safe Conn story', url: shareLink });
+                  else {
+                    await navigator.clipboard.writeText(shareLink);
+                    toast.success('Story link copied. Paste it into the app you want to share to.');
+                  }
+                } catch (error) {
+                  if (!(error instanceof DOMException && error.name === 'AbortError')) {
+                    toast.error('Select and copy the link to share it.');
+                  }
+                }
+              }}>More apps</button>
+              <button type="button" className="btn btn-ghost" onClick={async () => {
+                try {
+                  await navigator.clipboard.writeText(shareLink);
+                  toast.success('Story link copied.');
+                } catch {
+                  toast.error('Select and copy the link to share it.');
+                }
+              }}>Copy link</button>
+              <button type="button" className="btn btn-ghost" onClick={() => setShareLink('')}>Done</button>
+            </div>
+          </div>
+        ) : null}
 
         <button type="button" className="story-close" onClick={onClose} aria-label="Close stories">
           <Icon name="x" size={16} />

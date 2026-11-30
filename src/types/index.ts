@@ -5,6 +5,9 @@ export interface UserProfile {
   bio?: string;
   avatarUrl?: string | null;
   birthday?: string;
+  defaultStoryVisibility?: StoryVisibility;
+  showUnreadBadges?: boolean;
+  reduceMotion?: boolean;
   email?: string;
   // Legacy accounts created before email sign-in stored a phone number.
   phoneNumber?: string;
@@ -44,8 +47,11 @@ export interface Chat {
 }
 
 export interface PostComment {
+  id: string;
   userId: string;
   name?: string;
+  username?: string;
+  avatarUrl?: string | null;
   comment: string;
   createdAt: string;
 }
@@ -63,6 +69,8 @@ export interface Post {
   likes: string[];
   comments: PostComment[];
 }
+
+export type StoryVisibility = 'private' | 'public';
 
 export interface Story {
   id: string;
@@ -82,6 +90,7 @@ export interface AppNotification {
   chatId?: string | null;
   username?: string | null;
   createdAt: string;
+  readAt: string | null;
 }
 
 export type FileKind = 'image' | 'video' | 'audio' | 'document' | 'unknown';

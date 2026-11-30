@@ -84,8 +84,7 @@ export async function createPost(payload: {
   if (error) throw new Error(error.message);
 }
 
-export async function toggleLike(post: Post, user: UserProfile) {
-  const liked = post.likes?.includes(user.uid);
+export async function toggleLike(post: Post, user: UserProfile, liked: boolean) {
 
   if (liked) {
     const { error } = await supabase
@@ -105,12 +104,11 @@ export async function toggleLike(post: Post, user: UserProfile) {
 
 export async function addComment(post: Post, user: UserProfile, comment: string) {
   const text = comment.trim();
-  if (!text) return;
-
-  const { error } = await supabase.from('post_comments').insert({
+  const { data, error } = await supabase.from('post_comments').insert({
     post_id: post.id,
     user_id: user.uid,
     body: text,
-  });
+  }).select('id,created_at').single();
   if (error) throw new Error(error.message);
+  return { id: data.id, createdAt: data.created_at };
 }

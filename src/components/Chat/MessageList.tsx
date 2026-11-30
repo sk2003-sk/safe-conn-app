@@ -3,6 +3,8 @@
 import { useEffect, useRef, useState, Fragment } from 'react';
 import { listenToMessages, messageText } from '@/lib/chatService';
 import { clockTime } from '@/lib/storage';
+import { useAuthStore } from '@/store/useAuthStore';
+import { useUnreadActivity } from '@/contexts/UnreadActivityContext';
 import type { ChatMessage } from '@/types';
 import { Avatar } from '@/components/ui/Avatar';
 import { Icon } from '@/components/ui/Icon';
@@ -29,6 +31,8 @@ export default function MessageList({
   currentUid: string;
   otherName: string;
 }) {
+  const reduceMotion = useAuthStore((state) => state.user?.reduceMotion);
+  const { markRead } = useUnreadActivity();
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [error, setError] = useState('');
   const endRef = useRef<HTMLDivElement | null>(null);
@@ -46,9 +50,22 @@ export default function MessageList({
 
   useEffect(() => {
     if (!endRef.current) return;
-    const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    const reduced = reduceMotion || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
     endRef.current.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'end' });
-  }, [messages]);
+  }, [messages, reduceMotion]);
+
+  const latestIncoming = messages.findLast((message) => message.senderId !== currentUid)?.timestamp;
+  useEffect(() => {
+    if (!latestIncoming) return;
+    const read = () => {
+      if (document.visibilityState === 'visible') {
+        void markRead({ chatId, through: latestIncoming }).catch(console.error);
+      }
+    };
+    read();
+    document.addEventListener('visibilitychange', read);
+    return () => document.removeEventListener('visibilitychange', read);
+  }, [chatId, latestIncoming, markRead]);
 
   return (
     <div className="messages">

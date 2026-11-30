@@ -292,6 +292,9 @@ export default function ProfilePage() {
                     <button type="button" className="btn btn-ghost" onClick={startEditing}>
                       Edit profile
                     </button>
+                    <Link href="/settings" className="icon-btn" aria-label="Settings">
+                      <Icon name="settings" size={19} />
+                    </Link>
                     <button type="button" className="btn btn-ghost danger" onClick={handleSignOut}>
                       <Icon name="logout" size={15} />
                       Sign out

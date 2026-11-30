@@ -6,6 +6,8 @@ import { signOutUser } from '@/lib/authService';
 import { useAuthStore } from '@/store/useAuthStore';
 import { useCreateUI } from '@/contexts/CreateContext';
 import { Avatar } from '@/components/ui/Avatar';
+import { useUnreadActivity } from '@/contexts/UnreadActivityContext';
+import { UnreadDot } from '@/components/ui/UnreadDot';
 import { Icon, type IconName } from '@/components/ui/Icon';
 import { Logo } from '@/components/ui/Logo';
 
@@ -15,9 +17,11 @@ const NAV: Array<{ href: string; label: string; icon: IconName }> = [
   { href: '/stories', label: 'Stories', icon: 'image' },
   { href: '/chat', label: 'Messages', icon: 'chat' },
   { href: '/notifications', label: 'Notifications', icon: 'bell' },
+  { href: '/settings', label: 'Settings', icon: 'settings' },
 ];
 
 export function Sidebar() {
+  const { hasNotifications, chatIds } = useUnreadActivity();
   const pathname = usePathname();
   const user = useAuthStore((state) => state.user);
   const logout = useAuthStore((state) => state.logout);
@@ -51,6 +55,8 @@ export function Sidebar() {
           >
             <span className="nav-icon">
               <Icon name={item.icon} size={21} />
+              {user?.showUnreadBadges !== false && ((item.href === '/chat' && chatIds.length > 0) || (item.href === '/notifications' && hasNotifications))
+                ? <UnreadDot /> : null}
             </span>
             {item.label}
           </Link>
