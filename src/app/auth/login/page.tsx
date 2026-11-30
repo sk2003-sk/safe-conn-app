@@ -15,7 +15,7 @@ export default function LoginPage() {
     <div className="auth-page">
       <section className="auth-art" aria-hidden="true">
         <div className="brand">
-          <Logo size={38} />
+          <Logo size={52} />
           <div>
             <div className="brand-name">Safe Conn</div>
             <div className="brand-sub">AI protected social</div>
@@ -49,7 +49,7 @@ export default function LoginPage() {
       <section className="auth-panel">
         <div className="auth-card">
           <div className="auth-card-brand">
-            <Logo size={32} />
+            <Logo size={40} />
             <span className="brand-name">Safe Conn</span>
           </div>
 

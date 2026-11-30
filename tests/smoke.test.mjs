@@ -80,11 +80,15 @@ test('unknown routes return 404', async () => {
   await response.body.cancel();
 });
 
-test('manifest points to available app icons', async () => {
+test('manifest matches the browser theme and points to available app icons', async () => {
   const response = await fetch(origin + '/manifest.webmanifest', { signal: AbortSignal.timeout(10_000) });
   assert.equal(response.status, 200);
   const manifest = await response.json();
   assert.equal(manifest.start_url, '/posts');
+  assert.equal(manifest.background_color, manifest.theme_color);
+  const login = await fetch(origin + '/auth/login', { signal: AbortSignal.timeout(10_000) });
+  const html = await login.text();
+  assert.ok(html.includes(`<meta name="theme-color" content="${manifest.theme_color}"`));
   assert.ok(manifest.icons.length);
   for (const icon of manifest.icons) {
     const asset = await fetch(origin + icon.src, { signal: AbortSignal.timeout(10_000) });

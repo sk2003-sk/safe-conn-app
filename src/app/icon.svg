@@ -1,25 +1,20 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
   <defs>
-    <linearGradient id="tile" x1="52" y1="18" x2="459" y2="503" gradientUnits="userSpaceOnUse">
-      <stop stop-color="#401F35"/>
-      <stop offset=".55" stop-color="#261623"/>
-      <stop offset="1" stop-color="#180F1E"/>
+    <linearGradient id="tile" x1="80" y1="24" x2="411" y2="496" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#4F6BFF"/>
+      <stop offset=".48" stop-color="#263CCD"/>
+      <stop offset="1" stop-color="#172579"/>
     </linearGradient>
-    <linearGradient id="amber" x1="394" y1="146" x2="296" y2="367" gradientUnits="userSpaceOnUse">
-      <stop stop-color="#FFCC80"/>
-      <stop offset="1" stop-color="#FF8D6B"/>
+    <linearGradient id="mark" x1="256" y1="139" x2="256" y2="367" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#FFFFFF"/>
+      <stop offset="1" stop-color="#D6E3FF"/>
     </linearGradient>
-    <clipPath id="tile-clip">
-      <rect width="512" height="512" rx="112"/>
-    </clipPath>
   </defs>
   <rect width="512" height="512" rx="112" fill="url(#tile)"/>
-  <g clip-path="url(#tile-clip)">
-    <path d="M-44 349 331 46h137L-44 461Z" fill="#F0A7C0" opacity=".045"/>
-    <path d="m154 512 358-283v283Z" fill="#FF9E78" opacity=".055"/>
-  </g>
-  <g transform="translate(-12 0)">
-    <path fill="#FFF2D7" d="M256 138h-82c-47 0-79 28-86 65-7 36 12 58 51 69l38 11c13 4 18 10 16 19-2 12-13 19-28 19h-61l-40 52h98c45 0 78-26 85-65 7-37-13-59-52-70l-37-11c-12-3-17-9-15-18 2-11 12-18 28-18h49Z"/>
-    <path fill="url(#amber)" d="M290 138h55l-18 93 84-93h65L370 253l63 120h-60l-45-88-14 15-14 73h-55Z"/>
+  <path d="M20 298C93 366 146 413 256 413s163-47 236-115v102c0 51-41 92-92 92H112c-51 0-92-41-92-92Z" fill="#0B174E" opacity=".16"/>
+  <rect x="20" y="20" width="472" height="472" rx="92" fill="none" stroke="#D6E3FF" opacity=".26" stroke-width="2"/>
+  <g fill="none" stroke="url(#mark)" stroke-width="36" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M271 355V157H161a48 48 0 0 0 0 96h13a51 51 0 0 1 0 102h-60"/>
+    <path d="m391 157-120 119m48-48 79 127"/>
   </g>
 </svg>
