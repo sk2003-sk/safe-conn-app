@@ -44,6 +44,9 @@ after(async () => {
 const pages = {
   entry: ['/'],
   authentication: ['/auth/login', '/auth/signup', '/auth/reset'],
+};
+
+const protectedPages = {
   social: ['/posts', '/explore', '/stories', '/profile/smoke-user', '/p/00000000-0000-4000-8000-000000000001'],
   messaging: ['/chat', '/chat/00000000-0000-4000-8000-000000000001', '/notifications'],
 };
@@ -55,6 +58,18 @@ for (const [phase, routes] of Object.entries(pages)) {
       assert.equal(response.status, 200);
       assert.match(response.headers.get('content-type'), /text\/html/);
       assert.match(await response.text(), /<title>Safe Conn/);
+    });
+  }
+}
+
+for (const [phase, routes] of Object.entries(protectedPages)) {
+  for (const route of routes) {
+    test(`${phase} redirects anonymous requests for ${route} on the server`, async () => {
+      const response = await fetch(origin + route, { redirect: 'manual', signal: AbortSignal.timeout(10_000) });
+      assert.equal(response.status, 307);
+      assert.equal(new URL(response.headers.get('location'), origin).pathname, '/auth/login');
+      assert.match(response.headers.get('cache-control'), /no-store/);
+      await response.body.cancel();
     });
   }
 }
@@ -89,4 +104,48 @@ test('moderation rejects anonymous requests before reading the payload', async (
   assert.equal(response.status, 401);
   assert.equal(response.headers.get('www-authenticate'), 'Bearer');
   assert.deepEqual(await response.json(), { message: 'Sign in to use the safety check.' });
+});
+
+test('SSR renders the signed-in feed and excludes unrelated posts', {
+  skip: !process.env.SMA_TEST_SUPABASE_URL,
+}, async () => {
+  const { randomUUID } = await import('node:crypto');
+  const { createServerClient } = await import('@supabase/ssr');
+  const url = new URL(process.env.SMA_TEST_SUPABASE_URL);
+  assert.ok(['127.0.0.1', 'localhost', '[::1]'].includes(url.hostname));
+  assert.ok(process.env.SMA_TEST_SUPABASE_KEY);
+
+  async function createMember() {
+    const cookies = new Map();
+    const client = createServerClient(url.href, process.env.SMA_TEST_SUPABASE_KEY, {
+      cookies: {
+        getAll: () => [...cookies].map(([name, value]) => ({ name, value })),
+        setAll: (updates) => updates.forEach(({ name, value }) => cookies.set(name, value)),
+      },
+    });
+    const username = `ssr_${randomUUID().replaceAll('-', '').slice(0, 14)}`;
+    const { data, error } = await client.auth.signUp({
+      email: `${username}@example.com`, password: randomUUID(),
+    });
+    assert.ifError(error);
+    assert.ok(data.session);
+    assert.ifError((await client.rpc('reserve_username', { candidate: username })).error);
+    assert.ifError((await client.from('posts').insert({ user_id: data.user.id, caption: username })).error);
+    return {
+      caption: username,
+      cookie: [...cookies].filter(([, value]) => value).map(([name, value]) => `${name}=${value}`).join('; '),
+    };
+  }
+
+  const [member, unrelated] = await Promise.all([createMember(), createMember()]);
+  const response = await fetch(origin + '/posts', {
+    redirect: 'manual',
+    headers: { cookie: member.cookie },
+    signal: AbortSignal.timeout(10_000),
+  });
+  assert.equal(response.status, 200);
+  assert.match(response.headers.get('cache-control'), /no-store/);
+  const html = await response.text();
+  assert.match(html, new RegExp(`>${member.caption}</`));
+  assert.ok(!html.includes(unrelated.caption));
 });

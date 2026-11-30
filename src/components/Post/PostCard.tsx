@@ -8,15 +8,17 @@ import { addComment, deletePost, toggleLike } from '@/lib/postService';
 import { moderateContent } from '@/lib/moderation';
 import { relativeTime, clockTime } from '@/lib/storage';
 import { toast } from '@/store/useToast';
-import type { Post } from '@/types';
+import type { Post, UserProfile } from '@/types';
 import { Avatar } from '@/components/ui/Avatar';
 import { Icon } from '@/components/ui/Icon';
 import { Dialog, SafetyDialog } from '@/components/ui/Dialog';
 import { MediaPreview } from '@/components/media/MediaPreview';
 
-export default function PostCard({ post }: { post: Post }) {
+export default function PostCard({ post, initialUser }: { post: Post; initialUser?: UserProfile }) {
   const pathname = usePathname();
-  const user = useAuthStore((state) => state.user);
+  const currentUser = useAuthStore((state) => state.user);
+  const ready = useAuthStore((state) => state.ready);
+  const user = ready ? currentUser : currentUser ?? initialUser;
   const [comment, setComment] = useState('');
   const [busy, setBusy] = useState(false);
   const [reasons, setReasons] = useState<string[] | null>(null);
@@ -92,7 +94,7 @@ export default function PostCard({ post }: { post: Post }) {
           <div className="post-meta-line">
             {post.username ? <span className="post-author-handle">@{post.username}</span> : null}
             {post.username ? <span className="dot">·</span> : null}
-            <span>{relativeTime(post.createdAt)}</span>
+            <span suppressHydrationWarning>{relativeTime(post.createdAt)}</span>
             <span className="ai-tag" title="This post was screened by AI">
               <Icon name="shield" size={11} />
               AI screened
@@ -186,7 +188,7 @@ export default function PostCard({ post }: { post: Post }) {
             {comments.map((entry, index) => (
               <p className="comment-line" key={`${entry.createdAt}-${index}`}>
                 <strong>{entry.name || 'Member'}</strong> {entry.comment}
-                <span className="comment-time">{clockTime(entry.createdAt)}</span>
+                <span className="comment-time" suppressHydrationWarning>{clockTime(entry.createdAt)}</span>
               </p>
             ))}
           </div>

@@ -4,6 +4,8 @@ A private, AI-protected social app built with Next.js 16 (App Router), React 19,
 
 ## What works
 
+- Cookie-based Supabase sessions, server-side sign-in redirects for private pages, and a server-rendered first feed that stays live after hydration
+
 - Two-step signup like Instagram: email/password/birthday, then username, full name, and optional profile photo
 - Email + password sign-in with password reset and session persistence across reloads
 - Usernames with live availability checking, editable bio, and profile photos
@@ -97,3 +99,5 @@ npm run test:integration # authenticated checks against a disposable local Supab
 With the environment configured, `npm test` starts a temporary local server and checks route responses for authentication, the feed, Explore, stories, profiles, chat, and notifications. It also checks the app manifest, missing pages, and the moderation endpoint's sign-in requirement. Run `npm run test:smoke` to check an existing production build.
 
 Run the integration suite against a disposable local Supabase stack with `db/schema.sql` applied and email confirmation disabled. Set `API_URL` and `PUBLISHABLE_KEY` (or `ANON_KEY`) from the local CLI's status output. The suite creates three test accounts and exercises signup, sign-in, password reset requests, profiles, social activity, storage, notification records, and authorized realtime chat.
+
+To include the authenticated feed test, build with the disposable local Supabase URL and publishable key, then run the smoke suite with the same values in `SMA_TEST_SUPABASE_URL` and `SMA_TEST_SUPABASE_KEY`. The test creates two local accounts and verifies the feed HTML before browser JavaScript executes.

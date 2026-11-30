@@ -1,0 +1,67 @@
+import type { SupabaseClient } from '@supabase/supabase-js';
+import type { Post, PostComment } from '@/types';
+
+export const POST_SELECT = `
+  id, user_id, caption, file_url, file_type, created_at,
+  author:profiles!posts_user_id_fkey(name, username, avatar_url),
+  post_likes(user_id),
+  post_comments(id, user_id, body, created_at, author:profiles!post_comments_user_id_fkey(name))
+`;
+
+export interface PostRow {
+  id: string;
+  user_id: string;
+  caption: string;
+  file_url: string | null;
+  file_type: string | null;
+  created_at: string;
+  author: { name: string; username: string | null; avatar_url: string | null } | null;
+  post_likes: { user_id: string }[] | null;
+  post_comments:
+    | {
+        id: string;
+        user_id: string;
+        body: string;
+        created_at: string;
+        author: { name: string } | null;
+      }[]
+    | null;
+}
+
+export function mapPost(row: PostRow): Post {
+  const comments: PostComment[] = [...(row.post_comments ?? [])]
+    .sort((a, b) => a.created_at.localeCompare(b.created_at))
+    .map((entry) => ({
+      userId: entry.user_id,
+      name: entry.author?.name,
+      comment: entry.body,
+      createdAt: entry.created_at,
+    }));
+
+  return {
+    id: row.id,
+    userId: row.user_id,
+    userName: row.author?.name,
+    username: row.author?.username ?? undefined,
+    avatarUrl: row.author?.avatar_url ?? null,
+    caption: row.caption,
+    fileUrl: row.file_url,
+    fileType: row.file_type,
+    createdAt: row.created_at,
+    likes: (row.post_likes ?? []).map((like) => like.user_id),
+    comments,
+  };
+}
+
+export async function fetchPosts(client: SupabaseClient, userId?: string): Promise<Post[]> {
+  let query = client
+    .from('posts')
+    .select(POST_SELECT)
+    .order('created_at', { ascending: false })
+    .limit(200);
+  if (userId) query = query.eq('user_id', userId);
+
+  const { data, error } = await query;
+  if (error) throw new Error(error.message);
+  return ((data ?? []) as unknown as PostRow[]).map(mapPost);
+}

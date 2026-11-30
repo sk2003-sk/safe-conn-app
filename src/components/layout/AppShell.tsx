@@ -9,6 +9,7 @@ import { Sidebar } from './Sidebar';
 import { CreateModal } from '@/components/Create/CreateModal';
 import { Avatar } from '@/components/ui/Avatar';
 import { Icon } from '@/components/ui/Icon';
+import type { UserProfile } from '@/types';
 import { Logo } from '@/components/ui/Logo';
 
 function Splash({ label = 'Loading your workspace…' }: { label?: string }) {
@@ -25,11 +26,12 @@ function Splash({ label = 'Loading your workspace…' }: { label?: string }) {
   );
 }
 
-export function AppShell({ children }: { children: ReactNode }) {
+export function AppShell({ children, initialUser }: { children: ReactNode; initialUser: UserProfile | null }) {
   const pathname = usePathname();
   const router = useRouter();
-  const user = useAuthStore((state) => state.user);
+  const currentUser = useAuthStore((state) => state.user);
   const ready = useAuthStore((state) => state.ready);
+  const user = ready ? currentUser : currentUser ?? initialUser;
   const { openCreate } = useCreateUI();
 
   const isAuthRoute = pathname.startsWith('/auth');
@@ -45,7 +47,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   if (isAuthRoute) return <>{children}</>;
 
-  if (!ready) return <Splash label="Checking your session…" />;
+  if (!ready && !user) return <Splash label="Checking your session…" />;
   if (!user) return <Splash label="Taking you to sign in…" />;
 
   const isActive = (href: string) => pathname === href || pathname.startsWith(`${href}/`);

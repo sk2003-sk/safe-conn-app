@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { usePathname, useRouter } from 'next/navigation';
+import { usePathname } from 'next/navigation';
 import { signOutUser } from '@/lib/authService';
 import { useAuthStore } from '@/store/useAuthStore';
 import { useCreateUI } from '@/contexts/CreateContext';
@@ -19,7 +19,6 @@ const NAV: Array<{ href: string; label: string; icon: IconName }> = [
 
 export function Sidebar() {
   const pathname = usePathname();
-  const router = useRouter();
   const user = useAuthStore((state) => state.user);
   const logout = useAuthStore((state) => state.logout);
   const { openCreate } = useCreateUI();
@@ -31,7 +30,7 @@ export function Sidebar() {
       console.error('Sign out failed', error);
     }
     logout();
-    router.replace('/auth/login');
+    window.location.replace('/auth/login');
   };
 
   const isActive = (href: string) => pathname === href || pathname.startsWith(`${href}/`);

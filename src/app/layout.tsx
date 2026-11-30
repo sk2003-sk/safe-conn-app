@@ -5,6 +5,7 @@ import { AuthProvider } from '@/components/providers/AuthProvider';
 import { ChatProvider } from '@/contexts/ChatContext';
 import { CreateProvider } from '@/contexts/CreateContext';
 import { AppShell } from '@/components/layout/AppShell';
+import { getServerSession } from '@/lib/serverSession';
 import { Toaster } from '@/components/ui/Toaster';
 
 const displayFont = localFont({
@@ -37,14 +38,15 @@ export const viewport: Viewport = {
   viewportFit: 'cover',
 };
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  const { user } = await getServerSession();
   return (
     <html lang="en" className={`${displayFont.variable} ${bodyFont.variable}`}>
       <body>
         <AuthProvider>
           <ChatProvider>
             <CreateProvider>
-              <AppShell>{children}</AppShell>
+              <AppShell initialUser={user}>{children}</AppShell>
             </CreateProvider>
           </ChatProvider>
         </AuthProvider>
