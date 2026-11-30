@@ -1,24 +1,25 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
   <defs>
-    <radialGradient id="tile" cx=".27" cy=".14" r=".94">
-      <stop stop-color="#203453"/>
-      <stop offset="1" stop-color="#0A1020"/>
-    </radialGradient>
-    <linearGradient id="mint" x1="118" y1="130" x2="327" y2="305" gradientUnits="userSpaceOnUse">
-      <stop stop-color="#D3FFE8"/>
-      <stop offset="1" stop-color="#59EABE"/>
+    <linearGradient id="tile" x1="52" y1="18" x2="459" y2="503" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#401F35"/>
+      <stop offset=".55" stop-color="#261623"/>
+      <stop offset="1" stop-color="#180F1E"/>
     </linearGradient>
-    <linearGradient id="blue" x1="380" y1="365" x2="188" y2="207" gradientUnits="userSpaceOnUse">
-      <stop stop-color="#738BFF"/>
-      <stop offset="1" stop-color="#B2DDFF"/>
+    <linearGradient id="amber" x1="394" y1="146" x2="296" y2="367" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#FFCC80"/>
+      <stop offset="1" stop-color="#FF8D6B"/>
     </linearGradient>
+    <clipPath id="tile-clip">
+      <rect width="512" height="512" rx="112"/>
+    </clipPath>
   </defs>
   <rect width="512" height="512" rx="112" fill="url(#tile)"/>
-  <rect x="17" y="17" width="478" height="478" rx="96" fill="none" stroke="#C5DEFF" stroke-opacity=".18" stroke-width="2"/>
-  <path d="M332 163 279 110a33 33 0 0 0-46 0l-112 112a33 33 0 0 0 0 46l50 50"
-        fill="none" stroke="url(#mint)" stroke-width="36" stroke-linecap="round"/>
-  <path d="m180 349 53 53a33 33 0 0 0 46 0l112-112a33 33 0 0 0 0-46l-50-50"
-        fill="none" stroke="url(#blue)" stroke-width="36" stroke-linecap="round"/>
-  <path d="M256 219c4 19 18 33 37 37-19 4-33 18-37 37-4-19-18-33-37-37 19-4 33-18 37-37Z"
-        fill="#E2FFF6"/>
+  <g clip-path="url(#tile-clip)">
+    <path d="M-44 349 331 46h137L-44 461Z" fill="#F0A7C0" opacity=".045"/>
+    <path d="m154 512 358-283v283Z" fill="#FF9E78" opacity=".055"/>
+  </g>
+  <g transform="translate(-12 0)">
+    <path fill="#FFF2D7" d="M256 138h-82c-47 0-79 28-86 65-7 36 12 58 51 69l38 11c13 4 18 10 16 19-2 12-13 19-28 19h-61l-40 52h98c45 0 78-26 85-65 7-37-13-59-52-70l-37-11c-12-3-17-9-15-18 2-11 12-18 28-18h49Z"/>
+    <path fill="url(#amber)" d="M290 138h55l-18 93 84-93h65L370 253l63 120h-60l-45-88-14 15-14 73h-55Z"/>
+  </g>
 </svg>
