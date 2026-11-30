@@ -1,7 +1,7 @@
 import { supabase, uniqueChannel } from './supabase';
 import type { Post, UserProfile } from '@/types';
 
-import { fetchPosts, mapPost, POST_SELECT, type PostRow } from './postQueries';
+import { fetchPosts } from './postQueries';
 
 export function listenToPosts(
   onData: (posts: Post[]) => void,
@@ -67,16 +67,6 @@ export function listenToUserPosts(
 export async function deletePost(postId: string) {
   const { error } = await supabase.from('posts').delete().eq('id', postId);
   if (error) throw new Error(error.message);
-}
-
-export async function getPost(postId: string) {
-  const { data, error } = await supabase
-    .from('posts')
-    .select(POST_SELECT)
-    .eq('id', postId)
-    .maybeSingle();
-  if (error) throw new Error(error.message);
-  return data ? mapPost(data as unknown as PostRow) : null;
 }
 
 export async function createPost(payload: {

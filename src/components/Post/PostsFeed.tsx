@@ -6,7 +6,7 @@ import { listenToPosts } from '@/lib/postService';
 import { listenToFollowing } from '@/lib/followService';
 import { useAuthStore } from '@/store/useAuthStore';
 import { useCreateUI } from '@/contexts/CreateContext';
-import type { Post, UserProfile } from '@/types';
+import type { Post, Story, UserProfile } from '@/types';
 import { toast } from '@/store/useToast';
 import StoryCarousel from '@/components/Story/StoryCarousel';
 import PostCard from '@/components/Post/PostCard';
@@ -19,10 +19,12 @@ export default function PostsFeed({
   initialUser,
   initialPosts,
   initialFollowingIds,
+  initialStories,
 }: {
   initialUser: UserProfile;
   initialPosts: Post[] | null;
   initialFollowingIds: string[] | null;
+  initialStories: Story[] | null;
 }) {
   const currentUser = useAuthStore((state) => state.user);
   const user = currentUser ?? initialUser;
@@ -65,7 +67,7 @@ export default function PostsFeed({
     <div className="page feed-page">
       <div className="feed-column">
         <div className="feed-card feed-stories">
-          <StoryCarousel />
+          <StoryCarousel initialStories={initialStories} />
         </div>
 
         <button type="button" className="feed-card compose-cta" onClick={() => openCreate('post')}>

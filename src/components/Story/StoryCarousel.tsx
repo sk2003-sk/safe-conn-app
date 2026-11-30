@@ -10,11 +10,11 @@ import StoryViewer from './StoryViewer';
 import { Avatar } from '@/components/ui/Avatar';
 import { Icon } from '@/components/ui/Icon';
 
-export default function StoryCarousel() {
+export default function StoryCarousel({ initialStories = null }: { initialStories?: Story[] | null }) {
   const user = useAuthStore((state) => state.user);
   const { openCreate } = useCreateUI();
-  const [stories, setStories] = useState<Story[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [stories, setStories] = useState<Story[]>(initialStories ?? []);
+  const [loading, setLoading] = useState(initialStories === null);
   const [viewing, setViewing] = useState<number | null>(null);
 
   useEffect(() => {

@@ -65,3 +65,13 @@ export async function fetchPosts(client: SupabaseClient, userId?: string): Promi
   if (error) throw new Error(error.message);
   return ((data ?? []) as unknown as PostRow[]).map(mapPost);
 }
+
+export async function fetchPost(client: SupabaseClient, postId: string): Promise<Post | null> {
+  const { data, error } = await client.from('posts')
+    .select(POST_SELECT)
+    .eq('id', postId)
+    .maybeSingle();
+
+  if (error) throw new Error(error.message);
+  return data ? mapPost(data as unknown as PostRow) : null;
+}

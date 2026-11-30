@@ -110,7 +110,7 @@ test('moderation rejects anonymous requests before reading the payload', async (
   assert.deepEqual(await response.json(), { message: 'Sign in to use the safety check.' });
 });
 
-test('SSR renders the signed-in feed and excludes unrelated posts', {
+test('signed-in SSR includes feed, Explore, permalink, and fresh story content', {
   skip: !process.env.SMA_TEST_SUPABASE_URL,
 }, async () => {
   const { randomUUID } = await import('node:crypto');
@@ -134,22 +134,49 @@ test('SSR renders the signed-in feed and excludes unrelated posts', {
     assert.ifError(error);
     assert.ok(data.session);
     assert.ifError((await client.rpc('reserve_username', { candidate: username })).error);
-    assert.ifError((await client.from('posts').insert({ user_id: data.user.id, caption: username })).error);
+    const post = await client.from('posts').insert({ user_id: data.user.id, caption: username })
+      .select('id').single();
+    assert.ifError(post.error);
     return {
       caption: username,
+      postId: post.data.id,
+      client,
+      userId: data.user.id,
       cookie: [...cookies].filter(([, value]) => value).map(([name, value]) => `${name}=${value}`).join('; '),
     };
   }
 
   const [member, unrelated] = await Promise.all([createMember(), createMember()]);
-  const response = await fetch(origin + '/posts', {
-    redirect: 'manual',
-    headers: { cookie: member.cookie },
-    signal: AbortSignal.timeout(10_000),
-  });
-  assert.equal(response.status, 200);
-  assert.match(response.headers.get('cache-control'), /no-store/);
-  const html = await response.text();
-  assert.match(html, new RegExp(`>${member.caption}</`));
-  assert.ok(!html.includes(unrelated.caption));
+  const fresh = `/smoke-story-${member.userId}.png`;
+  const expired = `/smoke-expired-${member.userId}.png`;
+  assert.ifError((await member.client.from('stories').insert([
+    { user_id: member.userId, file_url: fresh, file_type: 'image', created_at: new Date().toISOString() },
+    { user_id: member.userId, file_url: expired, file_type: 'image', created_at: '2000-01-01T00:00:00Z' },
+  ])).error);
+
+  async function render(path) {
+    const response = await fetch(origin + path, {
+      redirect: 'manual',
+      headers: { cookie: member.cookie },
+      signal: AbortSignal.timeout(10_000),
+    });
+    assert.equal(response.status, 200, path);
+    assert.match(response.headers.get('cache-control'), /no-store/);
+    return response.text();
+  }
+
+  const [feed, explore, post, stories, missing] = await Promise.all([
+    render('/posts'), render('/explore'), render(`/p/${unrelated.postId}`),
+    render('/stories'), render('/p/00000000-0000-4000-8000-000000000001'),
+  ]);
+  assert.ok(feed.includes(`>${member.caption}</`));
+  assert.ok(!feed.includes(unrelated.caption));
+  assert.ok(explore.includes(`>${member.caption}</`));
+  assert.ok(explore.includes(`>${unrelated.caption}</`));
+  assert.ok(post.includes(`>${unrelated.caption}</`));
+  assert.ok(missing.includes('This post is no longer available.'));
+  for (const page of [feed, stories]) {
+    assert.ok(page.includes(`src="${fresh}"`));
+    assert.ok(!page.includes(expired));
+  }
 });

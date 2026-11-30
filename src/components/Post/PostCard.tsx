@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { useAuthStore } from '@/store/useAuthStore';
 import { addComment, deletePost, toggleLike } from '@/lib/postService';
@@ -16,6 +16,7 @@ import { MediaPreview } from '@/components/media/MediaPreview';
 
 export default function PostCard({ post, initialUser }: { post: Post; initialUser?: UserProfile }) {
   const pathname = usePathname();
+  const router = useRouter();
   const currentUser = useAuthStore((state) => state.user);
   const ready = useAuthStore((state) => state.ready);
   const user = ready ? currentUser : currentUser ?? initialUser;
@@ -39,6 +40,7 @@ export default function PostCard({ post, initialUser }: { post: Post; initialUse
   const handleLike = async () => {
     try {
       await toggleLike(post, user);
+      if (onPermalink) router.refresh();
     } catch (likeError) {
       console.error(likeError);
       toast.error('Could not update that like.');
@@ -49,6 +51,7 @@ export default function PostCard({ post, initialUser }: { post: Post; initialUse
     setDeleting(true);
     try {
       await deletePost(post.id);
+      if (onPermalink) router.refresh();
       toast.success('Post deleted.');
     } catch (deleteError) {
       console.error(deleteError);
@@ -72,6 +75,7 @@ export default function PostCard({ post, initialUser }: { post: Post; initialUse
         return;
       }
       await addComment(post, user, text);
+      if (onPermalink) router.refresh();
       setComment('');
     } catch (commentError) {
       console.error(commentError);

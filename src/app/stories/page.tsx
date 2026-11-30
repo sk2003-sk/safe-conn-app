@@ -1,7 +1,14 @@
 import CreateStory from '@/components/Story/CreateStory';
 import StoryCarousel from '@/components/Story/StoryCarousel';
 
-export default function StoriesPage() {
+import { redirect } from 'next/navigation';
+import { getServerSession } from '@/lib/serverSession';
+import { fetchStories } from '@/lib/storyQueries';
+
+export default async function StoriesPage() {
+  const { client, user } = await getServerSession();
+  if (!user) redirect('/auth/login');
+  const stories = await fetchStories(client).catch(() => null);
   return (
     <div className="page feed-page">
       <div className="feed-column">
@@ -11,7 +18,7 @@ export default function StoriesPage() {
         </header>
 
         <div className="feed-card">
-          <StoryCarousel />
+          <StoryCarousel key={user.uid} initialStories={stories} />
         </div>
 
         <div className="feed-card create-story-card">
