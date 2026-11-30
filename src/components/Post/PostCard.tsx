@@ -2,16 +2,17 @@
 
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useAuthStore } from '@/store/useAuthStore';
 import { addComment, deletePost, toggleLike } from '@/lib/postService';
 import { moderateContent } from '@/lib/moderation';
 import { relativeTime, clockTime } from '@/lib/storage';
 import { toast } from '@/store/useToast';
-import type { Post, UserProfile } from '@/types';
+import type { Post, PostComment, UserProfile } from '@/types';
 import { Avatar } from '@/components/ui/Avatar';
 import { Icon } from '@/components/ui/Icon';
 import { Dialog, SafetyDialog } from '@/components/ui/Dialog';
+import { PostLikesDialog } from './PostLikesDialog';
 import { MediaPreview } from '@/components/media/MediaPreview';
 
 export default function PostCard({ post, initialUser }: { post: Post; initialUser?: UserProfile }) {
@@ -27,23 +28,42 @@ export default function PostCard({ post, initialUser }: { post: Post; initialUse
   const [confirming, setConfirming] = useState(false);
   const [deleting, setDeleting] = useState(false);
 
+  const [sheet, setSheet] = useState<'likes' | 'comments' | null>(null);
+  const [likeBusy, setLikeBusy] = useState(false);
+  const [likeOverride, setLikeOverride] = useState<boolean | null>(null);
+  const [sentComments, setSentComments] = useState<PostComment[]>([]);
+  const serverLiked = Boolean(user && post.likes.includes(user.uid));
+
+  useEffect(() => {
+    if (likeOverride === serverLiked) setLikeOverride(null);
+  }, [likeOverride, serverLiked]);
+
+  useEffect(() => {
+    setSentComments((items) => items.filter((item) => !post.comments.some(({ id }) => id === item.id)));
+  }, [post.comments]);
+
   if (!user) return null;
 
   const own = post.userId === user.uid;
   const displayName = post.userName || post.username || 'Member';
   const profileHref = `/profile/${post.username || post.userId}`;
   const onPermalink = pathname === `/p/${post.id}`;
-  const liked = (post.likes || []).includes(user.uid);
-  const comments = post.comments || [];
-  const likeCount = (post.likes || []).length;
+  const liked = likeOverride ?? serverLiked;
+  const comments = [...post.comments, ...sentComments.filter((item) => !post.comments.some(({ id }) => id === item.id))];
+  const likeCount = post.likes.length + Number(liked) - Number(serverLiked);
 
   const handleLike = async () => {
+    if (likeBusy) return;
+    setLikeBusy(true);
     try {
-      await toggleLike(post, user);
+      await toggleLike(post, user, liked);
+      setLikeOverride(!liked);
       if (onPermalink) router.refresh();
     } catch (likeError) {
       console.error(likeError);
       toast.error('Could not update that like.');
+    } finally {
+      setLikeBusy(false);
     }
   };
 
@@ -74,7 +94,11 @@ export default function PostCard({ post, initialUser }: { post: Post; initialUse
         setReasons(verdict.reasons.length ? verdict.reasons : ['This comment breaks the community rules.']);
         return;
       }
-      await addComment(post, user, text);
+      const saved = await addComment(post, user, text);
+      setSentComments((items) => [...items, {
+        ...saved, userId: user.uid, name: user.name, username: user.username,
+        avatarUrl: user.avatarUrl, comment: text,
+      }]);
       if (onPermalink) router.refresh();
       setComment('');
     } catch (commentError) {
@@ -84,6 +108,49 @@ export default function PostCard({ post, initialUser }: { post: Post; initialUse
       setBusy(false);
     }
   };
+
+  const renderComment = (entry: PostComment) => (
+    <div className="post-comment-row" key={entry.id}>
+      <Link href={`/profile/${entry.username || entry.userId}`} aria-label="Open commenter profile">
+        <Avatar name={entry.name || 'Member'} src={entry.avatarUrl} size={28} />
+      </Link>
+      <p className="comment-line">
+        <Link href={`/profile/${entry.username || entry.userId}`}><strong>{entry.username ? `@${entry.username}` : entry.name || 'Member'}</strong></Link>
+        {' '}{entry.comment}
+        <span className="comment-time" suppressHydrationWarning>{clockTime(entry.createdAt)}</span>
+      </p>
+    </div>
+  );
+
+  const commentForm = (
+    <div className="comment-form">
+      <Avatar name={user.name || 'Member'} size={28} src={user.avatarUrl} />
+      <input
+        id={`comment-${post.id}`}
+        className="comment-input"
+        value={comment}
+        onChange={(event) => setComment(event.target.value)}
+        onKeyDown={(event) => {
+          if (event.key === 'Enter') {
+            event.preventDefault();
+            submitComment();
+          }
+        }}
+        placeholder="Add a comment…"
+        aria-label="Write a comment"
+        disabled={busy}
+      />
+      <button
+        type="button"
+        className="link-btn"
+        onClick={submitComment}
+        disabled={busy || !comment.trim()}
+        aria-label="Post comment"
+      >
+        {busy ? <span className="spinner dark" /> : 'Post'}
+      </button>
+    </div>
+  );
 
   return (
     <article className="post" id={`post-${post.id}`}>
@@ -164,6 +231,7 @@ export default function PostCard({ post, initialUser }: { post: Post; initialUse
           type="button"
           className={`action-btn${liked ? ' liked' : ''}`}
           onClick={handleLike}
+          disabled={likeBusy}
           aria-pressed={liked}
           aria-label={liked ? 'Unlike post' : 'Like post'}
         >
@@ -173,8 +241,9 @@ export default function PostCard({ post, initialUser }: { post: Post; initialUse
         <button
           type="button"
           className="action-btn"
-          aria-label="Comment on post"
-          onClick={() => document.getElementById(`comment-${post.id}`)?.focus()}
+          aria-label="Open comments"
+          aria-haspopup="dialog"
+          onClick={() => setSheet('comments')}
         >
           <Icon name="comment" size={22} />
         </button>
@@ -182,50 +251,32 @@ export default function PostCard({ post, initialUser }: { post: Post; initialUse
 
       <div className="post-body">
         {likeCount > 0 ? (
-          <div className="post-likes">
+          <button type="button" className="post-likes link-btn" aria-haspopup="dialog" onClick={() => setSheet('likes')}>
             {likeCount} like{likeCount === 1 ? '' : 's'}
-          </div>
+          </button>
         ) : null}
-
         {comments.length > 0 ? (
-          <div className="post-comments">
-            {comments.map((entry, index) => (
-              <p className="comment-line" key={`${entry.createdAt}-${index}`}>
-                <strong>{entry.name || 'Member'}</strong> {entry.comment}
-                <span className="comment-time" suppressHydrationWarning>{clockTime(entry.createdAt)}</span>
-              </p>
-            ))}
-          </div>
+          <>
+            <div className="post-comments">{comments.slice(-2).map(renderComment)}</div>
+            <button type="button" className="link-btn" onClick={() => setSheet('comments')}>
+              View all {comments.length} comment{comments.length === 1 ? '' : 's'}
+            </button>
+          </>
         ) : null}
       </div>
 
-      <div className="comment-form">
-        <Avatar name={user.name || 'Member'} size={28} src={user.avatarUrl} />
-        <input
-          id={`comment-${post.id}`}
-          className="comment-input"
-          value={comment}
-          onChange={(event) => setComment(event.target.value)}
-          onKeyDown={(event) => {
-            if (event.key === 'Enter') {
-              event.preventDefault();
-              submitComment();
-            }
-          }}
-          placeholder="Add a comment…"
-          aria-label="Write a comment"
-          disabled={busy}
-        />
-        <button
-          type="button"
-          className="link-btn"
-          onClick={submitComment}
-          disabled={busy || !comment.trim()}
-          aria-label="Post comment"
-        >
-          {busy ? <span className="spinner dark" /> : 'Post'}
-        </button>
-      </div>
+      {sheet === 'likes' ? <PostLikesDialog postId={post.id} onClose={() => setSheet(null)} /> : null}
+      {sheet === 'comments' ? (
+        <Dialog title="Comments" onClose={() => setSheet(null)} showAlertIcon={false}>
+          <div className="post-sheet-list">
+            {comments.length ? comments.map(renderComment) : <p>No comments yet.</p>}
+          </div>
+          {commentForm}
+          <div className="dialog-actions">
+            <button type="button" className="btn btn-ghost" onClick={() => setSheet(null)}>Close</button>
+          </div>
+        </Dialog>
+      ) : commentForm}
 
       {reasons ? (
         <SafetyDialog reasons={reasons} onClose={() => setReasons(null)} actionLabel="Edit comment" />

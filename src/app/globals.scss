@@ -3321,3 +3321,25 @@ h3,
   margin: 16px 0;
   color: var(--muted);
 }
+
+.post-sheet-list {
+  max-height: min(52dvh, 420px);
+  overflow-y: auto;
+}
+
+.post-comment-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 5px 0;
+}
+
+.post-comment-row > a {
+  flex-shrink: 0;
+}
+
+.post-comment-row .comment-line {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  margin: 0;
+}

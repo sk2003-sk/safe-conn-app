@@ -44,8 +44,11 @@ export interface Chat {
 }
 
 export interface PostComment {
+  id: string;
   userId: string;
   name?: string;
+  username?: string;
+  avatarUrl?: string | null;
   comment: string;
   createdAt: string;
 }
