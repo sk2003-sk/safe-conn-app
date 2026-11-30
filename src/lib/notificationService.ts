@@ -1,4 +1,4 @@
-import { supabase, uniqueChannel } from './supabase';
+import { supabase } from './supabase';
 import type { AppNotification } from '@/types';
 
 interface NotificationRow {
@@ -25,41 +25,9 @@ function mapNotification(row: NotificationRow): AppNotification {
   };
 }
 
-export function listenToNotifications(
-  userId: string,
-  onData: (items: AppNotification[]) => void,
-  onError?: (error: Error) => void,
-) {
-  let active = true;
-
-  const load = () =>
-    supabase
-      .from('notifications')
-      .select('*')
-      .eq('user_id', userId)
-      .order('created_at', { ascending: false })
-      .limit(100)
-      .then(({ data, error }) => {
-        if (!active) return;
-        if (error) {
-          onError?.(new Error(error.message));
-          return;
-        }
-        onData(((data ?? []) as NotificationRow[]).map(mapNotification));
-      });
-
-  void load();
-
-  const channel = uniqueChannel('notifications')
-    .on(
-      'postgres_changes',
-      { event: '*', schema: 'public', table: 'notifications', filter: `user_id=eq.${userId}` },
-      load,
-    )
-    .subscribe();
-
-  return () => {
-    active = false;
-    void supabase.removeChannel(channel);
-  };
+export async function fetchNotifications(userId: string): Promise<AppNotification[]> {
+  const { data, error } = await supabase.from('notifications').select('*')
+    .eq('user_id', userId).order('created_at', { ascending: false }).limit(100);
+  if (error) throw new Error(error.message);
+  return ((data ?? []) as NotificationRow[]).map(mapNotification);
 }

@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from 'next';
 import localFont from 'next/font/local';
 import './globals.scss';
 import { AuthProvider } from '@/components/providers/AuthProvider';
+import { UnreadActivityProvider } from '@/contexts/UnreadActivityContext';
 import { ChatProvider } from '@/contexts/ChatContext';
 import { CreateProvider } from '@/contexts/CreateContext';
 import { AppShell } from '@/components/layout/AppShell';
@@ -46,7 +47,9 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <AuthProvider>
           <ChatProvider>
             <CreateProvider>
-              <AppShell initialUser={user}>{children}</AppShell>
+              <UnreadActivityProvider>
+                <AppShell initialUser={user}>{children}</AppShell>
+              </UnreadActivityProvider>
             </CreateProvider>
           </ChatProvider>
         </AuthProvider>

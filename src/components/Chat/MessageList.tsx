@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState, Fragment } from 'react';
+import { useUnreadActivity } from '@/contexts/UnreadActivityContext';
 import { listenToMessages, messageText } from '@/lib/chatService';
 import { clockTime } from '@/lib/storage';
 import type { ChatMessage } from '@/types';
@@ -29,6 +30,7 @@ export default function MessageList({
   currentUid: string;
   otherName: string;
 }) {
+  const { markRead } = useUnreadActivity();
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [error, setError] = useState('');
   const endRef = useRef<HTMLDivElement | null>(null);
@@ -49,6 +51,21 @@ export default function MessageList({
     const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
     endRef.current.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'end' });
   }, [messages]);
+
+  const latestIncoming = messages.findLast((message) => message.senderId !== currentUid)?.timestamp;
+  useEffect(() => {
+    if (!latestIncoming) return;
+    const read = () => {
+      if (document.visibilityState === 'visible') markRead({ chatId, through: latestIncoming });
+    };
+    read();
+    document.addEventListener('visibilitychange', read);
+    window.addEventListener('focus', read);
+    return () => {
+      document.removeEventListener('visibilitychange', read);
+      window.removeEventListener('focus', read);
+    };
+  }, [chatId, latestIncoming, markRead]);
 
   return (
     <div className="messages">

@@ -8,6 +8,8 @@ import { useCreateUI } from '@/contexts/CreateContext';
 import { Sidebar } from './Sidebar';
 import { CreateModal } from '@/components/Create/CreateModal';
 import { Avatar } from '@/components/ui/Avatar';
+import { useUnreadActivity } from '@/contexts/UnreadActivityContext';
+import { UnreadDot } from '@/components/ui/UnreadDot';
 import { Icon } from '@/components/ui/Icon';
 import type { UserProfile } from '@/types';
 import { Logo } from '@/components/ui/Logo';
@@ -27,6 +29,7 @@ function Splash({ label = 'Loading your workspace…' }: { label?: string }) {
 }
 
 export function AppShell({ children, initialUser }: { children: ReactNode; initialUser: UserProfile | null }) {
+  const { unreadNotificationIds, unreadChatIds } = useUnreadActivity();
   const pathname = usePathname();
   const router = useRouter();
   const currentUser = useAuthStore((state) => state.user);
@@ -67,12 +70,14 @@ export function AppShell({ children, initialUser }: { children: ReactNode; initi
             <Link
               href="/notifications"
               className={`icon-btn${isActive('/notifications') ? ' active' : ''}`}
-              aria-label="Notifications"
+              aria-label={unreadNotificationIds.size ? 'Notifications, unread activity' : 'Notifications'}
             >
               <Icon name="bell" size={21} />
+              {unreadNotificationIds.size ? <UnreadDot /> : null}
             </Link>
-            <Link href="/chat" className="icon-btn" aria-label="Messages">
+            <Link href="/chat" className="icon-btn" aria-label={unreadChatIds.size ? 'Messages, unread activity' : 'Messages'}>
               <Icon name="chat" size={21} />
+              {unreadChatIds.size ? <UnreadDot /> : null}
             </Link>
           </header>
         )}

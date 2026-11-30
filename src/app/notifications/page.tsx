@@ -15,7 +15,7 @@ export default function NotificationsPage() {
         </header>
 
         <div className="feed-card" style={{ overflow: 'hidden' }}>
-          {user ? <NotificationList userId={user.uid} /> : null}
+          {user ? <NotificationList /> : null}
         </div>
       </div>
     </div>

@@ -3343,3 +3343,35 @@ h3,
   overflow-wrap: anywhere;
   margin: 0;
 }
+
+.unread-dot {
+  display: inline-block;
+  flex: 0 0 8px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #ff495b;
+  box-shadow: 0 0 0 2px var(--panel);
+}
+
+.nav-icon,
+.mobile-top .icon-btn {
+  position: relative;
+}
+
+.nav-icon .unread-dot,
+.mobile-top .icon-btn .unread-dot {
+  position: absolute;
+  top: 0;
+  right: 0;
+}
+
+.rail-item-time .unread-dot {
+  margin-left: 6px;
+}
+
+.notification-read-actions {
+  display: flex;
+  justify-content: flex-end;
+  padding: 10px 14px;
+}

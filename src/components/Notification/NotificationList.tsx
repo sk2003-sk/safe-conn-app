@@ -1,11 +1,10 @@
 'use client';
 
-import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { listenToNotifications } from '@/lib/notificationService';
+import { useUnreadActivity } from '@/contexts/UnreadActivityContext';
 import { relativeTime } from '@/lib/storage';
 import type { AppNotification } from '@/types';
-import { toast } from '@/store/useToast';
+import { UnreadDot } from '@/components/ui/UnreadDot';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { Icon, type IconName } from '@/components/ui/Icon';
 
@@ -17,27 +16,9 @@ const ICONS: Record<string, IconName> = {
   system: 'shield',
 };
 
-export default function NotificationList({ userId }: { userId: string }) {
+export default function NotificationList() {
   const router = useRouter();
-  const [items, setItems] = useState<AppNotification[]>([]);
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    if (!userId) return;
-    const unsubscribe = listenToNotifications(
-      userId,
-      (next) => {
-        setItems(next);
-        setLoading(false);
-      },
-      (error) => {
-        console.error(error);
-        toast.error('Could not load notifications.');
-        setLoading(false);
-      },
-    );
-    return () => unsubscribe();
-  }, [userId]);
+  const { notifications: items, unreadNotificationIds, markRead, loading, notificationError } = useUnreadActivity();
 
   if (loading) {
     return (
@@ -47,6 +28,8 @@ export default function NotificationList({ userId }: { userId: string }) {
       </div>
     );
   }
+
+  if (notificationError && !items.length) return <p role="alert" className="rail-empty">Could not load notifications.</p>;
 
   if (items.length === 0) {
     return <EmptyState icon="bell" title="Nothing here yet" hint="Likes, comments, and safety alerts will appear here." />;
@@ -68,23 +51,29 @@ export default function NotificationList({ userId }: { userId: string }) {
         <div className="notif-text">{item.content}</div>
         <div className="notif-time">{relativeTime(item.createdAt)}</div>
       </div>
+      {unreadNotificationIds.has(item.id) ? <UnreadDot /> : null}
     </>
   );
 
   return (
     <div>
-      {items.map((item) => {
-        const href = hrefFor(item);
-        return href ? (
-          <button type="button" className="notif notif-link" key={item.id} onClick={() => router.push(href)}>
-            {body(item)}
+      {unreadNotificationIds.size ? (
+        <div className="notification-read-actions">
+          <button type="button" className="link-btn" onClick={() => markRead({ notificationIds: [...unreadNotificationIds] })}>
+            Mark all as read
           </button>
-        ) : (
-          <div className="notif" key={item.id}>
-            {body(item)}
-          </div>
-        );
-      })}
+        </div>
+      ) : null}
+      {items.map((item) => (
+        <button type="button" className="notif notif-link" key={item.id}
+          onClick={() => {
+            markRead({ notificationIds: [item.id] });
+            const href = hrefFor(item);
+            if (href) router.push(href);
+          }}>
+          {body(item)}
+        </button>
+      ))}
     </div>
   );
 }
