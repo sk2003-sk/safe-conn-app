@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
+import { useSavedPosts } from '@/contexts/SavedPostsContext';
 import { useAuthStore } from '@/store/useAuthStore';
 import { addComment, deletePost, toggleLike } from '@/lib/postService';
 import { moderateContent } from '@/lib/moderation';
@@ -12,6 +13,7 @@ import type { Post, PostComment, UserProfile } from '@/types';
 import { Avatar } from '@/components/ui/Avatar';
 import { Icon } from '@/components/ui/Icon';
 import { Dialog, SafetyDialog } from '@/components/ui/Dialog';
+import { SharePostDialog } from './SharePostDialog';
 import { PostLikesDialog } from './PostLikesDialog';
 import { MediaPreview } from '@/components/media/MediaPreview';
 
@@ -28,6 +30,9 @@ export default function PostCard({ post, initialUser }: { post: Post; initialUse
   const [confirming, setConfirming] = useState(false);
   const [deleting, setDeleting] = useState(false);
 
+  const { ids: savedIds, ready: bookmarksReady, toggle: toggleBookmark } = useSavedPosts();
+  const bookmarked = savedIds.includes(post.id);
+  const [shareUrl, setShareUrl] = useState<string | null>(null);
   const [sheet, setSheet] = useState<'likes' | 'comments' | null>(null);
   const [likeBusy, setLikeBusy] = useState(false);
   const [likeOverride, setLikeOverride] = useState<boolean | null>(null);
@@ -247,6 +252,14 @@ export default function PostCard({ post, initialUser }: { post: Post; initialUse
         >
           <Icon name="comment" size={22} />
         </button>
+        <button type="button" className="action-btn" aria-label="Share post" aria-haspopup="dialog"
+          onClick={() => setShareUrl(new URL(`/p/${post.id}`, window.location.origin).href)}>
+          <Icon name="share" size={21} />
+        </button>
+        <button type="button" className="action-btn post-bookmark" aria-label={bookmarked ? 'Remove bookmark' : 'Save post'}
+          aria-pressed={bookmarked} disabled={!bookmarksReady} onClick={() => toggleBookmark(post.id)}>
+          <Icon name={bookmarked ? 'bookmark-filled' : 'bookmark'} size={22} />
+        </button>
       </div>
 
       <div className="post-body">
@@ -265,6 +278,7 @@ export default function PostCard({ post, initialUser }: { post: Post; initialUse
         ) : null}
       </div>
 
+      {shareUrl ? <SharePostDialog url={shareUrl} onClose={() => setShareUrl(null)} /> : null}
       {sheet === 'likes' ? <PostLikesDialog postId={post.id} onClose={() => setSheet(null)} /> : null}
       {sheet === 'comments' ? (
         <Dialog title="Comments" onClose={() => setSheet(null)} showAlertIcon={false}>

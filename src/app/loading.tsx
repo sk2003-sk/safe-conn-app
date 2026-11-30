@@ -1,15 +1,12 @@
-import { Logo } from '@/components/ui/Logo';
-
 export default function Loading() {
   return (
-    <div className="page" aria-busy="true" aria-live="polite">
-      <div style={{ display: 'grid', placeItems: 'center', minHeight: '50vh' }}>
-        <div className="splash-inner">
-          <Logo size={40} />
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-            <span className="spinner dark" />
-            Loading…
-          </div>
+    <div className="page feed-page route-loading" aria-busy="true" aria-label="Loading page">
+      <div className="navigation-progress" role="status" aria-label="Loading page" />
+      <div className="feed-column" aria-hidden="true">
+        <div className="route-skeleton-heading" />
+        <div className="feed-card route-skeleton-card">
+          <div className="route-skeleton-avatar" />
+          <div className="route-skeleton-heading" />
         </div>
       </div>
     </div>

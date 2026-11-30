@@ -2,30 +2,48 @@
 
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
-import { listenToPosts } from '@/lib/postService';
+import { fetchExplorePosts, type ExplorePost } from '@/lib/postQueries';
+import { supabase, uniqueChannel } from '@/lib/supabase';
 import { searchUsers } from '@/lib/userService';
 import { useAuthStore } from '@/store/useAuthStore';
 import { toast } from '@/store/useToast';
-import type { Post, UserProfile } from '@/types';
+import type { UserProfile } from '@/types';
 import { Avatar } from '@/components/ui/Avatar';
 import { Icon } from '@/components/ui/Icon';
 import { FollowButton } from '@/components/User/FollowButton';
 
-export default function ExploreGrid({ initialPosts }: { initialPosts: Post[] | null }) {
+export default function ExploreGrid({ initialPosts }: { initialPosts: ExplorePost[] | null }) {
   const user = useAuthStore((state) => state.user);
   const [term, setTerm] = useState('');
   const [people, setPeople] = useState<UserProfile[]>([]);
   const [searching, setSearching] = useState(false);
-  const [posts, setPosts] = useState<Post[] | null>(initialPosts);
+  const [posts, setPosts] = useState<ExplorePost[] | null>(initialPosts);
 
   useEffect(() => {
-    const unsubscribe = listenToPosts(setPosts, (error) => {
-      console.error(error);
-      setPosts((current) => current ?? []);
-      toast.error('Could not load Explore.');
-    });
-    return () => unsubscribe();
-  }, []);
+    let active = true;
+    let latestRequest = 0;
+    const load = async () => {
+      const request = ++latestRequest;
+      try {
+        const updated = await fetchExplorePosts(supabase);
+        if (active && request === latestRequest) setPosts(updated);
+      } catch (error) {
+        if (active && request === latestRequest) {
+          console.error(error);
+          setPosts((current) => current ?? []);
+          toast.error('Could not load Explore.');
+        }
+      }
+    };
+    if (!initialPosts) void load();
+    const channel = uniqueChannel('explore')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'posts' }, load)
+      .subscribe((status) => { if (status === 'SUBSCRIBED') void load(); });
+    return () => {
+      active = false;
+      void supabase.removeChannel(channel);
+    };
+  }, [initialPosts]);
 
   useEffect(() => {
     if (!user) return;

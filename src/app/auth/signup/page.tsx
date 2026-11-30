@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import {
   MIN_PASSWORD_LENGTH,
   isValidEmail,
@@ -17,6 +17,7 @@ import {
   normalizeUsername,
   reserveUsername,
 } from '@/lib/usernameService';
+import { sharedPostFromSearch } from '@/lib/postNavigation.mjs';
 import { useAuthStore } from '@/store/useAuthStore';
 import { toast } from '@/store/useToast';
 import { Icon } from '@/components/ui/Icon';
@@ -62,6 +63,7 @@ function ageOn(dateString: string) {
 
 export default function SignupPage() {
   const router = useRouter();
+  const sharedPost = sharedPostFromSearch(useSearchParams().toString());
   const me = useAuthStore((state) => state.user);
   const setUser = useAuthStore((state) => state.setUser);
 
@@ -95,8 +97,8 @@ export default function SignupPage() {
   };
 
   useEffect(() => {
-    if (me && !loading) router.replace('/posts');
-  }, [me, loading, router]);
+    if (me && !loading) router.replace(sharedPost ?? '/posts');
+  }, [me, loading, router, sharedPost]);
 
   useEffect(() => {
     if (!avatarFile) {
@@ -254,7 +256,7 @@ export default function SignupPage() {
 
       if (profile) setUser(profile);
       toast.success(`Welcome to Safe Conn, @${actualUsername}.`);
-      router.replace('/posts');
+      router.replace(sharedPost ?? '/posts');
     } catch (signupError) {
       console.error(signupError);
       setError(signupError instanceof Error ? signupError.message : 'Could not create your account.');
@@ -496,7 +498,7 @@ export default function SignupPage() {
 
               <div className="auth-links">
                 <span className="hint">Already have an account?</span>
-                <Link href="/auth/login" className="link-btn">
+                <Link href={sharedPost ? { pathname: '/auth/login', query: { next: sharedPost } } : '/auth/login'} className="link-btn">
                   Sign in
                 </Link>
               </div>

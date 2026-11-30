@@ -12,6 +12,7 @@ A private, AI-protected social app built with Next.js 16 (App Router), React 19,
 - Follow and unfollow people, with followers/following lists and follow notifications
 - Home feed built from the people you follow, with suggestions when you are new
 - Explore page with people search and a photo grid; tap a photo for its own post page
+- Share post links and save bookmarks privately in the current browser
 - Posts, likes, comments, 24-hour stories, and a profile grid of your own posts
 - Realtime two-way chat: both participants see new messages immediately
 - Notifications for likes, comments, follows, and new messages, linking to the right place

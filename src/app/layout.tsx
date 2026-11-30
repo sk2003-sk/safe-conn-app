@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from 'next';
 import localFont from 'next/font/local';
 import './globals.scss';
 import { AuthProvider } from '@/components/providers/AuthProvider';
+import { SavedPostsProvider } from '@/contexts/SavedPostsContext';
 import { UnreadActivityProvider } from '@/contexts/UnreadActivityContext';
 import { ChatProvider } from '@/contexts/ChatContext';
 import { CreateProvider } from '@/contexts/CreateContext';
@@ -44,11 +45,13 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   return (
     <html lang="en" className={`${displayFont.variable} ${bodyFont.variable}`}>
       <body>
-        <AuthProvider>
+        <AuthProvider initialUser={user}>
           <ChatProvider>
             <CreateProvider>
               <UnreadActivityProvider>
-                <AppShell initialUser={user}>{children}</AppShell>
+                <SavedPostsProvider>
+                  <AppShell initialUser={user}>{children}</AppShell>
+                </SavedPostsProvider>
               </UnreadActivityProvider>
             </CreateProvider>
           </ChatProvider>

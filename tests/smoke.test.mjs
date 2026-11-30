@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { parseSavedPosts, sharedPostFromSearch, toggleSavedPost } from '../src/lib/postNavigation.mjs';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { createRequire } from 'node:module';
@@ -47,7 +48,7 @@ const pages = {
 };
 
 const protectedPages = {
-  social: ['/posts', '/explore', '/explore/people', '/stories', '/profile/smoke-user', '/p/00000000-0000-4000-8000-000000000001'],
+  social: ['/posts', '/saved', '/explore', '/explore/people', '/stories', '/profile/smoke-user', '/p/00000000-0000-4000-8000-000000000001'],
   messaging: ['/chat', '/chat/00000000-0000-4000-8000-000000000001', '/notifications'],
 };
 
@@ -73,6 +74,30 @@ for (const [phase, routes] of Object.entries(protectedPages)) {
     });
   }
 }
+
+test('shared post links survive sign-in and reject redirects outside post permalinks', async () => {
+  const path = '/p/00000000-0000-4000-8000-000000000001';
+  const res = await fetch(origin + path, { redirect: 'manual', signal: AbortSignal.timeout(10_000) });
+  assert.equal(res.status, 307);
+  const login = new URL(res.headers.get('location'), origin);
+  assert.equal(sharedPostFromSearch(login.search), path);
+  await res.body.cancel();
+  for (const invalid of ['https://example.test', '//example.test', '/auth/reset', '/p/wrong', path + '/extra']) {
+    assert.equal(sharedPostFromSearch(new URLSearchParams({ next: invalid }).toString()), null);
+  }
+  const auth = await fetch(login, { signal: AbortSignal.timeout(10_000) });
+  assert.match(await auth.text(), /\/auth\/signup\?next=/);
+});
+
+test('saved posts validate stored IDs, retain order and toggle without duplicates', () => {
+  const first = '00000000-0000-4000-8000-000000000001';
+  const second = 'abcdef00-0000-4000-8000-000000000002';
+  assert.deepEqual(parseSavedPosts(JSON.stringify([first, second.toUpperCase(), second, 42, '/invalid'])), [first, second]);
+  assert.deepEqual(toggleSavedPost([first], second), [second, first]);
+  assert.deepEqual(toggleSavedPost([second, first], second), [first]);
+  assert.deepEqual(toggleSavedPost([first], 'invalid'), [first]);
+  assert.deepEqual(parseSavedPosts('{'), []);
+});
 
 test('unknown routes return 404', async () => {
   const response = await fetch(origin + '/smoke-missing-route', { signal: AbortSignal.timeout(10_000) });
@@ -147,8 +172,8 @@ test('signed-in SSR includes feed, Explore, permalink, fresh story, and people d
   }
 
   const [member, unrelated] = await Promise.all([createMember(), createMember()]);
-  const fresh = `/smoke-story-${member.userId}.png`;
-  const expired = `/smoke-expired-${member.userId}.png`;
+  const fresh = `${member.userId}/stories/smoke-fresh.png`;
+  const expired = `${member.userId}/stories/smoke-expired.png`;
   assert.ifError((await member.client.from('stories').insert([
     { user_id: member.userId, file_url: fresh, file_type: 'image', created_at: new Date().toISOString() },
     { user_id: member.userId, file_url: expired, file_type: 'image', created_at: '2000-01-01T00:00:00Z' },
@@ -165,9 +190,9 @@ test('signed-in SSR includes feed, Explore, permalink, fresh story, and people d
     return response.text();
   }
 
-  const [feed, explore, post, stories, missing, directory] = await Promise.all([
+  const [feed, explore, post, stories, missing, directory, saved] = await Promise.all([
     render('/posts'), render('/explore'), render(`/p/${unrelated.postId}`),
-    render('/stories'), render('/p/00000000-0000-4000-8000-000000000001'), render('/explore/people'),
+    render('/stories'), render('/p/00000000-0000-4000-8000-000000000001'), render('/explore/people'), render('/saved'),
   ]);
   assert.ok(feed.includes(`>${member.caption}</`));
   assert.ok(!feed.includes(unrelated.caption));
@@ -176,6 +201,9 @@ test('signed-in SSR includes feed, Explore, permalink, fresh story, and people d
   assert.ok(post.includes(`>${unrelated.caption}</`));
   assert.ok(missing.includes('This post is no longer available.'));
   assert.ok(directory.includes('>All people</'));
+  assert.ok(saved.includes('>Saved posts</'));
+  assert.ok(post.includes('aria-label="Share post"'));
+  assert.ok(post.includes('aria-label="Save post"'));
   const profileRows = directory.split('<section class="feed-card explore-people"')[1]?.split('</section>')[0];
   assert.ok(profileRows?.includes(`>@${unrelated.caption}</`));
   assert.ok(!profileRows.includes(`>@${member.caption}</`));

@@ -1,31 +1,40 @@
 'use client';
 
-import { useEffect, type ReactNode } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 import { supabase, type AuthUser } from '@/lib/supabase';
+import type { UserProfile } from '@/types';
 import { ensureUser } from '@/lib/userService';
 import { useAuthStore } from '@/store/useAuthStore';
 
-export function AuthProvider({ children }: { children: ReactNode }) {
+export function AuthProvider({ children, initialUser }: { children: ReactNode; initialUser: UserProfile | null }) {
+  const initial = useRef(initialUser);
   const setUser = useAuthStore((state) => state.setUser);
   const setReady = useAuthStore((state) => state.setReady);
 
   useEffect(() => {
+    const serverUser = initial.current;
     let active = true;
+    let generation = 0;
 
-    const handle = async (user: AuthUser | null) => {
-      if (!active) return;
+    const handle = async (user: AuthUser | null, request: number) => {
+      const current = () => active && request === generation;
+      if (!current()) return;
       if (!user) {
         setUser(null);
         setReady(true);
         return;
       }
 
+      if (serverUser?.uid === user.uid && !useAuthStore.getState().user) {
+        setUser(serverUser);
+        setReady(true);
+      }
       try {
         const profile = await ensureUser(user);
-        if (active) setUser(profile);
+        if (current()) setUser(profile);
       } catch (error) {
         console.error('Could not load the profile', error);
-        if (active) {
+        if (current()) {
           setUser({
             uid: user.uid,
             name: `User_${user.uid.slice(-4)}`,
@@ -33,7 +42,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           });
         }
       } finally {
-        if (active) setReady(true);
+        if (current()) setReady(true);
       }
     };
 
@@ -43,10 +52,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setTimeout(() => window.location.replace('/auth/reset'), 0);
         return;
       }
+      if (event === 'TOKEN_REFRESHED') return;
+      const request = ++generation;
       // Defer Supabase calls out of the auth callback to avoid a deadlock.
       setTimeout(() => {
         void handle(
           session?.user ? { uid: session.user.id, email: session.user.email ?? null } : null,
+          request,
         );
       }, 0);
     });

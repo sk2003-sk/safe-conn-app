@@ -31,9 +31,15 @@ export type IconName =
   | 'file'
   | 'lock'
   | 'more'
-  | 'trash';
+  | 'trash'
+  | 'bookmark'
+  | 'bookmark-filled'
+  | 'share';
 
 const shapes: Record<IconName, ReactNode> = {
+  bookmark: <path d="M6 5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v16l-6-4-6 4V5Z" />,
+  'bookmark-filled': <path fill="currentColor" d="M6 5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v16l-6-4-6 4V5Z" />,
+  share: <path d="M12 15V3m-4 4 4-4 4 4M6 11H5a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-6a2 2 0 0 0-2-2h-1" />,
   home: (
     <>
       <path d="M3 10.5L12 3l9 7.5" />

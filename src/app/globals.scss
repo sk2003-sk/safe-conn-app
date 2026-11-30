@@ -3375,3 +3375,66 @@ h3,
   justify-content: flex-end;
   padding: 10px 14px;
 }
+
+.post-actions .post-bookmark {
+  margin-left: auto;
+}
+
+.share-post-actions {
+  flex-wrap: wrap;
+}
+
+.saved-unavailable {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 16px;
+}
+
+.navigation-progress {
+  position: fixed;
+  z-index: 170;
+  inset: 0 0 auto;
+  height: 2px;
+  background: var(--accent);
+  transform-origin: left;
+  animation: navigation-progress 1.4s ease-out both;
+}
+
+.route-skeleton-card {
+  min-height: 112px;
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 16px;
+  margin-top: 16px;
+}
+
+.route-skeleton-heading,
+.route-skeleton-avatar {
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+}
+
+.route-skeleton-heading {
+  width: min(36%, 180px);
+  height: 20px;
+}
+
+.route-skeleton-avatar {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+}
+
+@keyframes navigation-progress {
+  from { transform: scaleX(0.1); }
+  to { transform: scaleX(0.92); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .navigation-progress {
+    animation: none;
+  }
+}

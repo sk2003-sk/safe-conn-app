@@ -1,18 +1,24 @@
 'use client';
 
 import Link from 'next/link';
+import dynamic from 'next/dynamic';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, type ReactNode } from 'react';
+import { sharedPostFromSearch } from '@/lib/postNavigation.mjs';
 import { useAuthStore } from '@/store/useAuthStore';
 import { useCreateUI } from '@/contexts/CreateContext';
 import { Sidebar } from './Sidebar';
-import { CreateModal } from '@/components/Create/CreateModal';
 import { Avatar } from '@/components/ui/Avatar';
 import { useUnreadActivity } from '@/contexts/UnreadActivityContext';
 import { UnreadDot } from '@/components/ui/UnreadDot';
 import { Icon } from '@/components/ui/Icon';
 import type { UserProfile } from '@/types';
 import { Logo } from '@/components/ui/Logo';
+
+const CreateModal = dynamic(() => import('@/components/Create/CreateModal').then((module) => module.CreateModal), {
+  ssr: false,
+  loading: () => <div className="navigation-progress" role="status" aria-label="Opening composer" />,
+});
 
 function Splash({ label = 'Loading your workspace…' }: { label?: string }) {
   return (
@@ -35,7 +41,7 @@ export function AppShell({ children, initialUser }: { children: ReactNode; initi
   const currentUser = useAuthStore((state) => state.user);
   const ready = useAuthStore((state) => state.ready);
   const user = ready ? currentUser : currentUser ?? initialUser;
-  const { openCreate } = useCreateUI();
+  const { kind, openCreate } = useCreateUI();
 
   const isAuthRoute = pathname.startsWith('/auth');
   // Password recovery signs the user in before the new password is saved,
@@ -45,7 +51,7 @@ export function AppShell({ children, initialUser }: { children: ReactNode; initi
   useEffect(() => {
     if (!ready) return;
     if (!user && !isAuthRoute) router.replace('/auth/login');
-    if (user && isAuthRoute && !reachableWhileSignedIn) router.replace('/posts');
+    if (user && isAuthRoute && !reachableWhileSignedIn) router.replace(sharedPostFromSearch(window.location.search) ?? '/posts');
   }, [ready, user, isAuthRoute, reachableWhileSignedIn, router]);
 
   if (isAuthRoute) return <>{children}</>;
@@ -111,7 +117,7 @@ export function AppShell({ children, initialUser }: { children: ReactNode; initi
         </nav>
       </div>
 
-      <CreateModal />
+      {kind ? <CreateModal /> : null}
     </div>
   );
 }

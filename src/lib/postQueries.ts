@@ -78,3 +78,22 @@ export async function fetchPost(client: SupabaseClient, postId: string): Promise
   if (error) throw new Error(error.message);
   return data ? mapPost(data as unknown as PostRow) : null;
 }
+
+export async function fetchPostsByIds(client: SupabaseClient, ids: string[]): Promise<Post[]> {
+  const { data, error } = await client.from('posts').select(POST_SELECT).in('id', ids);
+  if (error) throw new Error(error.message);
+  return ((data ?? []) as unknown as PostRow[]).map(mapPost);
+}
+
+export type ExplorePost = Pick<Post, 'id' | 'caption' | 'fileUrl' | 'fileType'>;
+
+export async function fetchExplorePosts(client: SupabaseClient): Promise<ExplorePost[]> {
+  const { data, error } = await client.from('posts')
+    .select('id,caption,file_url,file_type')
+    .order('created_at', { ascending: false })
+    .limit(200);
+  if (error) throw new Error(error.message);
+  return (data ?? []).map(({ id, caption, file_url, file_type }) => ({
+    id, caption, fileUrl: file_url, fileType: file_type,
+  }));
+}
