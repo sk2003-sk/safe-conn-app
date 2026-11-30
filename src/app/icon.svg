@@ -1,20 +1,28 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
   <defs>
-    <linearGradient id="tile" x1="80" y1="24" x2="411" y2="496" gradientUnits="userSpaceOnUse">
-      <stop stop-color="#4F6BFF"/>
-      <stop offset=".48" stop-color="#263CCD"/>
-      <stop offset="1" stop-color="#172579"/>
+    <linearGradient id="tile" x1="76" y1="35" x2="466" y2="496" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#324DDC"/>
+      <stop offset=".53" stop-color="#2435A1"/>
+      <stop offset="1" stop-color="#111B58"/>
     </linearGradient>
-    <linearGradient id="mark" x1="256" y1="139" x2="256" y2="367" gradientUnits="userSpaceOnUse">
-      <stop stop-color="#FFFFFF"/>
-      <stop offset="1" stop-color="#D6E3FF"/>
+    <linearGradient id="face" x1="256" y1="119" x2="256" y2="362" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#F4FBFF"/>
+      <stop offset="1" stop-color="#A6C8FF"/>
+    </linearGradient>
+    <linearGradient id="fold" x1="109" y1="205" x2="250" y2="285" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#85B8FF"/>
+      <stop offset="1" stop-color="#6887F2"/>
     </linearGradient>
   </defs>
-  <rect width="512" height="512" rx="112" fill="url(#tile)"/>
-  <path d="M20 298C93 366 146 413 256 413s163-47 236-115v102c0 51-41 92-92 92H112c-51 0-92-41-92-92Z" fill="#0B174E" opacity=".16"/>
-  <rect x="20" y="20" width="472" height="472" rx="92" fill="none" stroke="#D6E3FF" opacity=".26" stroke-width="2"/>
-  <g fill="none" stroke="url(#mark)" stroke-width="36" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M271 355V157H161a48 48 0 0 0 0 96h13a51 51 0 0 1 0 102h-60"/>
-    <path d="m391 157-120 119m48-48 79 127"/>
+  <path d="M58 0h396l58 58v396l-58 58H58L0 454V58Z" fill="url(#tile)"/>
+  <path d="M72 22h368l50 50v368l-50 50H72l-50-50V72Z" fill="none" stroke="#C1D5FF" stroke-opacity=".26" stroke-width="2"/>
+  <path d="m0 401 96 111H58L0 454Zm512-299L410 0h44l58 58Z" fill="#7796FF" opacity=".27"/>
+  <g transform="translate(-3 14)">
+    <path d="M248 119h-91l-51 51v56l38 35h51l14 13v30l-17 17h-69l-41 41h127l40-42v-65l-38-35h-49l-16-14v-20l25-25h35Z" fill="url(#face)"/>
+    <path d="M106 192v34l38 35h51l14 13v-28l-25-26h-22l-16-14v-20l-15-15Z" fill="url(#fold)"/>
+    <path d="M271 147l42-28v243h-42Z" fill="url(#face)"/>
+    <path d="M313 222l74-103h51L332 260l-19 6Z" fill="#E3F1FF"/>
+    <path d="m350 236 91 126h-52l-76-98Z" fill="#9ABFFF"/>
+    <path d="m313 222 19 38 18-24-14-19Z" fill="#7294FF"/>
   </g>
 </svg>
