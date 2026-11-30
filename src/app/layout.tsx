@@ -9,15 +9,15 @@ import { getServerSession } from '@/lib/serverSession';
 import { Toaster } from '@/components/ui/Toaster';
 
 const displayFont = localFont({
-  src: './fonts/fraunces.ttf',
-  weight: '100 900',
+  src: './fonts/instrument-serif.ttf',
+  weight: '400',
   variable: '--font-display',
   display: 'swap',
   adjustFontFallback: 'Times New Roman',
 });
 const bodyFont = localFont({
-  src: './fonts/manrope.ttf',
-  weight: '200 800',
+  src: './fonts/geist.ttf',
+  weight: '100 900',
   variable: '--font-body',
   display: 'swap',
 });
