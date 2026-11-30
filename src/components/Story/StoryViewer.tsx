@@ -3,6 +3,7 @@
 import { useEffect } from 'react';
 import type { Story } from '@/types';
 import { relativeTime } from '@/lib/storage';
+import { toast } from '@/store/useToast';
 import { Avatar } from '@/components/ui/Avatar';
 import { Icon } from '@/components/ui/Icon';
 
@@ -11,20 +12,22 @@ export default function StoryViewer({
   index,
   onIndex,
   onClose,
+  onViewed,
 }: {
   stories: Story[];
   index: number;
   onIndex: (index: number) => void;
   onClose: () => void;
+  onViewed: (story: Story) => void;
 }) {
   const story = stories[index];
 
   useEffect(() => {
     if (!story) return;
-    const timer = setTimeout(() => {
+    const timer = story.fileType === 'video' ? undefined : setTimeout(() => {
       if (index + 1 >= stories.length) onClose();
       else onIndex(index + 1);
-    }, story.fileType === 'video' ? 15000 : 6000);
+    }, 6000);
     const onKey = (event: KeyboardEvent) => {
       if (event.key === 'Escape') onClose();
       if (event.key === 'ArrowRight') {
@@ -80,8 +83,8 @@ export default function StoryViewer({
           </div>
         </div>
 
-        <div className="story-stage-body">
-          <button type="button" className="story-nav" onClick={previous} aria-label="Previous story" />
+        <div className={`story-stage-body${story.fileType === 'video' ? ' story-stage-video' : ''}`}>
+          <button type="button" className="story-nav story-nav-previous" onClick={previous} aria-label="Previous story" />
           {story.fileType === 'video' ? (
             <video
               key={story.id}
@@ -90,12 +93,15 @@ export default function StoryViewer({
               autoPlay
               muted
               playsInline
+              controls
+              onPlaying={() => onViewed(story)}
               onEnded={next}
+              onError={() => { onClose(); toast.error('This video story could not be played.'); }}
             />
           ) : (
-            <img key={story.id} className="story-stage-media" src={story.fileUrl} alt="Story" />
+            <img key={story.id} className="story-stage-media" src={story.fileUrl} alt="Story" onLoad={() => onViewed(story)} />
           )}
-          <button type="button" className="story-nav" onClick={next} aria-label="Next story" />
+          <button type="button" className="story-nav story-nav-next" onClick={next} aria-label="Next story" />
         </div>
 
         <button type="button" className="story-close" onClick={onClose} aria-label="Close stories">

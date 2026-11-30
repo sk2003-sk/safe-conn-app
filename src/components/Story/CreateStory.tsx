@@ -1,10 +1,11 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { useAuthStore } from '@/store/useAuthStore';
 import { createStory } from '@/lib/storyService';
 import { moderateContent } from '@/lib/moderation';
-import { uploadFile } from '@/lib/storage';
+import { fileKind, prepareSocialMedia, uploadFile, validateSocialMediaSize, withMediaType } from '@/lib/storage';
+import { SelectedMedia } from '@/components/media/SelectedMedia';
 import { toast } from '@/store/useToast';
 import { Icon } from '@/components/ui/Icon';
 import { SafetyDialog } from '@/components/ui/Dialog';
@@ -14,27 +15,22 @@ export default function CreateStory({ onPublished }: { onPublished?: () => void 
   const [file, setFile] = useState<File | null>(null);
   const [busy, setBusy] = useState(false);
   const [reasons, setReasons] = useState<string[] | null>(null);
-  const [preview, setPreview] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
-
-  useEffect(() => {
-    if (!file) {
-      setPreview(null);
-      return;
-    }
-    const url = URL.createObjectURL(file);
-    setPreview(url);
-    return () => URL.revokeObjectURL(url);
-  }, [file]);
 
   if (!user) return null;
 
   const pickFile = (event: React.ChangeEvent<HTMLInputElement>) => {
-    const selected = event.target.files?.[0] || null;
+    const candidate = event.target.files?.[0];
     event.target.value = '';
-    if (!selected) return;
-    if (!selected.type.startsWith('image/')) {
-      toast.error('Stories support images only so every story can be AI-screened.');
+    if (!candidate) return;
+    const selected = withMediaType(candidate);
+    if (!['image', 'video'].includes(fileKind(selected.type))) {
+      toast.error('Choose a photo or video for your story.');
+      return;
+    }
+    const sizeError = validateSocialMediaSize(selected);
+    if (sizeError) {
+      toast.error(sizeError);
       return;
     }
     setFile(selected);
@@ -46,13 +42,14 @@ export default function CreateStory({ onPublished }: { onPublished?: () => void 
     setBusy(true);
     setReasons(null);
     try {
-      const verdict = await moderateContent({ file });
+      const media = await prepareSocialMedia(file);
+      const verdict = await moderateContent({ file: media, checkVideo: true });
       if (verdict.flagged) {
-        setReasons(verdict.reasons.length ? verdict.reasons : ['This image breaks the community rules.']);
+        setReasons(verdict.reasons.length ? verdict.reasons : ['This story breaks the community rules.']);
         return;
       }
 
-      const uploaded = await uploadFile('stories', file);
+      const uploaded = await uploadFile('stories', media);
       await createStory({
         userId: user.uid,
         userName: user.name,
@@ -74,14 +71,10 @@ export default function CreateStory({ onPublished }: { onPublished?: () => void 
     <div className="card">
       <h2 className="card-title">Add a story</h2>
       <p className="hint" style={{ marginTop: -6, marginBottom: 12 }}>
-        Images only. Every story is checked by AI and disappears after 24 hours.
+        Share a photo or video. Stories disappear after 24 hours.
       </p>
 
-      {preview ? (
-        <div className="story-preview">
-          <img src={preview} alt="Selected story" />
-        </div>
-      ) : null}
+      {file ? <SelectedMedia file={file} className="story-preview" /> : null}
 
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
         <button
@@ -91,7 +84,7 @@ export default function CreateStory({ onPublished }: { onPublished?: () => void 
           disabled={busy}
         >
           <Icon name="image" size={16} />
-          {file ? 'Choose a different image' : 'Choose image'}
+          {file ? 'Choose another photo or video' : 'Choose photo or video'}
         </button>
 
         {file ? (
@@ -103,7 +96,8 @@ export default function CreateStory({ onPublished }: { onPublished?: () => void 
               className="icon-btn"
               style={{ width: 24, height: 24 }}
               onClick={() => setFile(null)}
-              aria-label="Remove image"
+              disabled={busy}
+              aria-label="Remove media"
             >
               <Icon name="x" size={13} />
             </button>
@@ -123,10 +117,10 @@ export default function CreateStory({ onPublished }: { onPublished?: () => void 
         </button>
       </div>
 
-      <input ref={fileInputRef} type="file" hidden accept="image/*" onChange={pickFile} />
+      <input ref={fileInputRef} type="file" hidden accept="image/*,video/*,.heic,.heif,.mp4,.mov,.webm,.m4v" onChange={pickFile} />
 
       {reasons ? (
-        <SafetyDialog reasons={reasons} onClose={() => setReasons(null)} actionLabel="Choose another image" />
+        <SafetyDialog reasons={reasons} onClose={() => setReasons(null)} actionLabel="Choose another photo or video" />
       ) : null}
     </div>
   );

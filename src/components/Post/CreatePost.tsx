@@ -1,10 +1,11 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { useAuthStore } from '@/store/useAuthStore';
 import { createPost } from '@/lib/postService';
 import { moderateContent } from '@/lib/moderation';
-import { MAX_UPLOAD_BYTES, fileKind, uploadFile } from '@/lib/storage';
+import { fileKind, prepareSocialMedia, uploadFile, validateSocialMediaSize, withMediaType } from '@/lib/storage';
+import { SelectedMedia } from '@/components/media/SelectedMedia';
 import { toast } from '@/store/useToast';
 import { Avatar } from '@/components/ui/Avatar';
 import { Icon } from '@/components/ui/Icon';
@@ -16,27 +17,18 @@ export default function CreatePost({ onPublished }: { onPublished?: () => void }
   const [file, setFile] = useState<File | null>(null);
   const [busy, setBusy] = useState(false);
   const [reasons, setReasons] = useState<string[] | null>(null);
-  const [preview, setPreview] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
-
-  useEffect(() => {
-    if (!file || fileKind(file.type) !== 'image') {
-      setPreview(null);
-      return;
-    }
-    const url = URL.createObjectURL(file);
-    setPreview(url);
-    return () => URL.revokeObjectURL(url);
-  }, [file]);
 
   if (!user) return null;
 
   const pickFile = (event: React.ChangeEvent<HTMLInputElement>) => {
-    const selected = event.target.files?.[0] || null;
+    const candidate = event.target.files?.[0];
     event.target.value = '';
-    if (!selected) return;
-    if (!selected.type.startsWith('image/') && selected.size > MAX_UPLOAD_BYTES) {
-      toast.error('Videos and files must be 100 MB or smaller.');
+    if (!candidate) return;
+    const selected = withMediaType(candidate);
+    const sizeError = validateSocialMediaSize(selected);
+    if (sizeError) {
+      toast.error(sizeError);
       return;
     }
     setFile(selected);
@@ -49,7 +41,7 @@ export default function CreatePost({ onPublished }: { onPublished?: () => void }
       toast.error('Write a caption or attach something first.');
       return;
     }
-    if (file && fileKind(file.type) !== 'image' && !text) {
+    if (file && !['image', 'video'].includes(fileKind(file.type)) && !text) {
       toast.error('Add a caption so the AI can check this attachment.');
       return;
     }
@@ -57,7 +49,8 @@ export default function CreatePost({ onPublished }: { onPublished?: () => void }
     setBusy(true);
     setReasons(null);
     try {
-      const verdict = await moderateContent({ text, file });
+      const media = file ? await prepareSocialMedia(file) : null;
+      const verdict = await moderateContent({ text, file: media, checkVideo: true });
       if (verdict.flagged) {
         setReasons(verdict.reasons.length ? verdict.reasons : ['This content breaks the community rules.']);
         return;
@@ -65,8 +58,8 @@ export default function CreatePost({ onPublished }: { onPublished?: () => void }
 
       let fileUrl: string | null = null;
       let fileType: string | null = null;
-      if (file) {
-        const uploaded = await uploadFile('posts', file);
+      if (media) {
+        const uploaded = await uploadFile('posts', media);
         fileUrl = uploaded.url;
         fileType = uploaded.type;
       }
@@ -97,10 +90,8 @@ export default function CreatePost({ onPublished }: { onPublished?: () => void }
         />
       </div>
 
-      {preview ? (
-        <div className="compose-preview">
-          <img src={preview} alt="Selected attachment" />
-        </div>
+      {file && ['image', 'video'].includes(fileKind(file.type)) ? (
+        <SelectedMedia file={file} className="compose-preview" />
       ) : null}
 
       {file ? (
@@ -112,6 +103,7 @@ export default function CreatePost({ onPublished }: { onPublished?: () => void }
             className="icon-btn"
             style={{ width: 24, height: 24 }}
             onClick={() => setFile(null)}
+            disabled={busy}
             aria-label="Remove attachment"
           >
             <Icon name="x" size={13} />
@@ -124,7 +116,7 @@ export default function CreatePost({ onPublished }: { onPublished?: () => void }
           type="button"
           className="icon-btn"
           onClick={() => fileInputRef.current?.click()}
-          aria-label="Attach a file"
+          aria-label="Attach a photo, video, or file"
           disabled={busy}
         >
           <Icon name="paperclip" size={18} />
@@ -146,7 +138,7 @@ export default function CreatePost({ onPublished }: { onPublished?: () => void }
         ref={fileInputRef}
         type="file"
         hidden
-        accept="image/*,video/*,audio/*,.pdf,.doc,.docx,.txt"
+        accept="image/*,video/*,audio/*,.heic,.heif,.mp4,.mov,.webm,.m4v,.pdf,.doc,.docx,.txt"
         onChange={pickFile}
       />
 

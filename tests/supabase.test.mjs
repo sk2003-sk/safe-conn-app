@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import { randomUUID } from 'node:crypto';
 import { after, before, test } from 'node:test';
 import { createClient } from '@supabase/supabase-js';
@@ -79,6 +80,31 @@ test('posts, follows, likes, comments, story storage and notifications', async (
   assert.equal(await media.text(), 'story fixture');
   result(await alice.client.from('posts').delete().eq('id', post.id));
   assert.deepEqual(result(await bob.client.from('posts').select('id').eq('id', post.id)), []);
+});
+
+test('photo and video attachments are published and served for posts and stories', async () => {
+  const bucket = alice.client.storage.from('media');
+  const fixtures = [
+    { type: 'image', mime: 'image/png', path: 'public/icons/icon-192.png' },
+    { type: 'video', mime: 'video/mp4', path: 'public/assets/video/hero-video.mp4' },
+  ];
+  for (const folder of ['posts', 'stories']) {
+    for (const fixture of fixtures) {
+      const bytes = await readFile(fixture.path);
+      const path = `${alice.id}/${folder}/${fixture.path.split('/').pop()}`;
+      result(await bucket.upload(path, bytes, { contentType: fixture.mime }));
+      const { data: { publicUrl } } = bucket.getPublicUrl(path);
+      const { id } = result(await alice.client.from(folder).insert({
+        user_id: alice.id, file_url: publicUrl, file_type: fixture.type,
+      }).select('id').single());
+      const saved = result(await bob.client.from(folder).select('file_url,file_type').eq('id', id).single());
+      assert.equal(saved.file_type, fixture.type);
+      const served = await fetch(saved.file_url, { signal: AbortSignal.timeout(10_000) });
+      assert.equal(served.status, 200);
+      assert.equal(served.headers.get('content-type')?.split(';')[0], fixture.mime);
+      assert.ok(Buffer.from(await served.arrayBuffer()).equals(bytes));
+    }
+  }
 });
 
 test('private chat membership, realtime message, and chat media', async () => {

@@ -120,7 +120,7 @@ export async function POST(req: NextRequest) {
 
   if (imageDataUrl) {
     return NextResponse.json(
-      { message: 'Image safety checks are temporarily unavailable. Try again shortly.' },
+      { message: 'Photo and video safety checks are unavailable right now. Please try again later.' },
       { status: 503 },
     );
   }

@@ -39,6 +39,45 @@ export function fileKind(mime: string): FileKind {
   return 'unknown';
 }
 
+const MEDIA_TYPES: Record<string, string> = {
+  jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp',
+  gif: 'image/gif', heic: 'image/heic', heif: 'image/heif', avif: 'image/avif',
+  mp4: 'video/mp4', m4v: 'video/mp4', mov: 'video/quicktime', webm: 'video/webm',
+};
+
+export function withMediaType(file: File): File {
+  if (file.type && file.type !== 'application/octet-stream' && file.type !== 'application/mp4') return file;
+  const extension = file.name.split('.').pop()?.toLowerCase() ?? '';
+  const type = MEDIA_TYPES[extension];
+  return type ? new File([file], file.name, { type, lastModified: file.lastModified }) : file;
+}
+
+export function validateSocialMediaSize(file: File): string | null {
+  if (file.size === 0) return 'This file is empty. Choose a different file.';
+  if (isPhoto(file)) return null;
+  const cloudinaryVideo = fileKind(file.type) === 'video' && CLOUDINARY_CLOUD && CLOUDINARY_PRESET;
+  const limit = cloudinaryVideo ? MAX_UPLOAD_BYTES : MAX_FILE_BYTES;
+  return file.size > limit ? `Choose a file under ${cloudinaryVideo ? MAX_UPLOAD_LABEL : MAX_FILE_LABEL}.` : null;
+}
+
+export async function prepareSocialMedia(file: File): Promise<File> {
+  if (!isPhoto(file) || ['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) return file;
+  let decoded: Decoded;
+  try {
+    decoded = await decode(file);
+  } catch {
+    throw new Error('This browser cannot open that photo. Export it as JPEG, PNG, or WebP and try again.');
+  }
+  try {
+    const blob = await encode(decoded, MAX_IMAGE_DIMENSION, IMAGE_QUALITY);
+    if (!blob) throw new Error('This browser could not convert the photo. Try a JPEG, PNG, or WebP image.');
+    const extension = blob.type === 'image/webp' ? 'webp' : 'png';
+    return new File([blob], file.name.replace(/\.[^.]+$/, '') + '.' + extension, { type: blob.type });
+  } finally {
+    decoded.close();
+  }
+}
+
 function safeName(name: string) {
   return name.replace(/[^\w.-]+/g, '_').slice(-80);
 }
@@ -109,8 +148,9 @@ async function shrinkImage(file: File, maxBytes = TARGET_IMAGE_BYTES): Promise<F
       if (best && best.size <= maxBytes) break;
     }
     if (!best || best.size >= file.size) return file;
-    const name = file.name.replace(/\.[^.]+$/, '') + '.webp';
-    return new File([best], name, { type: 'image/webp' });
+    const extension = best.type === 'image/webp' ? 'webp' : 'png';
+    const name = file.name.replace(/\.[^.]+$/, '') + '.' + extension;
+    return new File([best], name, { type: best.type });
   } finally {
     source.close();
   }

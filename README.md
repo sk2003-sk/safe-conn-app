@@ -16,8 +16,8 @@ A private, AI-protected social app built with Next.js 16 (App Router), React 19,
 - Realtime two-way chat: both participants see new messages immediately
 - Notifications for likes, comments, follows, and new messages, linking to the right place
 - Delete your own posts from the post menu
-- Image previews before publishing a post or story
-- AI moderation on messages, captions, comments, and images. Text has an offline fallback. Image safety checks require OpenAI.
+- Photo and video previews before publishing a post or story. Viewed story rings turn white in the current browser.
+- AI moderation on messages, captions, comments, and images. Text has an offline fallback. Photo and video safety checks require OpenAI. Videos are checked using three sampled frames.
 - Data persistence everywhere: Postgres stores everything, and every list (feed, chats, notifications, follows) updates live over Supabase Realtime
 
 ## 1. Create your own Supabase project
@@ -47,7 +47,7 @@ Supabase asks new users to confirm their email by default, which breaks the inst
 cp .env.example .env.local
 ```
 
-Fill in the two `NEXT_PUBLIC_SUPABASE_*` values from step 1. Set the server-only `OPENAI_API_KEY` to enable image safety checks and OpenAI text moderation. Without it, text moderation uses the built-in fallback and image safety checks return an unavailable error.
+Fill in the two `NEXT_PUBLIC_SUPABASE_*` values from step 1. Set the server-only `OPENAI_API_KEY` to enable image safety checks and OpenAI text moderation. Without it, text moderation uses the built-in fallback and photo and video safety checks return an unavailable error.
 
 ### Videos over 50 MB
 

@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { listenToStories } from '@/lib/storyService';
 import { useAuthStore } from '@/store/useAuthStore';
 import { useCreateUI } from '@/contexts/CreateContext';
@@ -10,12 +10,43 @@ import StoryViewer from './StoryViewer';
 import { Avatar } from '@/components/ui/Avatar';
 import { Icon } from '@/components/ui/Icon';
 
+const STORY_LIFETIME_MS = 24 * 60 * 60 * 1000;
+
+function readViews(key: string): Record<string, number> {
+  try {
+    const views: unknown = JSON.parse(localStorage.getItem(key) || '{}');
+    if (!views || typeof views !== 'object' || Array.isArray(views)) return {};
+    return Object.fromEntries(Object.entries(views).filter(([, expiration]) => (
+      typeof expiration === 'number' && expiration > Date.now()
+    )));
+  } catch {
+    return {};
+  }
+}
+
 export default function StoryCarousel({ initialStories = null }: { initialStories?: Story[] | null }) {
   const user = useAuthStore((state) => state.user);
   const { openCreate } = useCreateUI();
   const [stories, setStories] = useState<Story[]>(initialStories ?? []);
   const [loading, setLoading] = useState(initialStories === null);
   const [viewing, setViewing] = useState<number | null>(null);
+  const viewKey = user ? `safe-conn.story-views.${user.uid}` : null;
+  const [views, setViews] = useState<{ key: string; items: Record<string, number> } | null>(null);
+
+  useEffect(() => {
+    setViews(viewKey ? { key: viewKey, items: readViews(viewKey) } : null);
+  }, [viewKey]);
+
+  const markViewed = useCallback((story: Story) => {
+    if (!viewKey) return;
+    const items = { ...readViews(viewKey), [story.id]: Date.parse(story.createdAt) + STORY_LIFETIME_MS };
+    setViews({ key: viewKey, items });
+    try {
+      localStorage.setItem(viewKey, JSON.stringify(items));
+    } catch {
+      // The current view still shows as watched when browser storage is unavailable.
+    }
+  }, [viewKey]);
 
   useEffect(() => {
     const unsubscribe = listenToStories(
@@ -33,6 +64,7 @@ export default function StoryCarousel({ initialStories = null }: { initialStorie
     return () => unsubscribe();
   }, []);
 
+  const watched = views?.key === viewKey ? views?.items ?? {} : {};
   const ownIndex = user ? stories.findIndex((story) => story.userId === user.uid) : -1;
 
   return (
@@ -44,7 +76,7 @@ export default function StoryCarousel({ initialStories = null }: { initialStorie
           onClick={() => (ownIndex >= 0 ? setViewing(ownIndex) : openCreate('story'))}
           aria-label={ownIndex >= 0 ? 'View your story' : 'Add to your story'}
         >
-          <span className="story-ring story-ring-add">
+          <span className={`story-ring story-ring-add${ownIndex >= 0 && watched[stories[ownIndex].id] ? ' story-ring-viewed' : ''}`}>
             <span className="story-ring-inner">
               <Avatar name={user?.name || 'You'} size={56} />
               <span className="story-add-badge">
@@ -66,9 +98,9 @@ export default function StoryCarousel({ initialStories = null }: { initialStorie
               className="story-item"
               key={story.id}
               onClick={() => setViewing(index)}
-              aria-label={`Open story by ${story.userName || 'Member'}`}
+              aria-label={`Open story by ${story.userName || 'Member'}${watched[story.id] ? ', viewed' : ''}`}
             >
-              <span className="story-ring">
+              <span className={`story-ring${watched[story.id] ? ' story-ring-viewed' : ''}`}>
                 <span className="story-ring-inner">
                   {story.fileType === 'image' ? (
                     <img className="story-thumb" src={story.fileUrl} alt="" />
@@ -90,6 +122,7 @@ export default function StoryCarousel({ initialStories = null }: { initialStorie
           stories={stories}
           index={viewing}
           onIndex={setViewing}
+          onViewed={markViewed}
           onClose={() => setViewing(null)}
         />
       ) : null}

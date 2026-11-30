@@ -14,7 +14,7 @@ export default async function StoriesPage() {
       <div className="feed-column">
         <header className="feed-title">
           <h1>Stories</h1>
-          <p>Fresh moments from the last 24 hours. Every image is AI-screened before it appears.</p>
+          <p>Photos and videos from the last 24 hours.</p>
         </header>
 
         <div className="feed-card">
