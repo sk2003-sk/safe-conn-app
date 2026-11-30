@@ -70,12 +70,46 @@ create table if not exists public.chats (
   id uuid primary key default gen_random_uuid(),
   participants uuid[] not null,
   created_at timestamptz not null default now(),
-  updated_at timestamptz not null default now(),
-  check (array_length(participants, 1) >= 2)
+  updated_at timestamptz not null default now()
 );
 
 create index if not exists chats_participants_idx
   on public.chats using gin (participants);
+
+do $$
+begin
+  if not exists (
+    select 1
+    from pg_constraint
+    where conrelid = 'public.chats'::regclass
+      and conname = 'chats_one_to_one_check'
+  ) then
+    alter table public.chats
+      add constraint chats_one_to_one_check
+      check (
+        cardinality(participants) = 2
+        and participants[1] is not null
+        and participants[2] is not null
+        and participants[1] <> participants[2]
+      ) not valid;
+  end if;
+end
+$$;
+
+do $$
+begin
+  if not exists (
+    select 1
+    from public.chats
+    where cardinality(participants) <> 2
+       or participants[1] is null
+       or participants[2] is null
+       or participants[1] = participants[2]
+  ) then
+    alter table public.chats validate constraint chats_one_to_one_check;
+  end if;
+end
+$$;
 
 create table if not exists public.messages (
   id uuid primary key default gen_random_uuid(),
@@ -195,7 +229,12 @@ stable
 as $$
   select exists (
     select 1 from public.chats
-    where id = cid and auth.uid() = any (participants)
+    where id = cid
+      and cardinality(participants) = 2
+      and participants[1] is not null
+      and participants[2] is not null
+      and participants[1] <> participants[2]
+      and auth.uid() = any (participants)
   );
 $$;
 
@@ -434,15 +473,33 @@ create policy "stories delete own" on public.stories
 
 drop policy if exists "chats read participant" on public.chats;
 create policy "chats read participant" on public.chats
-  for select to authenticated using (auth.uid() = any (participants));
+  for select to authenticated using (
+    cardinality(participants) = 2
+    and participants[1] is not null
+    and participants[2] is not null
+    and participants[1] <> participants[2]
+    and auth.uid() = any (participants)
+  );
 
 drop policy if exists "chats insert participant" on public.chats;
 create policy "chats insert participant" on public.chats
-  for insert to authenticated with check (auth.uid() = any (participants));
+  for insert to authenticated with check (
+    cardinality(participants) = 2
+    and participants[1] is not null
+    and participants[2] is not null
+    and participants[1] <> participants[2]
+    and auth.uid() = any (participants)
+  );
 
 drop policy if exists "chats update participant" on public.chats;
 create policy "chats update participant" on public.chats
-  for update to authenticated using (auth.uid() = any (participants));
+  for update to authenticated using (
+    cardinality(participants) = 2
+    and participants[1] is not null
+    and participants[2] is not null
+    and participants[1] <> participants[2]
+    and auth.uid() = any (participants)
+  );
 
 drop policy if exists "messages read participant" on public.messages;
 create policy "messages read participant" on public.messages
@@ -576,6 +633,10 @@ create policy "chat media read participant" on storage.objects
       select 1
       from public.chats c
       where c.id::text = (storage.foldername(name))[3]
+        and cardinality(c.participants) = 2
+        and c.participants[1] is not null
+        and c.participants[2] is not null
+        and c.participants[1] <> c.participants[2]
         and auth.uid() = any (c.participants)
     )
   );
@@ -591,6 +652,10 @@ create policy "chat media insert participant" on storage.objects
       select 1
       from public.chats c
       where c.id::text = (storage.foldername(name))[3]
+        and cardinality(c.participants) = 2
+        and c.participants[1] is not null
+        and c.participants[2] is not null
+        and c.participants[1] <> c.participants[2]
         and auth.uid() = any (c.participants)
     )
   );

@@ -59,15 +59,19 @@ export async function POST(req: NextRequest) {
 
   const key = apiKey();
 
-  let body: { text?: unknown; imageDataUrl?: unknown };
+  let body: unknown;
   try {
     body = await req.json();
   } catch {
     return NextResponse.json({ message: 'Invalid request body.' }, { status: 400 });
   }
+  if (!body || typeof body !== 'object' || Array.isArray(body)) {
+    return NextResponse.json({ message: 'Invalid request body.' }, { status: 400 });
+  }
 
-  const text = typeof body.text === 'string' ? body.text.slice(0, MAX_TEXT).trim() : '';
-  const imageDataUrl = typeof body.imageDataUrl === 'string' ? body.imageDataUrl : '';
+  const payload = body as { text?: unknown; imageDataUrl?: unknown };
+  const text = typeof payload.text === 'string' ? payload.text.slice(0, MAX_TEXT).trim() : '';
+  const imageDataUrl = typeof payload.imageDataUrl === 'string' ? payload.imageDataUrl : '';
 
   if (!text && !imageDataUrl) {
     return NextResponse.json({ message: 'Nothing to check.' }, { status: 400 });

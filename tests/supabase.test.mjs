@@ -1,0 +1,124 @@
+import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
+import { after, before, test } from 'node:test';
+import { createClient } from '@supabase/supabase-js';
+
+const url = new URL(process.env.API_URL ?? 'http://127.0.0.1:54321');
+assert.ok(['127.0.0.1', 'localhost', '[::1]'].includes(url.hostname), 'Use a disposable local Supabase project');
+const key = process.env.PUBLISHABLE_KEY || process.env.ANON_KEY;
+assert.ok(key, 'Supply the local Supabase PUBLISHABLE_KEY or ANON_KEY');
+const clients = [];
+const suffix = randomUUID().replaceAll('-', '').slice(0, 12);
+let alice;
+let bob;
+let outsider;
+
+function result({ data, error }) {
+  assert.ifError(error);
+  return data;
+}
+
+async function register(label) {
+  const client = createClient(url.href, key, { auth: { autoRefreshToken: false, persistSession: false } });
+  clients.push(client);
+  const username = `${label}_${suffix}`;
+  const email = `${username}@example.com`;
+  const password = randomUUID();
+  const { user, session } = result(await client.auth.signUp({ email, password }));
+  assert.ok(session, 'Disable email confirmation on the disposable project');
+  assert.equal(result(await client.rpc('reserve_username', { candidate: username })), username);
+  return { client, id: user.id, username, email, password };
+}
+
+before(async () => {
+  [alice, bob, outsider] = await Promise.all(['alice', 'bob', 'guest'].map(register));
+});
+
+after(async () => {
+  await Promise.all(clients.map((client) => client.removeAllChannels()));
+});
+
+test('signup, login, username lookup and profile privacy', async () => {
+  await alice.client.auth.signOut();
+  const { user } = result(await alice.client.auth.signInWithPassword({ email: alice.email, password: alice.password }));
+  assert.equal(user.id, alice.id);
+  assert.equal(result(await alice.client.rpc('username_taken', { candidate: bob.username })), true);
+  result(await alice.client.from('profiles').update({ bio: 'Test profile' }).eq('id', alice.id));
+  const publicProfile = result(await bob.client.from('profiles').select('username,bio').eq('id', alice.id).single());
+  assert.deepEqual(publicProfile, { username: alice.username, bio: 'Test profile' });
+  const [ownProfile] = result(await alice.client.rpc('get_my_profile'));
+  assert.equal(ownProfile.email, alice.email);
+  const privateFields = await bob.client.from('profiles').select('email,birthday').eq('id', alice.id);
+  assert.ok(privateFields.error);
+  result(await alice.client.auth.resetPasswordForEmail(alice.email));
+});
+
+test('posts, follows, likes, comments, story storage and notifications', async () => {
+  const post = result(await alice.client.from('posts').insert({
+    user_id: alice.id, caption: 'Integration test post',
+  }).select('id').single());
+  result(await bob.client.from('follows').insert({ follower_id: bob.id, following_id: alice.id }));
+  result(await bob.client.from('post_likes').insert({ user_id: bob.id, post_id: post.id }));
+  result(await bob.client.from('post_comments').insert({ user_id: bob.id, post_id: post.id, body: 'Hello' }));
+  const notifications = result(await alice.client.from('notifications').select('type,post_id').eq('actor_id', bob.id));
+  assert.deepEqual(notifications.map(({ type }) => type).sort(), ['comment', 'follow', 'like']);
+  assert.ok(notifications.filter(({ type }) => type !== 'follow').every(({ post_id }) => post_id === post.id));
+  assert.deepEqual(result(await outsider.client.from('notifications').select('id').eq('user_id', alice.id)), []);
+
+  const bucket = alice.client.storage.from('media');
+  const path = `${alice.id}/stories/test.txt`;
+  result(await bucket.upload(path, 'story fixture', { contentType: 'text/plain' }));
+  const { data: { publicUrl } } = bucket.getPublicUrl(path);
+  const story = result(await alice.client.from('stories').insert({
+    user_id: alice.id, file_url: publicUrl, file_type: 'image',
+  }).select('id').single());
+  const visible = result(await bob.client.from('stories').select('file_url').eq('id', story.id).single());
+  assert.equal(visible.file_url, publicUrl);
+  const media = await fetch(visible.file_url, { signal: AbortSignal.timeout(10_000) });
+  assert.equal(media.status, 200);
+  assert.equal(await media.text(), 'story fixture');
+  result(await alice.client.from('posts').delete().eq('id', post.id));
+  assert.deepEqual(result(await bob.client.from('posts').select('id').eq('id', post.id)), []);
+});
+
+test('private chat membership, realtime message, and chat media', async () => {
+  const chat = result(await alice.client.from('chats').insert({
+    participants: [alice.id, bob.id],
+  }).select('id').single());
+  const invalidChat = await alice.client.from('chats').insert({ participants: [alice.id, alice.id] });
+  assert.ok(invalidChat.error);
+  assert.deepEqual(result(await outsider.client.from('chats').select('id').eq('id', chat.id)), []);
+
+  const { session } = result(await bob.client.auth.getSession());
+  await bob.client.realtime.setAuth(session.access_token);
+  let signalSubscribed;
+  let signalMessage;
+  const subscribed = new Promise((resolve) => { signalSubscribed = resolve; });
+  const messageReceived = new Promise((resolve) => { signalMessage = resolve; });
+  const channel = bob.client.channel(`chat-${chat.id}`)
+    .on('postgres_changes', {
+      event: 'INSERT', schema: 'public', table: 'messages', filter: `chat_id=eq.${chat.id}`,
+    }, ({ new: message }) => signalMessage(message))
+    .subscribe((status) => {
+      if (status !== 'CLOSED') signalSubscribed(status);
+    });
+  const status = await Promise.race([subscribed, new Promise((resolve) => {
+    AbortSignal.timeout(12_000).addEventListener('abort', () => resolve('TIMED_OUT'));
+  })]);
+  assert.equal(status, 'SUBSCRIBED');
+  result(await alice.client.from('messages').insert({ chat_id: chat.id, sender_id: alice.id, content: 'Hello from Alice' }));
+  const message = await Promise.race([messageReceived, new Promise((resolve) => {
+    AbortSignal.timeout(12_000).addEventListener('abort', () => resolve(null));
+  })]);
+  assert.equal(message?.content, 'Hello from Alice');
+  await bob.client.removeChannel(channel);
+
+  assert.deepEqual(result(await outsider.client.from('messages').select('id').eq('chat_id', chat.id)), []);
+  const notice = result(await bob.client.from('notifications').select('type,chat_id').eq('chat_id', chat.id).single());
+  assert.deepEqual(notice, { type: 'message', chat_id: chat.id });
+  const path = `${alice.id}/chats/${chat.id}/test.txt`;
+  result(await alice.client.storage.from('chat-media').upload(path, 'private fixture', { contentType: 'text/plain' }));
+  const blob = result(await bob.client.storage.from('chat-media').download(path));
+  assert.equal(await blob.text(), 'private fixture');
+  assert.ok((await outsider.client.storage.from('chat-media').download(path)).error);
+});

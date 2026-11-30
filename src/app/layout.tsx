@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from 'next';
-import { Fraunces, Manrope } from 'next/font/google';
+import localFont from 'next/font/local';
 import './globals.scss';
 import { AuthProvider } from '@/components/providers/AuthProvider';
 import { ChatProvider } from '@/contexts/ChatContext';
@@ -7,8 +7,19 @@ import { CreateProvider } from '@/contexts/CreateContext';
 import { AppShell } from '@/components/layout/AppShell';
 import { Toaster } from '@/components/ui/Toaster';
 
-const displayFont = Fraunces({ subsets: ['latin'], variable: '--font-display', display: 'swap' });
-const bodyFont = Manrope({ subsets: ['latin'], variable: '--font-body', display: 'swap' });
+const displayFont = localFont({
+  src: './fonts/fraunces.ttf',
+  weight: '100 900',
+  variable: '--font-display',
+  display: 'swap',
+  adjustFontFallback: 'Times New Roman',
+});
+const bodyFont = localFont({
+  src: './fonts/manrope.ttf',
+  weight: '200 800',
+  variable: '--font-body',
+  display: 'swap',
+});
 
 export const metadata: Metadata = {
   title: 'Safe Conn — AI protected social',

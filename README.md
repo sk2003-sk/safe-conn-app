@@ -1,6 +1,6 @@
 # Safe Conn
 
-A private, AI-protected social app built with Next.js 15 (App Router), React 19, TypeScript, SCSS, and Supabase (Postgres, Auth, Storage, Realtime). It has an Instagram-style feed with stories, realtime two-way messaging, notifications, and profiles.
+A private, AI-protected social app built with Next.js 16 (App Router), React 19, TypeScript, SCSS, and Supabase (Postgres, Auth, Storage, Realtime). It has an Instagram-style feed with stories, realtime two-way messaging, notifications, and profiles.
 
 ## What works
 
@@ -15,7 +15,7 @@ A private, AI-protected social app built with Next.js 15 (App Router), React 19,
 - Notifications for likes, comments, follows, and new messages, linking to the right place
 - Delete your own posts from the post menu
 - Image previews before publishing a post or story
-- AI moderation on messages, captions, comments, and images (OpenAI or offline fallback)
+- AI moderation on messages, captions, comments, and images. Text has an offline fallback. Image safety checks require OpenAI.
 - Data persistence everywhere: Postgres stores everything, and every list (feed, chats, notifications, follows) updates live over Supabase Realtime
 
 ## 1. Create your own Supabase project
@@ -30,7 +30,7 @@ A private, AI-protected social app built with Next.js 15 (App Router), React 19,
 1. In the dashboard open **SQL Editor → New query**.
 2. Copy everything from [db/schema.sql](./db/schema.sql) and click **Run** (or press Cmd/Ctrl + Enter).
 
-This creates the tables (`profiles`, `posts`, `post_likes`, `post_comments`, `follows`, `stories`, `chats`, `messages`, `notifications`), enables Row Level Security with policies, adds the tables to the realtime publication, and creates a public `media` storage bucket with a 50 MB file limit. Uploads are only allowed inside each user's own folder.
+This creates the tables (`profiles`, `posts`, `post_likes`, `post_comments`, `follows`, `stories`, `chats`, `messages`, `notifications`), enables Row Level Security, publishes realtime changes for social and chat tables, and creates two storage buckets with a 50 MB file limit. The public `media` bucket serves profile, post, and story assets. The private `chat-media` bucket restricts downloads to chat participants.
 
 ## 3. Turn off email confirmation
 
@@ -45,7 +45,7 @@ Supabase asks new users to confirm their email by default, which breaks the inst
 cp .env.example .env.local
 ```
 
-Fill in the two `NEXT_PUBLIC_SUPABASE_*` values from step 1. Optionally set `OPENAI_API_KEY` (server-only — never prefix it with `NEXT_PUBLIC_`); without it the app uses built-in offline moderation.
+Fill in the two `NEXT_PUBLIC_SUPABASE_*` values from step 1. Set the server-only `OPENAI_API_KEY` to enable image safety checks and OpenAI text moderation. Without it, text moderation uses the built-in fallback and image safety checks return an unavailable error.
 
 ### Videos over 50 MB
 
@@ -87,7 +87,13 @@ In Supabase, set **Authentication → URL Configuration → Site URL** to your V
 ```bash
 npm run dev      # development server
 npm run lint     # ESLint
-npx tsc --noEmit # type check
+npm run typecheck # type check
 npm run build    # production build
 npm start        # serve the production build
+npm test         # lint, build, type-check, and run HTTP smoke tests
+npm run test:integration # authenticated checks against a disposable local Supabase
 ```
+
+With the environment configured, `npm test` starts a temporary local server and checks route responses for authentication, the feed, Explore, stories, profiles, chat, and notifications. It also checks the app manifest, missing pages, and the moderation endpoint's sign-in requirement. Run `npm run test:smoke` to check an existing production build.
+
+Run the integration suite against a disposable local Supabase stack with `db/schema.sql` applied and email confirmation disabled. Set `API_URL` and `PUBLISHABLE_KEY` (or `ANON_KEY`) from the local CLI's status output. The suite creates three test accounts and exercises signup, sign-in, password reset requests, profiles, social activity, storage, notification records, and authorized realtime chat.
