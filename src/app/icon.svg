@@ -1,28 +1,18 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
   <defs>
-    <linearGradient id="tile" x1="76" y1="35" x2="466" y2="496" gradientUnits="userSpaceOnUse">
-      <stop stop-color="#324DDC"/>
-      <stop offset=".53" stop-color="#2435A1"/>
-      <stop offset="1" stop-color="#111B58"/>
+    <linearGradient id="tile" x1="34" y1="20" x2="481" y2="499" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#222E51"/>
+      <stop offset=".55" stop-color="#121A33"/>
+      <stop offset="1" stop-color="#0B1022"/>
     </linearGradient>
-    <linearGradient id="face" x1="256" y1="119" x2="256" y2="362" gradientUnits="userSpaceOnUse">
-      <stop stop-color="#F4FBFF"/>
-      <stop offset="1" stop-color="#A6C8FF"/>
-    </linearGradient>
-    <linearGradient id="fold" x1="109" y1="205" x2="250" y2="285" gradientUnits="userSpaceOnUse">
-      <stop stop-color="#85B8FF"/>
-      <stop offset="1" stop-color="#6887F2"/>
+    <linearGradient id="periwinkle" x1="281" y1="216" x2="390" y2="425" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#C4D3FF"/>
+      <stop offset="1" stop-color="#7B94FF"/>
     </linearGradient>
   </defs>
-  <path d="M58 0h396l58 58v396l-58 58H58L0 454V58Z" fill="url(#tile)"/>
-  <path d="M72 22h368l50 50v368l-50 50H72l-50-50V72Z" fill="none" stroke="#C1D5FF" stroke-opacity=".26" stroke-width="2"/>
-  <path d="m0 401 96 111H58L0 454Zm512-299L410 0h44l58 58Z" fill="#7796FF" opacity=".27"/>
-  <g transform="translate(-3 14)">
-    <path d="M248 119h-91l-51 51v56l38 35h51l14 13v30l-17 17h-69l-41 41h127l40-42v-65l-38-35h-49l-16-14v-20l25-25h35Z" fill="url(#face)"/>
-    <path d="M106 192v34l38 35h51l14 13v-28l-25-26h-22l-16-14v-20l-15-15Z" fill="url(#fold)"/>
-    <path d="M271 147l42-28v243h-42Z" fill="url(#face)"/>
-    <path d="M313 222l74-103h51L332 260l-19 6Z" fill="#E3F1FF"/>
-    <path d="m350 236 91 126h-52l-76-98Z" fill="#9ABFFF"/>
-    <path d="m313 222 19 38 18-24-14-19Z" fill="#7294FF"/>
-  </g>
+  <path d="M48 0h416l48 48v416l-48 48H48L0 464V48Z" fill="url(#tile)"/>
+  <path d="M58 23h396l35 35v396l-35 35H58l-35-35V58Z" fill="none" stroke="#A8BCFF" stroke-opacity=".24" stroke-width="2"/>
+  <path d="M74 386h97v23H74Zm269-283h95v23h-95Z" fill="#3F58DF"/>
+  <path fill="#F3F6FF" d="M225 91h18l8 61h-18c-10-29-28-46-58-46-25 0-40 12-40 30 0 16 12 24 38 32l25 8c42 13 64 31 64 66 0 42-32 69-80 69-23 0-44-6-60-17l-6 13H98l-10-70h19c12 34 36 51 69 51 28 0 45-12 45-32 0-17-13-27-40-35l-25-8c-39-12-60-31-60-63 0-38 32-66 77-66 18 0 35 4 49 13Z"/>
+  <path fill="url(#periwinkle)" d="M274 216h74v17l-15 6v71l62-71-15-6v-17h61v17l-19 7-59 65 61 98 17 6v17h-55l-55-89-16 17v49l18 6v17h-76v-17l20-6V239l-20-6v-17Z"/>
 </svg>
