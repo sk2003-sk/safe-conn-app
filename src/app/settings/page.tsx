@@ -14,7 +14,7 @@ export default async function SettingsPage() {
         <section className="feed-card settings-options" aria-label="Account settings">
           <Link href="/settings/story-history" className="settings-option">
             <Icon name="image" size={20} />
-            <span><strong>Story history</strong><small>View your stories after they expire.</small></span>
+            <span><strong>Story history</strong><small>View the stories you posted, including expired ones.</small></span>
           </Link>
           <Link href="/saved" className="settings-option">
             <Icon name="bookmark" size={20} />

@@ -19,7 +19,6 @@ const NAV: Array<{ href: string; label: string; icon: IconName }> = [
   { href: '/saved', label: 'Saved', icon: 'bookmark' },
   { href: '/chat', label: 'Messages', icon: 'chat' },
   { href: '/notifications', label: 'Notifications', icon: 'bell' },
-  { href: '/settings', label: 'Settings', icon: 'settings' },
 ];
 
 export function Sidebar() {
@@ -84,6 +83,11 @@ export function Sidebar() {
       </nav>
 
       <div className="side-foot">
+        <Link href="/settings" className={`nav-link${pathname.startsWith('/settings') ? ' active' : ''}`}
+          aria-current={pathname.startsWith('/settings') ? 'page' : undefined}>
+          <span className="nav-icon"><Icon name="settings" size={20} /></span>
+          Settings
+        </Link>
         <button type="button" className="nav-link" onClick={handleLogout}>
           <span className="nav-icon">
             <Icon name="logout" size={20} />

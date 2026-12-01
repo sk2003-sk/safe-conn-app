@@ -3544,3 +3544,15 @@ h3,
   object-fit: contain;
   border-radius: 5px;
 }
+
+.story-history-item figcaption {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+}
+
+.story-history-status {
+  color: var(--text);
+  font-weight: 600;
+}

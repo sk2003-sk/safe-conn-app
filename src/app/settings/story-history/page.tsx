@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { getServerIdentity } from '@/lib/serverSession';
+import { storyExpiresAt } from '@/lib/storyTimeline.mjs';
 import { fetchStoryHistory } from '@/lib/storyQueries';
 
 const PAGE_SIZE = 18;
@@ -17,21 +18,24 @@ export default async function StoryHistoryPage({ searchParams }: {
   const { stories, hasMore } = await fetchStoryHistory(client, uid, (page - 1) * PAGE_SIZE, PAGE_SIZE);
   if (!stories.length && page > 1) redirect('/settings/story-history');
 
+  const now = Date.now();
+
   return (
     <div className="page feed-page">
       <div className="feed-column">
         <header className="feed-title">
           <h1>Story history</h1>
-          <p>Your expired stories appear here after 24 hours.</p>
+          <p>Stories you posted, from newest to oldest.</p>
           <Link href="/settings" className="link-btn">Back to Settings</Link>
         </header>
-        {stories.length === 0 ? <p className="feed-card rail-empty">No expired stories yet.</p> : (
+        {stories.length === 0 ? <p className="feed-card rail-empty">You haven’t posted a story yet.</p> : (
           <div className="story-history-grid">
             {stories.map((story) => (
               <figure className="feed-card story-history-item" key={story.id}>
                 {story.fileType === 'video' ? <video src={story.fileUrl} controls playsInline preload="none" />
-                  : <img src={story.fileUrl} loading="lazy" alt="Archived story" />}
+                  : <img src={story.fileUrl} loading="lazy" alt="Your story" />}
                 <figcaption>
+                  <span className="story-history-status">{storyExpiresAt(story) > now ? 'Active' : 'Expired'}</span>
                   <time dateTime={story.createdAt}>{dateFormat.format(new Date(story.createdAt))}</time>
                 </figcaption>
               </figure>

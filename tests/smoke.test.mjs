@@ -276,5 +276,10 @@ test('signed-in SSR includes feed, Explore, permalink, fresh story, and people d
   assert.ok(settings.includes('>Bookmarks</strong>') && settings.includes('href="/saved"'));
   assert.ok(settings.includes('>Story history</strong>') && settings.includes('>Sign out</button>'));
   assert.ok(history.includes(`src="${expired}"`));
-  for (const excluded of [fresh, otherFresh, otherExpired]) assert.ok(!history.includes(excluded));
+  assert.ok(history.includes(`src="${fresh}"`));
+  assert.ok(history.includes('>Active</span>') && history.includes('>Expired</span>'));
+  for (const excluded of [otherFresh, otherExpired]) assert.ok(!history.includes(excluded));
+  const primaryNav = settings.split('<nav class="tabbar"')[1]?.split('</nav>')[0];
+  const sidebar = settings.split('<aside class="side"')[1]?.split('</aside>')[0];
+  assert.ok(primaryNav?.includes('href="/settings"') && sidebar?.includes('href="/settings"'));
 });

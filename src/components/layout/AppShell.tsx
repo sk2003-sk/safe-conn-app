@@ -114,6 +114,11 @@ export function AppShell({ children, initialUser }: { children: ReactNode; initi
             <Avatar name={user.name || 'Member'} size={22} src={user.avatarUrl} />
             <span>Profile</span>
           </Link>
+          <Link href="/settings" className={`tab${isActive('/settings') ? ' active' : ''}`}
+            aria-current={isActive('/settings') ? 'page' : undefined}>
+            <Icon name="settings" size={22} />
+            <span>Settings</span>
+          </Link>
         </nav>
       </div>
 

@@ -42,7 +42,6 @@ export async function fetchStoryHistory(client: SupabaseClient, userId: string, 
   const { data, error } = await client.from('stories')
     .select('id,user_id,file_url,file_type,created_at')
     .eq('user_id', userId)
-    .lte('created_at', new Date(Date.now() - STORY_LIFETIME_MS).toISOString())
     .in('file_type', ['image', 'video'])
     .order('created_at', { ascending: false }).order('id')
     .range(offset, offset + limit);
