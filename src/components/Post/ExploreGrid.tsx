@@ -86,7 +86,7 @@ export default function ExploreGrid({ initialPosts }: { initialPosts: ExplorePos
             <input
               value={term}
               onChange={(event) => setTerm(event.target.value)}
-              placeholder="Search people by name, username, or email"
+              placeholder="Search people by name or username"
               aria-label="Search people"
               autoComplete="off"
             />
@@ -96,6 +96,10 @@ export default function ExploreGrid({ initialPosts }: { initialPosts: ExplorePos
               </button>
             ) : null}
           </div>
+          <Link href="/explore/people" className="btn btn-ghost explore-people-link">
+            <Icon name="users" size={16} />
+            All people
+          </Link>
         </header>
 
         {showPeople ? (

@@ -14,6 +14,7 @@ import { Logo } from '@/components/ui/Logo';
 const NAV: Array<{ href: string; label: string; icon: IconName }> = [
   { href: '/posts', label: 'Home', icon: 'home' },
   { href: '/explore', label: 'Explore', icon: 'search' },
+  { href: '/explore/people', label: 'People', icon: 'users' },
   { href: '/stories', label: 'Stories', icon: 'image' },
   { href: '/saved', label: 'Saved', icon: 'bookmark' },
   { href: '/chat', label: 'Messages', icon: 'chat' },
@@ -37,7 +38,7 @@ export function Sidebar() {
     window.location.replace('/auth/login');
   };
 
-  const isActive = (href: string) => pathname === href || pathname.startsWith(`${href}/`);
+  const activeHref = NAV.findLast(({ href }) => pathname === href || pathname.startsWith(`${href}/`))?.href;
 
   return (
     <aside className="side" aria-label="Navigation">
@@ -51,7 +52,8 @@ export function Sidebar() {
           <Link
             key={item.href}
             href={item.href}
-            className={`nav-link${isActive(item.href) ? ' active' : ''}`}
+            className={`nav-link${activeHref === item.href ? ' active' : ''}`}
+            aria-current={activeHref === item.href ? 'page' : undefined}
           >
             <span className="nav-icon">
               <Icon name={item.icon} size={21} />
@@ -71,7 +73,7 @@ export function Sidebar() {
 
         <Link
           href={`/profile/${user?.username || 'me'}`}
-          className={`nav-link${isActive('/profile') ? ' active' : ''}`}
+          className={`nav-link${pathname.startsWith('/profile/') ? ' active' : ''}`}
         >
           <span className="nav-icon nav-avatar">
             <Avatar name={user?.name || 'Member'} size={24} src={user?.avatarUrl} />

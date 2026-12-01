@@ -206,7 +206,10 @@ test('signed-in SSR includes feed, Explore, permalink, fresh story, and people d
   assert.ok(post.includes('aria-label="Save post"'));
   const profileRows = directory.split('<section class="feed-card explore-people"')[1]?.split('</section>')[0];
   assert.ok(profileRows?.includes(`>@${unrelated.caption}</`));
-  assert.ok(!profileRows.includes(`>@${member.caption}</`));
+  assert.ok(profileRows.includes(`>@${member.caption}</`));
+  assert.ok(profileRows.includes('>You</span>'));
+  assert.ok(explore.includes('All people</a>'));
+  assert.match(explore, /href="\/explore\/people"/);
   assert.ok(!directory.includes(`${unrelated.caption}@example.com`));
   for (const page of [feed, stories]) {
     assert.ok(page.includes(`src="${fresh}"`));

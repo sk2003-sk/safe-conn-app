@@ -22,7 +22,6 @@ export default async function PeoplePage({
   const offset = (page - 1) * PAGE_SIZE;
   const { data, error } = await client.from('profiles')
     .select('id,name,username,avatar_url')
-    .neq('id', user.uid)
     .order('created_at', { ascending: false })
     .order('id', { ascending: true })
     .range(offset, offset + PAGE_SIZE);
@@ -47,7 +46,7 @@ export default async function PeoplePage({
 
         <section className="feed-card explore-people" aria-label="People directory">
           {people.length === 0 ? (
-            <div className="rail-empty">No other people have joined yet.</div>
+            <div className="rail-empty">No profiles to show.</div>
           ) : people.map((profile) => (
             <div className="follow-row" key={profile.uid}>
               <Link href={`/profile/${profile.username || profile.uid}`} className="follow-person">
@@ -57,7 +56,7 @@ export default async function PeoplePage({
                   {profile.username ? <span className="follow-sub">{profile.name}</span> : null}
                 </span>
               </Link>
-              <FollowButton target={profile} />
+              {profile.uid === user.uid ? <span className="follow-sub">You</span> : <FollowButton target={profile} />}
             </div>
           ))}
         </section>
