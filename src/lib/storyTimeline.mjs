@@ -23,3 +23,12 @@ export function groupActiveStories(stories, now) {
   for (const group of groups.values()) group.sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt));
   return groups;
 }
+
+/** @param {string} text @param {string | null | undefined} storyId */
+export function storyReplyBody(text, storyId) {
+  if (storyId) return { text, isStoryReply: true };
+  const legacy = 'Story reply:\n';
+  return text.startsWith(legacy)
+    ? { text: text.slice(legacy.length), isStoryReply: true }
+    : { text, isStoryReply: false };
+}

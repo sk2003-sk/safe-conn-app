@@ -20,6 +20,7 @@ export interface Follow {
 }
 
 export interface SafetyCheck {
+  storyId?: string;
   flagged: boolean;
   reasons: string[];
 }

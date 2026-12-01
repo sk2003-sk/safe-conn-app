@@ -80,7 +80,7 @@ export default function StoryViewer({
       if (storyExpiresAt(story) <= Date.now()) throw new Error('This story has expired.');
       const chat = await createChat(viewerId, story.userId);
       if (storyExpiresAt(story) <= Date.now()) throw new Error('This story has expired.');
-      await sendMessage(chat, viewerId, { text: `Story reply:\n${text}`, aiResponse: verdict });
+      await sendMessage(chat, viewerId, { text, aiResponse: { ...verdict, storyId: story.id } });
       setReply('');
       setReplyOpen(false);
       toast.success('Reply sent in Messages.');

@@ -7,6 +7,8 @@ import { clockTime } from '@/lib/storage';
 import type { ChatMessage } from '@/types';
 import { Avatar } from '@/components/ui/Avatar';
 import { Icon } from '@/components/ui/Icon';
+import { storyReplyBody } from '@/lib/storyTimeline.mjs';
+import { StoryReplyPreview } from './StoryReplyPreview';
 import { PrivateMediaPreview } from '@/components/media/MediaPreview';
 
 function dayLabel(iso: string) {
@@ -25,10 +27,12 @@ export default function MessageList({
   chatId,
   currentUid,
   otherName,
+  otherId,
 }: {
   chatId: string;
   currentUid: string;
   otherName: string;
+  otherId?: string;
 }) {
   const { markRead } = useUnreadActivity();
   const [messages, setMessages] = useState<ChatMessage[]>([]);
@@ -91,7 +95,8 @@ export default function MessageList({
           const own = message.senderId === currentUid;
           const previous = messages[index - 1];
           const showDay = !previous || dayLabel(previous.timestamp) !== dayLabel(message.timestamp);
-          const text = messageText(message);
+          const storyId = message.aiResponse?.storyId;
+          const { text, isStoryReply } = storyReplyBody(messageText(message), storyId);
           const safe = Boolean(message.aiResponse);
 
           return (
@@ -105,6 +110,7 @@ export default function MessageList({
                       <PrivateMediaPreview path={message.fileUrl} kind={message.fileType} />
                     </div>
                   ) : null}
+                  {isStoryReply ? <StoryReplyPreview key={storyId || 'legacy'} storyId={storyId} authorId={own ? otherId : currentUid} /> : null}
                   {text ? <p>{text}</p> : null}
                   <div className={`msg-meta${safe ? ' safe' : ''}`}>
                     {safe ? <Icon name="shield" size={10} /> : null}

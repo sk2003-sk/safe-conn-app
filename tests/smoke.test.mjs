@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { groupActiveStories, STORY_LIFETIME_MS } from '../src/lib/storyTimeline.mjs';
+import { groupActiveStories, storyReplyBody, STORY_LIFETIME_MS } from '../src/lib/storyTimeline.mjs';
 import { parseSavedPosts, sharedPostFromSearch, toggleSavedPost } from '../src/lib/postNavigation.mjs';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
@@ -113,6 +113,12 @@ test('story groups deduplicate uploads and expire at exactly 24 hours', () => {
   assert.deepEqual(groups.get('me'), [own]);
   assert.deepEqual(groups.get('other'), [oldest, latest]);
   assert.deepEqual(groupActiveStories(data, now + 1).get('other'), [latest]);
+});
+
+test('story reply labels stay separate from new and legacy message text', () => {
+  assert.deepEqual(storyReplyBody('Nice photo!', 'story-id'), { text: 'Nice photo!', isStoryReply: true });
+  assert.deepEqual(storyReplyBody('Story reply:\nNice photo!'), { text: 'Nice photo!', isStoryReply: true });
+  assert.deepEqual(storyReplyBody('Hello'), { text: 'Hello', isStoryReply: false });
 });
 
 test('unknown routes return 404', async () => {

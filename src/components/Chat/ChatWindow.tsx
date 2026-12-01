@@ -102,7 +102,7 @@ export default function ChatWindow({ chatId }: { chatId: string }) {
         </span>
       </header>
 
-      <MessageList key={chatId} chatId={chatId} currentUid={user.uid} otherName={name} />
+      <MessageList key={chatId} chatId={chatId} currentUid={user.uid} otherName={name} otherId={chat.participants.find((id) => id !== user.uid)} />
       <MessageInput chatId={chatId} />
     </section>
   );
