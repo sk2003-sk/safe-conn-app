@@ -20,11 +20,13 @@ The tested batch was pushed to `codex/phase-2-direct-chat` at `fac37c4`. Vercel'
 ## Story audience and sharing
 
 - Added per-story mutual-follower and public audiences, with owner history preserved after expiry.
-- Adapted the protected storage approach from the unreleased story branch. The app checks the session and Story RLS before streaming new media. Viewer accounts cannot sign the stored object.
+- Adapted the protected storage approach from the unreleased story branch. The media route checks the session and Story RLS before streaming new media.
 - Added share links with the device share sheet or clipboard fallback. Linked stories honor access policy and expiry.
-- Configured the service-role key as a server-only deployment input. Story videos in protected storage are limited to 50 MB. Previously public assets were preserved and still require a separate migration to revoke old links.
-- Publish-time moderation at the database boundary, hosted migration and authenticated production verification remain open.
+- Story videos in protected storage are limited to 50 MB. Previously public assets were preserved and still require a separate migration to revoke old links.
+- Publish-time moderation at the database boundary and provider moderation verification remain open.
 
 ## Production rollout
 
-Deployed `ee71ae5` on December 1, 2026 after the hosted Supabase transaction installed the chat RPC and trigger, story audience rules and private story bucket. Vercel reported the production deployment ready, and the production alias passed unauthenticated smoke checks. Production signed-in playback and provider moderation remain unverified.
+Deployed `ee71ae5` on December 1, 2026 after the hosted Supabase transaction installed the chat RPC and trigger, story audience rules and private story bucket. Vercel reported the production deployment ready, and the production alias passed unauthenticated smoke checks.
+
+The final audience policy and playback fix shipped in `db33cae`. The hosted policy now consults visible Story rows before signing protected media for an authenticated viewer. Vercel reported the production deployment ready, and production public routes returned the expected 200, 307 and 401 responses. Provider moderation remains unverified.
