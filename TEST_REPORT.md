@@ -39,3 +39,7 @@ The production SQL migration subsequently completed successfully in Supabase. Ve
 ## Blocking and reporting release preparation
 
 Lint, TypeScript and the production webpack build passed. The disposable-database suite now also covers a block removing a follow relationship, hiding the account and post from the blocker, and limiting report visibility to its reporter. It awaits execution after the local or hosted schema migration is applied.
+
+## Synced bookmarks release preparation
+
+Lint, TypeScript and the production webpack build passed after adding synced saved posts. The privacy policy limits these rows to their owner; hosted integration verification awaits the same queued schema migration.

@@ -12,7 +12,7 @@ Statuses describe the current code and test evidence. Hosted acceptance is a sep
 | Live | No broadcast workflow | Broadcasts, guests, moderation and interactions |
 | Profiles | Profiles, public/private account setting, requested/approved follows, blocking, account reporting, discovery and editing | Hosted rollout and richer customization |
 | Notifications | Like, comment, follow and message activity, unread indicators and progress sync | Hosted multi-device verification, push and granular preferences |
-| Saved and Settings | Saved posts, story history and sign-out | Synced saved posts and collections |
+| Saved and Settings | Synced saved posts, story history and sign-out | Collections and hosted rollout |
 | Professional dashboard | No creator dashboard | Analytics, business accounts and monetization |
 | AI | Text fallback and provider-backed safety checks | Ranking, content assistance and hosted media moderation verification |
 | Security and privacy | Auth, row ownership, private chat media, guarded routes, database-enforced private-account audiences, blocking and private reports | Enforced publishing moderation, hosted story migration and account protection controls |

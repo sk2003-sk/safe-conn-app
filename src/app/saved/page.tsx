@@ -39,7 +39,7 @@ export default function SavedPage() {
       <div className="feed-column">
         <header className="feed-title">
           <h1>Saved posts</h1>
-          <p>Private to your account in this browser.</p>
+          <p>Private to your account and synced across your devices.</p>
         </header>
         {!ready || (pageKey && !current) ? <p className="rail-empty" role="status">Loading saved posts…</p>
           : !pageKey ? <div className="feed-card">

@@ -50,3 +50,10 @@ The production migration was approved and installed on December 1, 2026. Vercel 
 - Added profile actions to block/unblock or report an account, plus disposable integration coverage for relationship removal and report confidentiality.
 
 This policy batch is build-verified locally and awaits a separate production migration approval before it can be deployed.
+
+## Phase 4 — synced bookmarks (release preparation)
+
+- Added a private `saved_posts` data model and owner-only access policy.
+- Existing browser bookmarks are retained and merged on sign-in while future changes sync across devices.
+
+The saved-posts schema is ready to apply alongside the queued safety migration.
