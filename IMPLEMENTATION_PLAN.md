@@ -4,7 +4,7 @@
 | --- | --- | --- |
 | 1 | Inventory the code and schema, document architecture and establish the verified feature matrix. | Baseline completed |
 | 2 | Fix reproducible regressions, enforce existing security rules at data boundaries, verify migration compatibility, run local regression suites and verify fixes in a hosted environment. | In progress |
-| 3 | Complete account, profile and relationship flows. | Pending |
+| 3 | Complete account, profile and relationship flows. | In progress — private accounts and approval workflows implemented locally; hosted schema rollout and browser acceptance remain. |
 | 4 | Complete feed, posts, engagement and saved content. | Pending |
 | 5 | Complete Stories, highlights, Reels and media workflows. | Pending |
 | 6 | Complete Explore, search, trends and recommendations. | Pending |

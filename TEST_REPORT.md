@@ -27,3 +27,9 @@ The native device share sheet and live moderation provider were outside the auto
 The hosted SQL Editor confirmed the installed chat RPC, private story bucket and the expected three story policies. Anonymous calls to create a chat returned 401 and anonymous selects returned zero stories. Vercel reported revision `ee71ae5` ready. The live login and manifest returned 200, Stories redirected anonymous visitors to sign-in and direct anonymous requests for protected story media returned 401.
 
 The final hosted policy update replaced the owner-only storage rule with `story media read audience`, which evaluates the visible Story rows under the requesting user's RLS context. Revision `db33cae` deployed successfully. Public production smoke checks returned 307 for Stories, 401 for protected media and 200 for login. The signed-in media path is covered by the local HTTP suite. Provider moderation remains unverified.
+
+## Private-account approval update
+
+Lint, TypeScript and the production webpack build passed for the private-account batch. The integration suite now covers requested follows, rejection of a direct follow bypass, approval and owner/follower versus outsider post visibility. A disposable local Supabase stack is unavailable in this environment (`supabase` CLI is not installed), so that new integration case still needs execution after the schema is applied to a disposable project.
+
+The HTTP smoke command could not start its loopback test server because the required sandbox escalation review was unavailable due to a Codex usage-limit error. This is an environment-verification blocker, not an application failure. Production rollout is intentionally held until the new RLS policies are explicitly approved and applied.

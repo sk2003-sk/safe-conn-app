@@ -2,10 +2,12 @@ import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { getServerIdentity } from '@/lib/serverSession';
 import { SettingsSignOut } from '@/components/Settings/SettingsSignOut';
+import { FollowRequests } from '@/components/Settings/FollowRequests';
 import { Icon } from '@/components/ui/Icon';
 
 export default async function SettingsPage() {
-  if (!(await getServerIdentity()).uid) redirect('/auth/login');
+  const { uid } = await getServerIdentity();
+  if (!uid) redirect('/auth/login');
 
   return (
     <div className="page feed-page">
@@ -21,6 +23,7 @@ export default async function SettingsPage() {
             <span><strong>Bookmarks</strong><small>Open posts you saved in this browser.</small></span>
           </Link>
         </section>
+        <FollowRequests uid={uid} />
         <section className="feed-card settings-options" aria-label="Session">
           <SettingsSignOut />
         </section>

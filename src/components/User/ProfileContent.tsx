@@ -46,7 +46,7 @@ export default function ProfileContent({ route, initialProfile, initialPosts, in
 
   const [editing, setEditing] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [form, setForm] = useState({ name: '', username: '', bio: '' });
+  const [form, setForm] = useState<{ name: string; username: string; bio: string; accountVisibility: 'public' | 'private' }>({ name: '', username: '', bio: '', accountVisibility: 'public' });
   const [avatarFile, setAvatarFile] = useState<File | null>(null);
   const [avatarPreview, setAvatarPreview] = useState<string | null>(null);
   const avatarInputRef = useRef<HTMLInputElement | null>(null);
@@ -171,7 +171,7 @@ export default function ProfileContent({ route, initialProfile, initialPosts, in
   };
 
   const startEditing = () => {
-    setForm({ name: profile.name || '', username: profile.username || '', bio: profile.bio || '' });
+    setForm({ name: profile.name || '', username: profile.username || '', bio: profile.bio || '', accountVisibility: profile.accountVisibility ?? 'public' });
     setAvatarFile(null);
     setEditing(true);
   };
@@ -179,7 +179,7 @@ export default function ProfileContent({ route, initialProfile, initialPosts, in
   const cancelEditing = () => {
     setEditing(false);
     setAvatarFile(null);
-    setForm({ name: '', username: '', bio: '' });
+    setForm({ name: '', username: '', bio: '', accountVisibility: 'public' });
   };
 
   const pickAvatar = (event: React.ChangeEvent<HTMLInputElement>) => {
@@ -237,6 +237,7 @@ export default function ProfileContent({ route, initialProfile, initialPosts, in
         username: nextUsername,
         bio,
         avatarUrl,
+        accountVisibility: form.accountVisibility,
       });
 
       if (updated) {
@@ -360,6 +361,18 @@ export default function ProfileContent({ route, initialProfile, initialPosts, in
                   PNG or JPG, up to 50 MB.
                 </p>
               </div>
+
+              <label className="settings-option" style={{ cursor: 'pointer' }}>
+                <input
+                  type="checkbox"
+                  checked={form.accountVisibility === 'private'}
+                  onChange={(event) => setForm((current) => ({
+                    ...current,
+                    accountVisibility: event.target.checked ? 'private' : 'public',
+                  }))}
+                />
+                <span><strong>Private account</strong><small>Approve people before they can follow and see your posts.</small></span>
+              </label>
             </div>
 
             <div className="profile-form">

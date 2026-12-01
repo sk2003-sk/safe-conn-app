@@ -4,12 +4,12 @@ import type { UserProfile } from '@/types';
 const profileCache = new Map<string, UserProfile | null>();
 const ownProfileCache = new Map<string, UserProfile | null>();
 
-const PUBLIC_PROFILE_COLUMNS = 'id, name, username, bio, avatar_url, created_at, updated_at';
+const PUBLIC_PROFILE_COLUMNS = 'id, name, username, bio, avatar_url, account_visibility, created_at, updated_at';
 
 const defaultName = (uid: string) => `User_${uid.slice(-4)}`;
 
 export type ProfileUpdates = Partial<
-  Pick<UserProfile, 'name' | 'username' | 'bio' | 'avatarUrl' | 'birthday'>
+  Pick<UserProfile, 'name' | 'username' | 'bio' | 'avatarUrl' | 'birthday' | 'accountVisibility'>
 >;
 
 export interface PendingSignupProfile {
@@ -39,6 +39,7 @@ interface ProfileRow {
   bio: string | null;
   avatar_url: string | null;
   birthday?: string | null;
+  account_visibility?: 'public' | 'private' | null;
   created_at: string;
   updated_at: string;
 }
@@ -51,6 +52,7 @@ function mapProfile(row: ProfileRow): UserProfile {
     bio: row.bio ?? undefined,
     avatarUrl: row.avatar_url,
     birthday: row.birthday ?? undefined,
+    accountVisibility: row.account_visibility ?? 'public',
     email: row.email ?? undefined,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
@@ -65,6 +67,7 @@ function columnsFromUpdates(updates: ProfileUpdates & { email?: string }) {
   if (updates.bio !== undefined) patch.bio = updates.bio ?? null;
   if (updates.avatarUrl !== undefined) patch.avatar_url = updates.avatarUrl ?? null;
   if (updates.birthday !== undefined) patch.birthday = updates.birthday ?? null;
+  if (updates.accountVisibility !== undefined) patch.account_visibility = updates.accountVisibility;
   return patch;
 }
 

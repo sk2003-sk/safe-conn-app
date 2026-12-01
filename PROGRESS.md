@@ -30,3 +30,13 @@ The tested batch was pushed to `codex/phase-2-direct-chat` at `fac37c4`. Vercel'
 Deployed `ee71ae5` on December 1, 2026 after the hosted Supabase transaction installed the chat RPC and trigger, story audience rules and private story bucket. Vercel reported the production deployment ready, and the production alias passed unauthenticated smoke checks.
 
 The final audience policy and playback fix shipped in `db33cae`. The hosted policy now consults visible Story rows before signing protected media for an authenticated viewer. Vercel reported the production deployment ready, and production public routes returned the expected 200, 307 and 401 responses. Provider moderation remains unverified.
+
+## Phase 3 — private accounts and follow approvals
+
+- Added a private-account setting to profile editing and server-rendered profile data.
+- Added pending follow requests, cancel, approve and decline controls in Settings.
+- Added database-enforced account audiences: posts, comments, likes and public Stories from a private account are visible only to its owner and approved followers.
+- Direct client inserts cannot bypass approval for a private account; SECURITY DEFINER routines own the request and approval transition.
+- Added integration coverage for request creation, bypass rejection, approval and private-post visibility.
+
+This batch is locally build-verified but is not yet deployed: applying it changes production database permissions and requires a separately confirmed Supabase migration, then authenticated browser verification.

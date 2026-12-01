@@ -19,7 +19,7 @@ export const getServerSession = cache(async () => {
   if (!uid) return { client, user: null };
 
   const { data: profile } = await client.from('profiles')
-    .select('name,username,avatar_url')
+    .select('name,username,avatar_url,account_visibility')
     .eq('id', uid)
     .maybeSingle();
   const user: UserProfile = {
@@ -27,6 +27,7 @@ export const getServerSession = cache(async () => {
     name: profile?.name ?? `User_${uid.slice(-4)}`,
     username: profile?.username ?? undefined,
     avatarUrl: profile?.avatar_url ?? null,
+    accountVisibility: profile?.account_visibility ?? 'public',
     storyViews: mergeStoryViews(null, metadata?.safe_conn_story_views, Date.now()),
   };
   return { client, user };

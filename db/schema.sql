@@ -18,6 +18,10 @@ create table if not exists public.profiles (
 create unique index if not exists profiles_username_key
   on public.profiles (lower(username));
 
+alter table public.profiles
+  add column if not exists account_visibility text not null default 'public'
+  check (account_visibility in ('public', 'private'));
+
 create table if not exists public.posts (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null references public.profiles (id) on delete cascade,
@@ -55,6 +59,16 @@ create table if not exists public.follows (
   primary key (follower_id, following_id),
   check (follower_id <> following_id)
 );
+
+create table if not exists public.follow_requests (
+  requester_id uuid not null references public.profiles (id) on delete cascade,
+  target_id uuid not null references public.profiles (id) on delete cascade,
+  created_at timestamptz not null default now(),
+  primary key (requester_id, target_id),
+  check (requester_id <> target_id)
+);
+
+create index if not exists follow_requests_target_idx on public.follow_requests (target_id, created_at);
 
 create table if not exists public.stories (
   id uuid primary key default gen_random_uuid(),
@@ -245,6 +259,98 @@ $$;
 revoke all on function public.is_chat_participant(uuid) from public;
 grant execute on function public.is_chat_participant(uuid) to authenticated;
 
+create or replace function public.can_view_profile(profile_id uuid)
+returns boolean
+language sql
+security definer
+set search_path = public
+stable
+as $$
+  select auth.uid() = profile_id
+    or exists (
+      select 1 from public.profiles p
+      where p.id = profile_id
+        and (
+          p.account_visibility = 'public'
+          or exists (
+            select 1 from public.follows f
+            where f.follower_id = auth.uid() and f.following_id = profile_id
+          )
+        )
+    );
+$$;
+
+revoke all on function public.can_view_profile(uuid) from public;
+grant execute on function public.can_view_profile(uuid) to authenticated;
+
+create or replace function public.request_follow(target_id_input uuid)
+returns text
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  requester_id uuid := auth.uid();
+  target_visibility text;
+begin
+  if requester_id is null then raise insufficient_privilege using message = 'Sign in to follow people.'; end if;
+  if target_id_input is null or target_id_input = requester_id then raise invalid_parameter_value using message = 'Choose another account.'; end if;
+  select account_visibility into target_visibility from public.profiles where id = target_id_input;
+  if target_visibility is null then raise foreign_key_violation using message = 'Account not found.'; end if;
+  if target_visibility = 'public' then
+    insert into public.follows (follower_id, following_id) values (requester_id, target_id_input)
+      on conflict do nothing;
+    return 'following';
+  end if;
+  insert into public.follow_requests (requester_id, target_id) values (requester_id, target_id_input)
+    on conflict do nothing;
+  return 'requested';
+end;
+$$;
+
+create or replace function public.accept_follow_request(requester_id_input uuid)
+returns boolean
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare target uuid := auth.uid();
+begin
+  if target is null then raise insufficient_privilege using message = 'Sign in to approve requests.'; end if;
+  if not exists (select 1 from public.follow_requests where requester_id = requester_id_input and target_id = target) then return false; end if;
+  delete from public.follow_requests where requester_id = requester_id_input and target_id = target;
+  insert into public.follows (follower_id, following_id) values (requester_id_input, target) on conflict do nothing;
+  return true;
+end;
+$$;
+
+create or replace function public.decline_follow_request(requester_id_input uuid)
+returns boolean
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  delete from public.follow_requests where requester_id = requester_id_input and target_id = auth.uid();
+  return found;
+end;
+$$;
+
+create or replace function public.cancel_follow_request(target_id_input uuid)
+returns boolean
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  delete from public.follow_requests where requester_id = auth.uid() and target_id = target_id_input;
+  return found;
+end;
+$$;
+
+revoke all on function public.request_follow(uuid), public.accept_follow_request(uuid), public.decline_follow_request(uuid), public.cancel_follow_request(uuid) from public;
+grant execute on function public.request_follow(uuid), public.accept_follow_request(uuid), public.decline_follow_request(uuid), public.cancel_follow_request(uuid) to authenticated;
+
 -- Notifications are written only by triggers so clients cannot forge actors or recipients.
 create or replace function public.insert_event_notification(
   recipient_id uuid,
@@ -394,6 +500,7 @@ alter table public.posts enable row level security;
 alter table public.post_likes enable row level security;
 alter table public.post_comments enable row level security;
 alter table public.follows enable row level security;
+alter table public.follow_requests enable row level security;
 alter table public.stories enable row level security;
 alter table public.chats enable row level security;
 alter table public.messages enable row level security;
@@ -413,7 +520,7 @@ create policy "profiles update own" on public.profiles
 
 drop policy if exists "posts read" on public.posts;
 create policy "posts read" on public.posts
-  for select to authenticated using (true);
+  for select to authenticated using (public.can_view_profile(user_id));
 
 drop policy if exists "posts insert own" on public.posts;
 create policy "posts insert own" on public.posts
@@ -429,11 +536,15 @@ create policy "posts delete own" on public.posts
 
 drop policy if exists "likes read" on public.post_likes;
 create policy "likes read" on public.post_likes
-  for select to authenticated using (true);
+  for select to authenticated using (
+    exists (select 1 from public.posts p where p.id = post_id and public.can_view_profile(p.user_id))
+  );
 
 drop policy if exists "likes insert own" on public.post_likes;
 create policy "likes insert own" on public.post_likes
-  for insert to authenticated with check (auth.uid() = user_id);
+  for insert to authenticated with check (
+    auth.uid() = user_id and exists (select 1 from public.posts p where p.id = post_id and public.can_view_profile(p.user_id))
+  );
 
 drop policy if exists "likes delete own" on public.post_likes;
 create policy "likes delete own" on public.post_likes
@@ -441,11 +552,15 @@ create policy "likes delete own" on public.post_likes
 
 drop policy if exists "comments read" on public.post_comments;
 create policy "comments read" on public.post_comments
-  for select to authenticated using (true);
+  for select to authenticated using (
+    exists (select 1 from public.posts p where p.id = post_id and public.can_view_profile(p.user_id))
+  );
 
 drop policy if exists "comments insert own" on public.post_comments;
 create policy "comments insert own" on public.post_comments
-  for insert to authenticated with check (auth.uid() = user_id);
+  for insert to authenticated with check (
+    auth.uid() = user_id and exists (select 1 from public.posts p where p.id = post_id and public.can_view_profile(p.user_id))
+  );
 
 drop policy if exists "comments delete own" on public.post_comments;
 create policy "comments delete own" on public.post_comments
@@ -457,11 +572,26 @@ create policy "follows read" on public.follows
 
 drop policy if exists "follows insert own" on public.follows;
 create policy "follows insert own" on public.follows
-  for insert to authenticated with check (auth.uid() = follower_id);
+  for insert to authenticated with check (
+    auth.uid() = follower_id
+    and exists (select 1 from public.profiles p where p.id = following_id and p.account_visibility = 'public')
+  );
 
 drop policy if exists "follows delete own" on public.follows;
 create policy "follows delete own" on public.follows
   for delete to authenticated using (auth.uid() = follower_id);
+
+drop policy if exists "follow requests read participant" on public.follow_requests;
+create policy "follow requests read participant" on public.follow_requests
+  for select to authenticated using (auth.uid() = requester_id or auth.uid() = target_id);
+
+drop policy if exists "follow requests insert requester" on public.follow_requests;
+create policy "follow requests insert requester" on public.follow_requests
+  for insert to authenticated with check (auth.uid() = requester_id);
+
+drop policy if exists "follow requests delete participant" on public.follow_requests;
+create policy "follow requests delete participant" on public.follow_requests
+  for delete to authenticated using (auth.uid() = requester_id or auth.uid() = target_id);
 
 drop policy if exists "stories read" on public.stories;
 create policy "stories read" on public.stories
@@ -469,7 +599,7 @@ create policy "stories read" on public.stories
     auth.uid() = user_id or (
       created_at > now() - interval '24 hours'
       and (
-        visibility = 'public'
+        (visibility = 'public' and public.can_view_profile(user_id))
         or (
           exists (select 1 from public.follows f where f.follower_id = auth.uid() and f.following_id = stories.user_id)
           and exists (select 1 from public.follows f where f.following_id = auth.uid() and f.follower_id = stories.user_id)
@@ -552,6 +682,7 @@ grant select, insert, update, delete on
   public.post_likes,
   public.post_comments,
   public.follows,
+  public.follow_requests,
   public.stories,
   public.messages
 to authenticated;
@@ -635,7 +766,7 @@ create trigger prevent_duplicate_direct_chat
 
 grant insert, update, delete on public.profiles to authenticated;
 revoke select on public.profiles from anon, authenticated;
-grant select (id, name, username, bio, avatar_url, created_at, updated_at)
+grant select (id, name, username, bio, avatar_url, account_visibility, created_at, updated_at)
   on public.profiles to authenticated;
 
 -- ---------------------------------------------------------------- realtime
@@ -654,6 +785,10 @@ exception when duplicate_object then null; end $$;
 
 do $$ begin
   alter publication supabase_realtime add table public.follows;
+exception when duplicate_object then null; end $$;
+
+do $$ begin
+  alter publication supabase_realtime add table public.follow_requests;
 exception when duplicate_object then null; end $$;
 
 do $$ begin

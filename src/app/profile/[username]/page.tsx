@@ -15,13 +15,14 @@ export default async function ProfilePage({ params }: { params: Promise<{ userna
   const owner = lookup === 'me' || lookup === user.username?.toLowerCase() || lookup === user.uid;
   let profile: UserProfile | null = null;
   if (owner || /^[a-z0-9._]+$/.test(lookup) || UUID.test(lookup)) {
-    const query = client.from('profiles').select('id,name,username,bio,avatar_url');
+    const query = client.from('profiles').select('id,name,username,bio,avatar_url,account_visibility');
     const { data } = await (owner ? query.eq('id', user.uid)
       : UUID.test(lookup) ? query.eq('id', lookup)
       : query.ilike('username', lookup.replaceAll('_', '\\_'))).limit(1).maybeSingle();
     if (data) profile = {
       uid: data.id, name: data.name, username: data.username ?? undefined,
       bio: data.bio ?? undefined, avatarUrl: data.avatar_url,
+      accountVisibility: data.account_visibility ?? 'public',
     };
   }
 

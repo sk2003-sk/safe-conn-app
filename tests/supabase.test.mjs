@@ -54,6 +54,23 @@ test('signup, login, username lookup and profile privacy', async () => {
   result(await alice.client.auth.resetPasswordForEmail(alice.email));
 });
 
+test('private accounts require a follow approval before posts are visible', async () => {
+  result(await alice.client.from('profiles').update({ account_visibility: 'private' }).eq('id', alice.id));
+  assert.equal(result(await bob.client.rpc('request_follow', { target_id_input: alice.id })), 'requested');
+  assert.deepEqual(result(await bob.client.from('follows').select('follower_id').eq('follower_id', bob.id).eq('following_id', alice.id)), []);
+  assert.deepEqual(result(await alice.client.from('follow_requests').select('requester_id').eq('target_id', alice.id)), [{ requester_id: bob.id }]);
+  const bypass = await bob.client.from('follows').insert({ follower_id: bob.id, following_id: alice.id });
+  assert.equal(bypass.error?.code, '42501');
+  assert.equal(result(await alice.client.rpc('accept_follow_request', { requester_id_input: bob.id })), true);
+  assert.deepEqual(result(await bob.client.from('follow_requests').select('requester_id').eq('target_id', alice.id)), []);
+
+  const post = result(await alice.client.from('posts').insert({ user_id: alice.id, caption: 'Private post' }).select('id').single());
+  assert.deepEqual(result(await outsider.client.from('posts').select('id').eq('id', post.id)), []);
+  assert.deepEqual(result(await bob.client.from('posts').select('id').eq('id', post.id)), [{ id: post.id }]);
+
+  result(await alice.client.from('profiles').update({ account_visibility: 'public' }).eq('id', alice.id));
+});
+
 test('posts, follows, likes, comments, story storage and notifications', async () => {
   const post = result(await alice.client.from('posts').insert({
     user_id: alice.id, caption: 'Integration test post',

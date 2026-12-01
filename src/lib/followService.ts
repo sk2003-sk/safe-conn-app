@@ -1,5 +1,5 @@
 import { supabase, uniqueChannel } from './supabase';
-import type { Follow, UserProfile } from '@/types';
+import type { Follow } from '@/types';
 
 interface FollowRow {
   follower_id: string;
@@ -16,15 +16,23 @@ function mapFollow(row: FollowRow): Follow {
   };
 }
 
-export async function followUser(actor: UserProfile, targetUid: string) {
-  if (!actor.uid || actor.uid === targetUid) return;
-  const { error } = await supabase
-    .from('follows')
-    .upsert(
-      { follower_id: actor.uid, following_id: targetUid },
-      { onConflict: 'follower_id,following_id', ignoreDuplicates: true },
-    );
+export type FollowState = 'following' | 'requested' | 'none';
+
+export async function requestFollow(targetUid: string): Promise<FollowState> {
+  const { data, error } = await supabase.rpc('request_follow', { target_id_input: targetUid });
   if (error) throw new Error(error.message);
+  return data === 'following' || data === 'requested' ? data : 'none';
+}
+
+export async function getFollowState(followerId: string, targetUid: string): Promise<FollowState> {
+  const { data: following, error: followError } = await supabase.from('follows')
+    .select('follower_id').eq('follower_id', followerId).eq('following_id', targetUid).maybeSingle();
+  if (followError) throw new Error(followError.message);
+  if (following) return 'following';
+  const { data: request, error: requestError } = await supabase.from('follow_requests')
+    .select('requester_id').eq('requester_id', followerId).eq('target_id', targetUid).maybeSingle();
+  if (requestError) throw new Error(requestError.message);
+  return request ? 'requested' : 'none';
 }
 
 export async function unfollowUser(followerId: string, followingId: string) {
@@ -33,6 +41,21 @@ export async function unfollowUser(followerId: string, followingId: string) {
     .delete()
     .eq('follower_id', followerId)
     .eq('following_id', followingId);
+  if (error) throw new Error(error.message);
+}
+
+export async function cancelFollowRequest(targetUid: string) {
+  const { error } = await supabase.rpc('cancel_follow_request', { target_id_input: targetUid });
+  if (error) throw new Error(error.message);
+}
+
+export async function acceptFollowRequest(requesterUid: string) {
+  const { error } = await supabase.rpc('accept_follow_request', { requester_id_input: requesterUid });
+  if (error) throw new Error(error.message);
+}
+
+export async function declineFollowRequest(requesterUid: string) {
+  const { error } = await supabase.rpc('decline_follow_request', { requester_id_input: requesterUid });
   if (error) throw new Error(error.message);
 }
 
