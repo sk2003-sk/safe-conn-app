@@ -1,5 +1,3 @@
-import { createClient } from '@supabase/supabase-js';
-import { url } from '@/lib/supabaseConfig';
 import { getServerIdentity } from '@/lib/serverSession';
 import { STORY_ID_PATTERN, STORY_MEDIA_BUCKET, storyMediaPath } from '@/lib/storyMedia';
 
@@ -15,11 +13,12 @@ export async function GET(request: Request, { params }: { params: Promise<{ stor
   const path = story && storyMediaPath(story.user_id, story.file_url);
   if (!path) return new Response(null, { status: 404, headers: privateHeaders });
 
-  const storageKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
-  if (!storageKey) return new Response(null, { status: 503, headers: privateHeaders });
-  const storage = createClient(url, storageKey, { auth: { persistSession: false, autoRefreshToken: false } }).storage;
-  const { data } = await storage.from(STORY_MEDIA_BUCKET).createSignedUrl(path, 30);
-  if (!data) return new Response(null, { status: 404, headers: privateHeaders });
+  // Storage evaluates the authenticated viewer's RLS policy before issuing a
+  // temporary URL. This keeps the media route aligned with story visibility.
+  const { data, error: signingError } = await client.storage
+    .from(STORY_MEDIA_BUCKET)
+    .createSignedUrl(path, 30);
+  if (signingError || !data) return new Response(null, { status: 404, headers: privateHeaders });
 
   const range = request.headers.get('range');
   const media = await fetch(data.signedUrl, {

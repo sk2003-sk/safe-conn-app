@@ -720,9 +720,14 @@ on conflict (id) do update
 
 drop policy if exists "story media read audience" on storage.objects;
 drop policy if exists "story media read owner" on storage.objects;
-create policy "story media read owner" on storage.objects
+create policy "story media read audience" on storage.objects
   for select to authenticated using (
-    bucket_id = 'story-media' and (storage.foldername(name))[1] = auth.uid()::text
+    bucket_id = 'story-media'
+    and exists (
+      select 1
+      from public.stories s
+      where s.file_url = 'story-media:' || storage.objects.name
+    )
   );
 
 drop policy if exists "story media upload owner" on storage.objects;

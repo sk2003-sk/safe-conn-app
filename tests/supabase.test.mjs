@@ -121,7 +121,8 @@ test('private stories require both follows and keep the archive owner-only', asy
 
   result(await alice.client.from('follows').insert({ follower_id: alice.id, following_id: bob.id }));
   assert.deepEqual(result(await storiesFor(bob.client, id)), [{ id }]);
-  assert.ok((await bob.client.storage.from('story-media').createSignedUrl(path, 60)).error);
+  const bobUrl = result(await bob.client.storage.from('story-media').createSignedUrl(path, 60));
+  assert.ok(bobUrl.signedUrl);
   assert.ok((await outsider.client.storage.from('story-media').download(path)).error);
   const expired = result(await alice.client.from('stories').insert({
     user_id: alice.id, file_url: `story-media:${path}`, file_type: 'image',

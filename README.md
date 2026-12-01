@@ -34,7 +34,7 @@ A private, AI-protected social app built with Next.js 16 (App Router), React 19,
 1. In the dashboard open **SQL Editor → New query**.
 2. Copy everything from [db/schema.sql](./db/schema.sql) and click **Run** (or press Cmd/Ctrl + Enter).
 
-This creates the tables (`profiles`, `posts`, `post_likes`, `post_comments`, `follows`, `stories`, `chats`, `messages`, `notifications`), enables Row Level Security, publishes realtime changes for social and chat tables, and creates public media, private chat and private story storage buckets with a 50 MB file limit. Apply the current schema to enforce story expiration for database reads. The legacy public `media` bucket serves profile, post, and story assets; previously shared direct media URLs do not expire with the viewer. The private `chat-media` bucket restricts downloads to chat participants. Set the server-only `SUPABASE_SERVICE_ROLE_KEY` to enable playback of new assets in `story-media`. Story videos have a 50 MB limit.
+This creates the tables (`profiles`, `posts`, `post_likes`, `post_comments`, `follows`, `stories`, `chats`, `messages`, `notifications`), enables Row Level Security, publishes realtime changes for social and chat tables, and creates public media, private chat and private story storage buckets with a 50 MB file limit. Apply the current schema to enforce story expiration for database reads. The legacy public `media` bucket serves profile, post, and story assets; previously shared direct media URLs do not expire with the viewer. The private `chat-media` bucket restricts downloads to chat participants. Story media playback uses the signed-in viewer's database policy, so it does not require a server storage credential. Story videos have a 50 MB limit.
 
 ## 3. Turn off email confirmation
 
@@ -102,7 +102,7 @@ With the environment configured, `npm test` starts a temporary local server and 
 
 Run the integration suite against a disposable local Supabase stack with `db/schema.sql` applied and email confirmation disabled. Set `API_URL` and `PUBLISHABLE_KEY` (or `ANON_KEY`) from the local CLI's status output. The suite creates three test accounts and exercises signup, sign-in, password reset requests, profiles, social activity, storage, notification records, and authorized realtime chat.
 
-To include the authenticated SSR test, build with the disposable local Supabase URL and publishable key, then run the smoke suite with the same values in `SMA_TEST_SUPABASE_URL` and `SMA_TEST_SUPABASE_KEY`. For private story playback, set `SUPABASE_SERVICE_ROLE_KEY` from the disposable stack’s `SERVICE_ROLE_KEY`. The test creates two local accounts and verifies the feed, Explore, post permalinks, and story HTML before browser JavaScript executes.
+To include the authenticated SSR test, build with the disposable local Supabase URL and publishable key, then run the smoke suite with the same values in `SMA_TEST_SUPABASE_URL` and `SMA_TEST_SUPABASE_KEY`. The test creates two local accounts and verifies the feed, Explore, post permalinks, and story HTML before browser JavaScript executes.
 
 
 ## Project records
