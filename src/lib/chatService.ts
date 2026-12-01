@@ -129,23 +129,36 @@ export async function createChat(userA: string, userB: string) {
   if (!userA || !userB) throw new Error('Both participants are required.');
   if (userA === userB) throw new Error('You cannot start a chat with yourself.');
 
-  const { data: mine, error: mineError } = await supabase
-    .from('chats')
-    .select('*')
-    .contains('participants', [userA])
-    .limit(200);
-  if (mineError) throw new Error(mineError.message);
+  const { data: chatId, error: rpcError } = await supabase.rpc('get_or_create_direct_chat', {
+    other_id: userB,
+  });
+  if (!rpcError) return chatId as string;
+  if (rpcError.code !== 'PGRST202' && rpcError.code !== '42883') {
+    throw new Error(rpcError.message);
+  }
 
-  const existing = ((mine ?? []) as ChatRow[]).find(
-    (chat) => Array.isArray(chat.participants) && chat.participants.includes(userB),
-  );
-  if (existing) return existing.id;
+  // Keep clients working while a deployment is waiting for the database migration.
+  const existingChat = () => supabase
+    .from('chats')
+    .select('id')
+    .or(`participants.eq.{${userA},${userB}},participants.eq.{${userB},${userA}}`)
+    .order('created_at')
+    .order('id')
+    .limit(1)
+    .maybeSingle();
+  const { data: existing, error: lookupError } = await existingChat();
+  if (lookupError) throw new Error(lookupError.message);
+  if (existing) return existing.id as string;
 
   const { data: created, error } = await supabase
     .from('chats')
     .insert({ participants: [userA, userB] })
     .select('id')
     .single();
+  if (error?.code === '23505') {
+    const { data: concurrentChat } = await existingChat();
+    if (concurrentChat) return concurrentChat.id as string;
+  }
   if (error) throw new Error(error.message);
   return (created as { id: string }).id;
 }

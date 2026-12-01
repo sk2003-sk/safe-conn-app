@@ -107,10 +107,36 @@ test('photo and video attachments are published and served for posts and stories
   }
 });
 
+test('reciprocal chat starts share a thread and older clients cannot duplicate it', async () => {
+  const [first, second] = await Promise.all([
+    alice.client.rpc('get_or_create_direct_chat', { other_id: outsider.id }),
+    outsider.client.rpc('get_or_create_direct_chat', { other_id: alice.id }),
+  ]);
+  const chatId = result(first);
+  assert.ok(chatId);
+  assert.equal(result(second), chatId);
+  assert.deepEqual(result(await alice.client.from('chats').select('id')
+    .contains('participants', [alice.id, outsider.id])), [{ id: chatId }]);
+  assert.equal(result(await alice.client.rpc('get_or_create_direct_chat', { other_id: outsider.id })), chatId);
+  const duplicate = await outsider.client.from('chats').insert({ participants: [outsider.id, alice.id] });
+  assert.equal(duplicate.error?.code, '23505');
+  const anonymous = createClient(url.href, key, { auth: { persistSession: false, autoRefreshToken: false } });
+  assert.ok((await anonymous.rpc('get_or_create_direct_chat', { other_id: alice.id })).error);
+  assert.equal((await alice.client.rpc('get_or_create_direct_chat', { other_id: alice.id })).error?.code, '22023');
+  assert.equal((await alice.client.rpc('get_or_create_direct_chat', { other_id: randomUUID() })).error?.code, '23503');
+});
+
 test('private chat membership, realtime message, and chat media', async () => {
-  const chat = result(await alice.client.from('chats').insert({
+  const chat = result(await alice.client.from('chats').insert({ participants: [alice.id, bob.id] })
+    .select('id').single());
+  assert.equal(result(await bob.client.rpc('get_or_create_direct_chat', { other_id: alice.id })), chat.id);
+  assert.deepEqual(result(await bob.client.from('chats').select('id')
+    .or(`participants.eq.{${bob.id},${alice.id}},participants.eq.{${alice.id},${bob.id}}`)
+    .order('created_at').order('id').limit(1).maybeSingle()), chat);
+  const unauthorized = await outsider.client.from('chats').insert({
     participants: [alice.id, bob.id],
-  }).select('id').single());
+  });
+  assert.equal(unauthorized.error?.code, '42501');
   const invalidChat = await alice.client.from('chats').insert({ participants: [alice.id, alice.id] });
   assert.ok(invalidChat.error);
   assert.deepEqual(result(await outsider.client.from('chats').select('id').eq('id', chat.id)), []);

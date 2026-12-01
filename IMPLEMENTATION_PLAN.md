@@ -1,0 +1,20 @@
+# Implementation plan
+
+| Phase | Work and exit criteria | Status |
+| --- | --- | --- |
+| 1 | Inventory the code and schema, document architecture and establish the verified feature matrix. | Baseline completed |
+| 2 | Fix reproducible regressions, enforce existing security rules at data boundaries, verify migration compatibility, run local regression suites and verify fixes in a hosted environment. | In progress |
+| 3 | Complete account, profile and relationship flows. | Pending |
+| 4 | Complete feed, posts, engagement and saved content. | Pending |
+| 5 | Complete Stories, highlights, Reels and media workflows. | Pending |
+| 6 | Complete Explore, search, trends and recommendations. | Pending |
+| 7 | Complete messaging and notifications. | Pending |
+| 8 | Build Notes, broadcast channels, calls and Live. | Pending |
+| 9 | Complete privacy, safety and moderation workflows. | Pending |
+| 10 | Build creator, business, analytics and administrative workflows. | Pending |
+| 11 | Add recommendation and content assistance features. | Pending |
+| 12 | Verify responsive UX, transitions and accessibility. | Pending |
+| 13 | Expand automated security, accessibility, performance and browser coverage. | Pending |
+| 14 | Verify production release, rollback, backups and monitoring. | Pending |
+
+Phase 2 starts with atomic direct-chat creation. Its local acceptance checks are simultaneous reciprocal creation, reuse of existing threads, participant authorization and message delivery, including the authenticated rendered route. Next, enforce the publish-time moderation boundary and check story visibility, storage and read-state changes against the existing database. Hosted acceptance requires a staged schema rehearsal and authenticated verification of media, chat, notification and story flows.

@@ -70,9 +70,12 @@ export async function POST(req: NextRequest) {
   }
 
   const payload = body as { text?: unknown; imageDataUrl?: unknown };
-  const text = typeof payload.text === 'string' ? payload.text.slice(0, MAX_TEXT).trim() : '';
+  const text = typeof payload.text === 'string' ? payload.text.trim() : '';
   const imageDataUrl = typeof payload.imageDataUrl === 'string' ? payload.imageDataUrl : '';
 
+  if (text.length > MAX_TEXT) {
+    return NextResponse.json({ message: 'Use 4,000 characters or fewer for the safety check.' }, { status: 413 });
+  }
   if (!text && !imageDataUrl) {
     return NextResponse.json({ message: 'Nothing to check.' }, { status: 400 });
   }

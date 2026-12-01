@@ -201,6 +201,7 @@ test('signed-in SSR includes feed, Explore, permalink, fresh story, and people d
     return {
       caption: username,
       postId: post.data.id,
+      accessToken: data.session.access_token,
       client,
       userId: data.user.id,
       cookie: [...cookies].filter(([, value]) => value).map(([name, value]) => `${name}=${value}`).join('; '),
@@ -208,6 +209,16 @@ test('signed-in SSR includes feed, Explore, permalink, fresh story, and people d
   }
 
   const [member, unrelated] = await Promise.all([createMember(), createMember()]);
+  const oversized = await fetch(origin + '/api/moderation', {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${member.accessToken}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({ text: 'a'.repeat(4001) }),
+  });
+  assert.equal(oversized.status, 413);
+  assert.match((await oversized.json()).message, /4,000 characters/);
   const fresh = `${member.userId}/stories/smoke-fresh.png`;
   const expired = `${member.userId}/stories/smoke-expired.png`;
   const otherFresh = `${unrelated.userId}/stories/smoke-other-fresh.png`;
@@ -222,12 +233,12 @@ test('signed-in SSR includes feed, Explore, permalink, fresh story, and people d
     { user_id: unrelated.userId, file_url: otherExpired, file_type: 'image', created_at: '2000-01-01T00:00:00Z' },
   ])).error);
 
-  const chat = await unrelated.client.from('chats').insert({
-    participants: [member.userId, unrelated.userId],
-  }).select('id').single();
-  assert.ifError(chat.error);
+  const { data: chatId, error: chatError } = await unrelated.client.rpc('get_or_create_direct_chat', {
+    other_id: member.userId,
+  });
+  assert.ifError(chatError);
   assert.ifError((await unrelated.client.from('messages').insert({
-    chat_id: chat.data.id, sender_id: unrelated.userId, content: 'Server rendered chat fixture',
+    chat_id: chatId, sender_id: unrelated.userId, content: 'Server rendered chat fixture',
   })).error);
 
   async function render(path) {
@@ -244,7 +255,7 @@ test('signed-in SSR includes feed, Explore, permalink, fresh story, and people d
   const [feed, explore, post, stories, missing, directory, saved, settings, history, profile, conversation, notifications] = await Promise.all([
     render('/posts'), render('/explore'), render(`/p/${unrelated.postId}`),
     render('/stories'), render('/p/00000000-0000-4000-8000-000000000001'), render('/explore/people'), render('/saved'), render('/settings'), render('/settings/story-history'), render(`/profile/${unrelated.caption}`),
-    render(`/chat/${chat.data.id}`), render('/notifications'),
+    render(`/chat/${chatId}`), render('/notifications'),
   ]);
   assert.ok(feed.includes(`>${member.caption}</`));
   assert.ok(!feed.includes(unrelated.caption));

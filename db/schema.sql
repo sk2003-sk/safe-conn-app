@@ -543,6 +543,76 @@ grant select, insert on public.chats to authenticated;
 revoke update on public.chats from authenticated;
 grant update (updated_at) on public.chats to authenticated;
 
+create or replace function public.get_or_create_direct_chat(other_id uuid)
+returns uuid
+language plpgsql
+set search_path = ''
+as $$
+declare
+  caller_id uuid := auth.uid();
+  pair uuid[];
+  chat_id uuid;
+begin
+  if caller_id is null then
+    raise insufficient_privilege using message = 'Sign in to start a chat.';
+  end if;
+  if other_id is null or other_id = caller_id then
+    raise invalid_parameter_value using message = 'Select another participant.';
+  end if;
+  if not exists (select 1 from public.profiles where id = other_id) then
+    raise foreign_key_violation using message = 'Participant does not exist.';
+  end if;
+
+  pair := array[least(caller_id, other_id), greatest(caller_id, other_id)];
+  perform pg_advisory_xact_lock(hashtextextended('direct-chat:' || pair::text, 0));
+  select id into chat_id
+  from public.chats
+  where participants @> pair and cardinality(participants) = 2
+  order by created_at, id
+  limit 1;
+
+  if chat_id is null then
+    insert into public.chats (participants) values (pair) returning id into chat_id;
+  end if;
+  return chat_id;
+end;
+$$;
+
+revoke all on function public.get_or_create_direct_chat(uuid) from public;
+grant execute on function public.get_or_create_direct_chat(uuid) to authenticated;
+
+-- Older clients can still insert a first conversation directly.
+create or replace function public.prevent_duplicate_direct_chat()
+returns trigger
+language plpgsql
+set search_path = ''
+as $$
+declare
+  pair uuid[];
+begin
+  if auth.uid() = any (new.participants)
+     and cardinality(new.participants) = 2
+     and new.participants[1] <> new.participants[2] then
+    pair := array[least(new.participants[1], new.participants[2]),
+                  greatest(new.participants[1], new.participants[2])];
+    perform pg_advisory_xact_lock(hashtextextended('direct-chat:' || pair::text, 0));
+    if exists (
+      select 1 from public.chats
+      where participants @> pair and cardinality(participants) = 2
+    ) then
+      raise unique_violation using message = 'A direct chat already exists for these participants.';
+    end if;
+  end if;
+  return new;
+end;
+$$;
+
+revoke all on function public.prevent_duplicate_direct_chat() from public;
+drop trigger if exists prevent_duplicate_direct_chat on public.chats;
+create trigger prevent_duplicate_direct_chat
+  before insert on public.chats
+  for each row execute function public.prevent_duplicate_direct_chat();
+
 grant insert, update, delete on public.profiles to authenticated;
 revoke select on public.profiles from anon, authenticated;
 grant select (id, name, username, bio, avatar_url, created_at, updated_at)

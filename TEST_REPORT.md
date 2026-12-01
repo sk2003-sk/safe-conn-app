@@ -1,0 +1,15 @@
+# Test report
+
+## Build and authenticated SSR
+
+All 25 smoke checks passed. `npm test` ran ESLint, a production webpack build, TypeScript checks and the HTTP smoke suite. The authenticated run uses the disposable Supabase URL and publishable key for both the build and the `SMA_TEST_SUPABASE_*` variables. It verifies route HTML, session redirects, private cache headers, Settings, Story History, a chat created through the new RPC and its notification. It also checks that the moderation endpoint rejects text longer than 4,000 characters.
+
+## Local database integration
+
+Local command: `node --env-file=/path/to/local-supabase.env --test tests/supabase.test.mjs`. The suite requires a disposable loopback database, the schema in [db/schema.sql](db/schema.sql), and email confirmations disabled. It covers auth, profile privacy, posting, follows, engagement, photo/video storage, reciprocal chat creation, legacy thread reuse, realtime messages, notifications and private media permissions.
+
+The first run immediately following the local schema reload timed out waiting for a Realtime insert event. A subsequent run passed all 5 tests. The new concurrency test passed in both runs.
+
+## Hosted verification pending
+
+Production migration, authenticated browser verification and live image/video moderation are pending. A local successful build does not verify the hosted schema or production credentials.

@@ -20,7 +20,7 @@ A private, AI-protected social app built with Next.js 16 (App Router), React 19,
 - Delete your own posts from the post menu
 - Photo and video previews before publishing a post or story. Viewed story rings turn white in the current browser.
 - AI moderation on messages, captions, comments, and images. Text has an offline fallback. Photo and video safety checks require OpenAI. Videos are checked using three sampled frames.
-- Data persistence everywhere: Postgres stores everything, and every list (feed, chats, notifications, follows) updates live over Supabase Realtime
+- Postgres stores social and messaging records. Supabase Realtime delivers updates to subscribed views.
 
 ## 1. Create your own Supabase project
 
@@ -103,3 +103,10 @@ With the environment configured, `npm test` starts a temporary local server and 
 Run the integration suite against a disposable local Supabase stack with `db/schema.sql` applied and email confirmation disabled. Set `API_URL` and `PUBLISHABLE_KEY` (or `ANON_KEY`) from the local CLI's status output. The suite creates three test accounts and exercises signup, sign-in, password reset requests, profiles, social activity, storage, notification records, and authorized realtime chat.
 
 To include the authenticated SSR test, build with the disposable local Supabase URL and publishable key, then run the smoke suite with the same values in `SMA_TEST_SUPABASE_URL` and `SMA_TEST_SUPABASE_KEY`. The test creates two local accounts and verifies the feed, Explore, post permalinks, and story HTML before browser JavaScript executes.
+
+
+## Project records
+
+- [Audit](AUDIT.md), [feature matrix](FEATURE_MATRIX.md), [implementation plan](IMPLEMENTATION_PLAN.md) and [progress](PROGRESS.md)
+- [Architecture](ARCHITECTURE.md), [API documentation](API_DOCUMENTATION.md), [database schema](DATABASE_SCHEMA.md) and [security](SECURITY.md)
+- [Test report](TEST_REPORT.md), [deployment](DEPLOYMENT.md) and [changelog](CHANGELOG.md)
