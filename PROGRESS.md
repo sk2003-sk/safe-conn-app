@@ -14,3 +14,5 @@ Established an audit, architecture inventory and feature matrix from the existin
 - Created the audit, feature matrix, plan, progress, architecture, API, database, security, test, deployment and change records. Updated the existing README.
 
 Phase 2 remains open. The next repository task is enforcing moderation on the write path. The hosted gate requires Supabase administrative access for staging and schema validation, plus a working media moderation credential. Review the unmerged story privacy branch against main before migrating story storage.
+
+The tested batch was pushed to `codex/phase-2-direct-chat` at `fac37c4`. Vercel's preview build needs Supabase settings for the Preview environment. The development branch did not change production.

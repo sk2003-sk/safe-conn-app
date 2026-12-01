@@ -13,3 +13,5 @@ The first run immediately following the local schema reload timed out waiting fo
 ## Hosted verification pending
 
 Production migration, authenticated browser verification and live image/video moderation are pending. A local successful build does not verify the hosted schema or production credentials.
+
+Vercel's Git-triggered preview compiled and type-checked, then failed during page data collection because the Preview environment did not provide the Supabase URL and publishable key. A hosted preview needs those values for the intended staging project.
