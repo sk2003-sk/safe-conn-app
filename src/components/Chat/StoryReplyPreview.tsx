@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { storyMediaUrl } from '@/lib/storyMedia';
 import { supabase } from '@/lib/supabase';
 import { STORY_LIFETIME_MS, storyExpiresAt } from '@/lib/storyTimeline.mjs';
 import { Icon } from '@/components/ui/Icon';
@@ -25,7 +26,7 @@ export function StoryReplyPreview({ storyId, authorId }: { storyId?: string; aut
         if (!data) return;
         const remaining = storyExpiresAt({ createdAt: data.created_at }) - Date.now();
         if (remaining <= 0) return;
-        setPreview({ url: data.file_url, type: data.file_type });
+        setPreview({ url: storyMediaUrl(storyId, data.file_url), type: data.file_type });
         expiration = setTimeout(() => setPreview(null), remaining);
       });
     return () => {

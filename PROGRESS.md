@@ -16,3 +16,11 @@ Established an audit, architecture inventory and feature matrix from the existin
 Phase 2 remains open. The next repository task is enforcing moderation on the write path. The hosted gate requires Supabase administrative access for staging and schema validation, plus a working media moderation credential. Review the unmerged story privacy branch against main before migrating story storage.
 
 The tested batch was pushed to `codex/phase-2-direct-chat` at `fac37c4`. Vercel's preview build needs Supabase settings for the Preview environment. The development branch did not change production.
+
+## Story audience and sharing
+
+- Added per-story mutual-follower and public audiences, with owner history preserved after expiry.
+- Adapted the protected storage approach from the unreleased story branch. The app checks the session and Story RLS before streaming new media. Viewer accounts cannot sign the stored object.
+- Added share links with the device share sheet or clipboard fallback. Linked stories honor access policy and expiry.
+- Configured the service-role key as a server-only deployment input. Story videos in protected storage are limited to 50 MB. Previously public assets were preserved and still require a separate migration to revoke old links.
+- Publish-time moderation at the database boundary, hosted migration and authenticated production verification remain open.

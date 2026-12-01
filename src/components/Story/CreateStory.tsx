@@ -13,6 +13,7 @@ import { SafetyDialog } from '@/components/ui/Dialog';
 export default function CreateStory({ onPublished }: { onPublished?: () => void }) {
   const user = useAuthStore((state) => state.user);
   const [file, setFile] = useState<File | null>(null);
+  const [visibility, setVisibility] = useState<'private' | 'public'>('private');
   const [busy, setBusy] = useState(false);
   const [reasons, setReasons] = useState<string[] | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -28,7 +29,7 @@ export default function CreateStory({ onPublished }: { onPublished?: () => void 
       toast.error('Choose a photo or video for your story.');
       return;
     }
-    const sizeError = validateSocialMediaSize(selected);
+    const sizeError = validateSocialMediaSize(selected, false);
     if (sizeError) {
       toast.error(sizeError);
       return;
@@ -52,7 +53,7 @@ export default function CreateStory({ onPublished }: { onPublished?: () => void 
       const uploaded = await uploadFile('stories', media);
       await createStory({
         userId: user.uid,
-        userName: user.name,
+        visibility,
         fileUrl: uploaded.url,
         fileType: uploaded.type,
       });
@@ -73,6 +74,15 @@ export default function CreateStory({ onPublished }: { onPublished?: () => void 
       <p className="hint" style={{ marginTop: -6, marginBottom: 12 }}>
         Share a photo or video. Stories disappear after 24 hours.
       </p>
+
+      <label>
+        Story audience
+        <select className="input" value={visibility} disabled={busy}
+          onChange={(event) => setVisibility(event.target.value === 'public' ? 'public' : 'private')}>
+          <option value="private">Mutual followers</option>
+          <option value="public">All signed-in members</option>
+        </select>
+      </label>
 
       {file ? <SelectedMedia file={file} className="story-preview" /> : null}
 

@@ -68,6 +68,21 @@ export default function StoryViewer({
     onIndex(index - 1);
   };
 
+  async function shareStory() {
+    if (!story || storyExpiresAt(story) <= Date.now()) return;
+    const url = new URL(`/stories/${encodeURIComponent(story.id)}`, window.location.origin).href;
+    try {
+      if (typeof navigator.share === 'function') await navigator.share({ title: 'Safe Conn story', url });
+      else {
+        await navigator.clipboard.writeText(url);
+        toast.success('Story link copied.');
+      }
+    } catch (error) {
+      if (error instanceof DOMException && error.name === 'AbortError') return;
+      toast.error('Could not share this story.');
+    }
+  }
+
   async function sendReply() {
     if (!story || story.userId === viewerId || !reply.trim() || sending) return;
     setSending(true);
@@ -163,6 +178,9 @@ export default function StoryViewer({
           </div>
         ) : null}
 
+        <button type="button" className="story-share" disabled={sending} onClick={() => void shareStory()} aria-label="Share story">
+          <Icon name="share" size={16} />
+        </button>
         <button type="button" className="story-close" disabled={sending} onClick={onClose} aria-label="Close stories">
           <Icon name="x" size={16} />
         </button>

@@ -10,14 +10,14 @@ import {
   signInWithEmail,
 } from '@/lib/authService';
 import { ensureUser } from '@/lib/userService';
-import { sharedPostFromSearch } from '@/lib/postNavigation.mjs';
+import { sharedContentFromSearch } from '@/lib/postNavigation.mjs';
 import { useAuthStore } from '@/store/useAuthStore';
 import { toast } from '@/store/useToast';
 import { Icon } from '@/components/ui/Icon';
 
 export default function Login() {
   const router = useRouter();
-  const sharedPost = sharedPostFromSearch(useSearchParams().toString());
+  const sharedContent = sharedContentFromSearch(useSearchParams().toString());
   const setUser = useAuthStore((state) => state.setUser);
 
   const [email, setEmail] = useState('');
@@ -55,7 +55,7 @@ export default function Login() {
       const profile = await ensureUser(credential.user);
       setUser(profile);
       toast.success('Welcome back.');
-      router.replace(sharedPost ?? '/posts');
+      router.replace(sharedContent ?? '/posts');
     } catch (submitError) {
       setError(submitError instanceof Error ? submitError.message : 'Could not sign you in.');
     } finally {
@@ -180,7 +180,7 @@ export default function Login() {
           >
             {resetting ? 'Sending…' : cooldown > 0 ? `Resend in ${cooldown}s` : 'Forgot password?'}
           </button>
-          <Link href={sharedPost ? { pathname: '/auth/signup', query: { next: sharedPost } } : '/auth/signup'} className="link-btn">
+          <Link href={sharedContent ? { pathname: '/auth/signup', query: { next: sharedContent } } : '/auth/signup'} className="link-btn">
             Create an account
           </Link>
         </div>

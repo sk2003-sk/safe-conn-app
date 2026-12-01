@@ -1,7 +1,8 @@
+import { readFile } from 'node:fs/promises';
 import assert from 'node:assert/strict';
 import { mergeStoryViews, newestActivityTime } from '../src/lib/activityProgress.mjs';
 import { groupActiveStories, storyReplyBody, STORY_LIFETIME_MS } from '../src/lib/storyTimeline.mjs';
-import { parseSavedPosts, sharedPostFromSearch, toggleSavedPost } from '../src/lib/postNavigation.mjs';
+import { parseSavedPosts, sharedContentFromSearch, toggleSavedPost } from '../src/lib/postNavigation.mjs';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { createRequire } from 'node:module';
@@ -78,18 +79,20 @@ for (const [phase, routes] of Object.entries(protectedPages)) {
   }
 }
 
-test('shared post links survive sign-in and reject redirects outside post permalinks', async () => {
+test('shared post and story links survive sign-in and reject other destinations', async () => {
   const path = '/p/00000000-0000-4000-8000-000000000001';
-  const res = await fetch(origin + path, { redirect: 'manual', signal: AbortSignal.timeout(10_000) });
-  assert.equal(res.status, 307);
-  const login = new URL(res.headers.get('location'), origin);
-  assert.equal(sharedPostFromSearch(login.search), path);
-  await res.body.cancel();
-  for (const invalid of ['https://example.test', '//example.test', '/auth/reset', '/p/wrong', path + '/extra']) {
-    assert.equal(sharedPostFromSearch(new URLSearchParams({ next: invalid }).toString()), null);
+  for (const sharedPath of [path, path.replace('/p/', '/stories/')]) {
+    const res = await fetch(origin + sharedPath, { redirect: 'manual', signal: AbortSignal.timeout(10_000) });
+    assert.equal(res.status, 307);
+    const login = new URL(res.headers.get('location'), origin);
+    assert.equal(sharedContentFromSearch(login.search), sharedPath);
+    await res.body.cancel();
+    const auth = await fetch(login, { signal: AbortSignal.timeout(10_000) });
+    assert.match(await auth.text(), /\/auth\/signup\?next=/);
   }
-  const auth = await fetch(login, { signal: AbortSignal.timeout(10_000) });
-  assert.match(await auth.text(), /\/auth\/signup\?next=/);
+  for (const invalid of ['https://example.test', '//example.test', '/auth/reset', '/p/wrong', path + '/extra']) {
+    assert.equal(sharedContentFromSearch(new URLSearchParams({ next: invalid }).toString()), null);
+  }
 });
 
 test('saved posts validate stored IDs, retain order and toggle without duplicates', () => {
@@ -229,9 +232,33 @@ test('signed-in SSR includes feed, Explore, permalink, fresh story, and people d
   ])).error);
 
   assert.ifError((await unrelated.client.from('stories').insert([
-    { user_id: unrelated.userId, file_url: otherFresh, file_type: 'image', created_at: new Date().toISOString() },
-    { user_id: unrelated.userId, file_url: otherExpired, file_type: 'image', created_at: '2000-01-01T00:00:00Z' },
+    { user_id: unrelated.userId, file_url: otherFresh, file_type: 'image', visibility: 'public', created_at: new Date().toISOString() },
+    { user_id: unrelated.userId, file_url: otherExpired, file_type: 'image', visibility: 'public', created_at: '2000-01-01T00:00:00Z' },
   ])).error);
+
+  const path = `${unrelated.userId}/stories/private-video.mp4`;
+  const video = await readFile('public/assets/video/hero-video.mp4');
+  assert.ifError((await unrelated.client.storage.from('story-media').upload(path, video, {
+    contentType: 'video/mp4',
+  })).error);
+  const { data: privateStory, error: privateStoryError } = await unrelated.client.from('stories').insert({
+    user_id: unrelated.userId, file_type: 'video', file_url: `story-media:${path}`,
+  }).select('id').single();
+  assert.ifError(privateStoryError);
+  const mediaUrl = `${origin}/api/story-media/${privateStory.id}`;
+  assert.equal((await fetch(mediaUrl)).status, 401);
+  assert.equal((await fetch(mediaUrl, { headers: { cookie: member.cookie } })).status, 404);
+  const range = await fetch(mediaUrl, { headers: { cookie: unrelated.cookie, Range: 'bytes=0-63' } });
+  assert.equal(range.status, 206);
+  assert.match(range.headers.get('cache-control'), /no-store/);
+  assert.equal(range.headers.get('content-range'), `bytes 0-63/${video.length}`);
+  assert.ok(Buffer.from(await range.arrayBuffer()).equals(video.subarray(0, 64)));
+
+  const shared = `${origin}/stories/${privateStory.id}`;
+  const hiddenShare = await fetch(shared, { headers: { cookie: member.cookie } });
+  assert.match(await hiddenShare.text(), /expired or is unavailable/);
+  const ownerShare = await fetch(shared, { headers: { cookie: unrelated.cookie } });
+  assert.ok((await ownerShare.text()).includes(`src="/api/story-media/${privateStory.id}"`));
 
   const { data: chatId, error: chatError } = await unrelated.client.rpc('get_or_create_direct_chat', {
     other_id: member.userId,

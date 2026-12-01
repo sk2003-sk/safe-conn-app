@@ -71,7 +71,7 @@ test('posts, follows, likes, comments, story storage and notifications', async (
   result(await bucket.upload(path, 'story fixture', { contentType: 'text/plain' }));
   const { data: { publicUrl } } = bucket.getPublicUrl(path);
   const story = result(await alice.client.from('stories').insert({
-    user_id: alice.id, file_url: publicUrl, file_type: 'image',
+    user_id: alice.id, file_url: publicUrl, file_type: 'image', visibility: 'public',
   }).select('id').single());
   const visible = result(await bob.client.from('stories').select('file_url').eq('id', story.id).single());
   assert.equal(visible.file_url, publicUrl);
@@ -96,6 +96,7 @@ test('photo and video attachments are published and served for posts and stories
       const { data: { publicUrl } } = bucket.getPublicUrl(path);
       const { id } = result(await alice.client.from(folder).insert({
         user_id: alice.id, file_url: publicUrl, file_type: fixture.type,
+        ...(folder === 'stories' ? { visibility: 'public' } : {}),
       }).select('id').single());
       const saved = result(await bob.client.from(folder).select('file_url,file_type').eq('id', id).single());
       assert.equal(saved.file_type, fixture.type);
@@ -105,6 +106,36 @@ test('photo and video attachments are published and served for posts and stories
       assert.ok(Buffer.from(await served.arrayBuffer()).equals(bytes));
     }
   }
+});
+
+test('private stories require both follows and keep the archive owner-only', async () => {
+  const path = `${alice.id}/stories/private.png`;
+  const bytes = await readFile('public/icons/icon-192.png');
+  result(await alice.client.storage.from('story-media').upload(path, bytes, { contentType: 'image/png' }));
+  const { id } = result(await alice.client.from('stories').insert({
+    user_id: alice.id, file_url: `story-media:${path}`, file_type: 'image',
+  }).select('id').single());
+  const storiesFor = (client, storyId) => client.from('stories').select('id').eq('id', storyId);
+  assert.deepEqual(result(await storiesFor(bob.client, id)), []);
+  assert.deepEqual(result(await storiesFor(outsider.client, id)), []);
+
+  result(await alice.client.from('follows').insert({ follower_id: alice.id, following_id: bob.id }));
+  assert.deepEqual(result(await storiesFor(bob.client, id)), [{ id }]);
+  assert.ok((await bob.client.storage.from('story-media').createSignedUrl(path, 60)).error);
+  assert.ok((await outsider.client.storage.from('story-media').download(path)).error);
+  const expired = result(await alice.client.from('stories').insert({
+    user_id: alice.id, file_url: `story-media:${path}`, file_type: 'image',
+    created_at: '2000-01-01T00:00:00Z',
+  }).select('id').single());
+  assert.deepEqual(result(await storiesFor(bob.client, expired.id)), []);
+  assert.deepEqual(result(await storiesFor(alice.client, expired.id)), [expired]);
+
+  result(await alice.client.from('follows').delete().eq('follower_id', alice.id).eq('following_id', bob.id));
+  assert.deepEqual(result(await storiesFor(bob.client, id)), []);
+  const invalid = await bob.client.from('stories').insert({
+    user_id: bob.id, file_url: `story-media:${path}`, file_type: 'image',
+  });
+  assert.equal(invalid.error?.code, '42501');
 });
 
 test('reciprocal chat starts share a thread and older clients cannot duplicate it', async () => {

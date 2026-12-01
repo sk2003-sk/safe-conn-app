@@ -15,3 +15,9 @@ The first run immediately following the local schema reload timed out waiting fo
 Production migration, authenticated browser verification and live image/video moderation are pending. A local successful build does not verify the hosted schema or production credentials.
 
 Vercel's Git-triggered preview compiled and type-checked, then failed during page data collection because the Preview environment did not provide the Supabase URL and publishable key. A hosted preview needs those values for the intended staging project.
+
+## Story privacy and sharing update
+
+After applying the story schema to disposable Supabase, all 6 database integration tests and all 25 HTTP smoke tests passed. Cases cover one-way versus mutual follows, access after unfollow, expired owner history, rejection of direct storage signing by a viewer, authenticated byte-range video playback, and share links across login. Lint, the production build and TypeScript passed.
+
+The native device share sheet and live moderation provider were outside the automated checks. Hosted preview and production checks remain pending.

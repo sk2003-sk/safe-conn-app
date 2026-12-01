@@ -4,7 +4,7 @@ import { NavigationLink as Link } from './NavigationLink';
 import dynamic from 'next/dynamic';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, type ReactNode } from 'react';
-import { sharedPostFromSearch } from '@/lib/postNavigation.mjs';
+import { sharedContentFromSearch } from '@/lib/postNavigation.mjs';
 import { useAuthStore } from '@/store/useAuthStore';
 import { useCreateUI } from '@/contexts/CreateContext';
 import { Sidebar } from './Sidebar';
@@ -51,7 +51,7 @@ export function AppShell({ children, initialUser }: { children: ReactNode; initi
   useEffect(() => {
     if (!ready) return;
     if (!user && !isAuthRoute) router.replace('/auth/login');
-    if (user && isAuthRoute && !reachableWhileSignedIn) router.replace(sharedPostFromSearch(window.location.search) ?? '/posts');
+    if (user && isAuthRoute && !reachableWhileSignedIn) router.replace(sharedContentFromSearch(window.location.search) ?? '/posts');
   }, [ready, user, isAuthRoute, reachableWhileSignedIn, router]);
 
   if (isAuthRoute) return <>{children}</>;

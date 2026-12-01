@@ -1,3 +1,4 @@
+import { STORY_MEDIA_BUCKET, STORY_MEDIA_PREFIX } from './storyMedia';
 import { supabase } from './supabase';
 import type { FileKind } from '@/types';
 
@@ -52,10 +53,10 @@ export function withMediaType(file: File): File {
   return type ? new File([file], file.name, { type, lastModified: file.lastModified }) : file;
 }
 
-export function validateSocialMediaSize(file: File): string | null {
+export function validateSocialMediaSize(file: File, allowCloudinary = true): string | null {
   if (file.size === 0) return 'This file is empty. Choose a different file.';
   if (isPhoto(file)) return null;
-  const cloudinaryVideo = fileKind(file.type) === 'video' && CLOUDINARY_CLOUD && CLOUDINARY_PRESET;
+  const cloudinaryVideo = allowCloudinary && fileKind(file.type) === 'video' && CLOUDINARY_CLOUD && CLOUDINARY_PRESET;
   const limit = cloudinaryVideo ? MAX_UPLOAD_BYTES : MAX_FILE_BYTES;
   return file.size > limit ? `Choose a file under ${cloudinaryVideo ? MAX_UPLOAD_LABEL : MAX_FILE_LABEL}.` : null;
 }
@@ -187,7 +188,8 @@ async function uploadToCloudinary(file: File) {
 }
 
 export async function uploadFile(folder: string, file: File) {
-  const bucket = folder.startsWith('chats/') ? CHAT_MEDIA_BUCKET : BUCKET;
+  const bucket = folder === 'stories' ? STORY_MEDIA_BUCKET
+    : folder.startsWith('chats/') ? CHAT_MEDIA_BUCKET : BUCKET;
   if (!isPhoto(file) && file.size > MAX_UPLOAD_BYTES) {
     throw new Error(`Videos and files must be ${MAX_UPLOAD_LABEL} or smaller.`);
   }
@@ -200,6 +202,7 @@ export async function uploadFile(folder: string, file: File) {
     if (bucket === CHAT_MEDIA_BUCKET) {
       throw new Error(`Private chat attachments must be ${MAX_FILE_LABEL} or smaller.`);
     }
+    if (bucket === STORY_MEDIA_BUCKET) throw new Error(`Story videos must be ${MAX_FILE_LABEL} or smaller.`);
     return uploadToCloudinary(prepared);
   }
   const { data: sessionData } = await supabase.auth.getUser();
@@ -228,6 +231,7 @@ export async function uploadFile(folder: string, file: File) {
   }
 
   if (bucket === CHAT_MEDIA_BUCKET) return { url: path, type: fileKind(prepared.type) };
+  if (bucket === STORY_MEDIA_BUCKET) return { url: STORY_MEDIA_PREFIX + path, type: fileKind(prepared.type) };
 
   const { data } = supabase.storage.from(BUCKET).getPublicUrl(path);
   return { url: data.publicUrl, type: fileKind(prepared.type) };

@@ -8,3 +8,7 @@
 | Supabase CRUD and Realtime | Session and RLS as defined in the schema | Client services use the generated table interfaces. Notification inserts are produced by database triggers. |
 
 See [db/schema.sql](db/schema.sql) for exact grants, policy predicates and function signatures.
+
+`GET /api/story-media/{storyId}` requires a valid session and a visible protected story. It returns a private, uncached media response and supports byte ranges for video. Unauthenticated requests receive 401, and inaccessible or missing stories receive 404. A missing storage configuration returns 503.
+
+`/stories/{storyId}` opens an active visible story and preserves its destination through sign-in. Sharing a link grants no additional permissions.

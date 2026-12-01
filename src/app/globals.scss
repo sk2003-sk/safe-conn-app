@@ -1450,7 +1450,8 @@ select.input option {
   cursor: pointer;
 }
 
-.story-close {
+.story-close,
+.story-share {
   position: absolute;
   top: 42px;
   right: 10px;
@@ -1463,6 +1464,8 @@ select.input option {
   background: rgba(0, 0, 0, 0.45);
   color: #fff;
 }
+
+.story-share { right: 50px; }
 
 /* ---------- Notifications ---------- */
 

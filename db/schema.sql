@@ -64,6 +64,10 @@ create table if not exists public.stories (
   created_at timestamptz not null default now()
 );
 
+alter table public.stories
+  add column if not exists visibility text not null default 'private'
+  check (visibility in ('private', 'public'));
+
 create index if not exists stories_created_idx on public.stories (created_at desc);
 
 create table if not exists public.chats (
@@ -462,12 +466,28 @@ create policy "follows delete own" on public.follows
 drop policy if exists "stories read" on public.stories;
 create policy "stories read" on public.stories
   for select to authenticated using (
-    auth.uid() = user_id or created_at > now() - interval '24 hours'
+    auth.uid() = user_id or (
+      created_at > now() - interval '24 hours'
+      and (
+        visibility = 'public'
+        or (
+          exists (select 1 from public.follows f where f.follower_id = auth.uid() and f.following_id = stories.user_id)
+          and exists (select 1 from public.follows f where f.following_id = auth.uid() and f.follower_id = stories.user_id)
+        )
+      )
+    )
   );
 
 drop policy if exists "stories insert own" on public.stories;
 create policy "stories insert own" on public.stories
-  for insert to authenticated with check (auth.uid() = user_id);
+  for insert to authenticated with check (
+    auth.uid() = user_id
+    and created_at <= now() + interval '1 minute'
+    and (
+      file_url not like 'story-media:%'
+      or file_url ~ ('^story-media:' || user_id::text || '/stories/[A-Za-z0-9_.-]+$')
+    )
+  );
 
 drop policy if exists "stories delete own" on public.stories;
 create policy "stories delete own" on public.stories
@@ -687,6 +707,35 @@ create policy "media delete own folder" on storage.objects
   using (
     bucket_id = 'media'
     and (storage.foldername(name))[1] = auth.uid()::text
+  );
+
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('story-media', 'story-media', false, 52428800, array[
+  'image/jpeg', 'image/png', 'image/webp', 'image/gif',
+  'video/mp4', 'video/webm', 'video/quicktime', 'video/ogg'
+])
+on conflict (id) do update
+  set public = false, file_size_limit = excluded.file_size_limit,
+      allowed_mime_types = excluded.allowed_mime_types;
+
+drop policy if exists "story media read audience" on storage.objects;
+drop policy if exists "story media read owner" on storage.objects;
+create policy "story media read owner" on storage.objects
+  for select to authenticated using (
+    bucket_id = 'story-media' and (storage.foldername(name))[1] = auth.uid()::text
+  );
+
+drop policy if exists "story media upload owner" on storage.objects;
+create policy "story media upload owner" on storage.objects
+  for insert to authenticated with check (
+    bucket_id = 'story-media'
+    and storage.foldername(name) = array[auth.uid()::text, 'stories']
+  );
+
+drop policy if exists "story media delete owner" on storage.objects;
+create policy "story media delete owner" on storage.objects
+  for delete to authenticated using (
+    bucket_id = 'story-media' and (storage.foldername(name))[1] = auth.uid()::text
   );
 
 insert into storage.buckets (id, name, public, file_size_limit)

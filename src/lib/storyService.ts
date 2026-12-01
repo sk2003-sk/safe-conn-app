@@ -6,12 +6,13 @@ import { fetchStories } from './storyQueries';
 export function listenToStories(
   onData: (stories: Story[]) => void,
   onError?: (error: Error) => void,
+  storyId?: string,
 ) {
   let active = true;
 
   const load = async () => {
     try {
-      const stories = await fetchStories(supabase);
+      const stories = await fetchStories(supabase, storyId);
       if (active) onData(stories);
     } catch (error) {
       if (active) onError?.(error instanceof Error ? error : new Error('Could not load stories.'));
@@ -32,13 +33,14 @@ export function listenToStories(
 
 export async function createStory(payload: {
   userId: string;
-  userName: string;
+  visibility: 'private' | 'public';
   fileUrl: string;
   fileType: string;
 }) {
   const { error } = await supabase.from('stories').insert({
     user_id: payload.userId,
     file_url: payload.fileUrl,
+    visibility: payload.visibility,
     file_type: payload.fileType,
   });
   if (error) throw new Error(error.message);

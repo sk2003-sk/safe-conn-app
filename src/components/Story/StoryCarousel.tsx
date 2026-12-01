@@ -27,17 +27,19 @@ function readViews(key: string): Record<string, number> {
   }
 }
 
-export default function StoryCarousel({ initialStories = null, initialUser, initialNow }: {
+export default function StoryCarousel({ initialStories = null, initialUser, initialNow, sharedStory }: {
   initialStories?: Story[] | null;
   initialUser: UserProfile;
   initialNow: number;
+  sharedStory?: Story;
 }) {
   const currentUser = useAuthStore((state) => state.user);
   const user = currentUser ?? initialUser;
   const { openCreate } = useCreateUI();
   const [stories, setStories] = useState<Story[]>(initialStories ?? []);
   const [loading, setLoading] = useState(initialStories === null);
-  const [viewing, setViewing] = useState<{ authorId: string; storyId: string } | null>(null);
+  const [viewing, setViewing] = useState<{ authorId: string; storyId: string } | null>(() => sharedStory
+    ? { authorId: sharedStory.userId, storyId: sharedStory.id } : null);
   const [now, setNow] = useState(initialNow);
   const closeViewer = useCallback(() => setViewing(null), []);
   const viewKey = user ? `safe-conn.story-views.${user.uid}` : null;
@@ -94,9 +96,10 @@ export default function StoryCarousel({ initialStories = null, initialUser, init
         toast.error('Could not load stories.');
         setLoading(false);
       },
+      sharedStory?.id,
     );
     return () => unsubscribe();
-  }, []);
+  }, [sharedStory?.id]);
 
   useEffect(() => {
     const refresh = () => setNow(Date.now());

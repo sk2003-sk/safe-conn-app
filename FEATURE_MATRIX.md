@@ -7,7 +7,7 @@ Statuses describe the current code and test evidence. Hosted acceptance is a sep
 | Home feed | Server-rendered following feed, suggested people, photo and video posts, likes and comments | Ranked recommendations, pagination and performance baselines |
 | Explore | Server-rendered discovery grid, people search and all-user directory | Trends, advanced search, recommendation ranking |
 | Reels | Video attachments | Dedicated feed, editing, audio and licensing |
-| Stories | Media uploads, 24-hour viewer, owner history, read indicators, private replies | Mutual-follow access and private asset delivery on main, stickers, highlights and external sharing |
+| Stories | Media uploads, 24-hour viewer, owner history, read indicators, private replies. Mutual-follow and public story audiences, private delivery and share links verified locally. | Hosted rollout, legacy asset migration, stickers and highlights |
 | Messaging | One-to-one chat, private attachments, SSR and realtime. Atomic thread creation verified locally. | Hosted rollout, groups, calls and richer delivery state |
 | Live | No broadcast workflow | Broadcasts, guests, moderation and interactions |
 | Profiles | Profiles, follows, discovery and editing | Public/private account types, approval workflows and customization |
@@ -15,5 +15,5 @@ Statuses describe the current code and test evidence. Hosted acceptance is a sep
 | Saved and Settings | Saved posts, story history and sign-out | Synced saved posts and collections |
 | Professional dashboard | No creator dashboard | Analytics, business accounts and monetization |
 | AI | Text fallback and provider-backed safety checks | Ranking, content assistance and hosted media moderation verification |
-| Security and privacy | Auth, row ownership, private chat media and guarded session routes | Enforced publishing moderation, private story delivery, account protection and user safety controls |
+| Security and privacy | Auth, row ownership, private chat media and guarded session routes | Enforced publishing moderation, hosted story migration, account protection and user safety controls |
 | Administration | No admin dashboard | Reporting queues, audit logs, platform and moderation tools |
