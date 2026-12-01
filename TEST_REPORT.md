@@ -33,3 +33,5 @@ The final hosted policy update replaced the owner-only storage rule with `story 
 Lint, TypeScript and the production webpack build passed for the private-account batch. The integration suite now covers requested follows, rejection of a direct follow bypass, approval and owner/follower versus outsider post visibility. A disposable local Supabase stack is unavailable in this environment (`supabase` CLI is not installed), so that new integration case still needs execution after the schema is applied to a disposable project.
 
 The HTTP smoke command could not start its loopback test server because the required sandbox escalation review was unavailable due to a Codex usage-limit error. This is an environment-verification blocker, not an application failure. Production rollout is intentionally held until the new RLS policies are explicitly approved and applied.
+
+The production SQL migration subsequently completed successfully in Supabase. Vercel built and deployed `dpl_LRgUnYro8WePq8A6wSPmpEYNfjnH` successfully; direct production checks returned 200 for `/auth/login` and 307 from anonymous `/settings` to `/auth/login`.
