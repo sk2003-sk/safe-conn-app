@@ -71,6 +71,18 @@ test('private accounts require a follow approval before posts are visible', asyn
   result(await alice.client.from('profiles').update({ account_visibility: 'public' }).eq('id', alice.id));
 });
 
+test('blocks remove relationships, hide accounts, and reports stay private', async () => {
+  const post = result(await alice.client.from('posts').insert({ user_id: alice.id, caption: 'Block visibility post' }).select('id').single());
+  result(await bob.client.from('user_blocks').insert({ blocker_id: bob.id, blocked_id: alice.id }));
+  assert.deepEqual(result(await bob.client.from('profiles').select('id').eq('id', alice.id)), []);
+  assert.deepEqual(result(await bob.client.from('posts').select('id').eq('id', post.id)), []);
+  assert.deepEqual(result(await bob.client.from('follows').select('follower_id').eq('follower_id', bob.id).eq('following_id', alice.id)), []);
+  result(await bob.client.from('reports').insert({ reporter_id: bob.id, reported_user_id: alice.id, reason: 'Integration safety test' }));
+  assert.equal(result(await bob.client.from('reports').select('id').eq('reported_user_id', alice.id)).length, 1);
+  assert.deepEqual(result(await alice.client.from('reports').select('id').eq('reported_user_id', alice.id)), []);
+  result(await bob.client.from('user_blocks').delete().eq('blocked_id', alice.id));
+});
+
 test('posts, follows, likes, comments, story storage and notifications', async () => {
   const post = result(await alice.client.from('posts').insert({
     user_id: alice.id, caption: 'Integration test post',

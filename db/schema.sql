@@ -70,6 +70,24 @@ create table if not exists public.follow_requests (
 
 create index if not exists follow_requests_target_idx on public.follow_requests (target_id, created_at);
 
+create table if not exists public.user_blocks (
+  blocker_id uuid not null references public.profiles (id) on delete cascade,
+  blocked_id uuid not null references public.profiles (id) on delete cascade,
+  created_at timestamptz not null default now(),
+  primary key (blocker_id, blocked_id),
+  check (blocker_id <> blocked_id)
+);
+
+create table if not exists public.reports (
+  id uuid primary key default gen_random_uuid(),
+  reporter_id uuid not null references public.profiles (id) on delete cascade,
+  reported_user_id uuid references public.profiles (id) on delete set null,
+  post_id uuid references public.posts (id) on delete set null,
+  reason text not null check (char_length(reason) between 3 and 500),
+  created_at timestamptz not null default now(),
+  check (reported_user_id is not null or post_id is not null)
+);
+
 create table if not exists public.stories (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null references public.profiles (id) on delete cascade,
@@ -270,6 +288,11 @@ as $$
     or exists (
       select 1 from public.profiles p
       where p.id = profile_id
+        and not exists (
+          select 1 from public.user_blocks b
+          where (b.blocker_id = auth.uid() and b.blocked_id = profile_id)
+             or (b.blocker_id = profile_id and b.blocked_id = auth.uid())
+        )
         and (
           p.account_visibility = 'public'
           or exists (
@@ -350,6 +373,29 @@ $$;
 
 revoke all on function public.request_follow(uuid), public.accept_follow_request(uuid), public.decline_follow_request(uuid), public.cancel_follow_request(uuid) from public;
 grant execute on function public.request_follow(uuid), public.accept_follow_request(uuid), public.decline_follow_request(uuid), public.cancel_follow_request(uuid) to authenticated;
+
+create or replace function public.clear_relationships_on_block()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  delete from public.follows
+  where (follower_id = new.blocker_id and following_id = new.blocked_id)
+     or (follower_id = new.blocked_id and following_id = new.blocker_id);
+  delete from public.follow_requests
+  where (requester_id = new.blocker_id and target_id = new.blocked_id)
+     or (requester_id = new.blocked_id and target_id = new.blocker_id);
+  return new;
+end;
+$$;
+
+revoke all on function public.clear_relationships_on_block() from public, anon, authenticated;
+drop trigger if exists clear_relationships_on_block on public.user_blocks;
+create trigger clear_relationships_on_block
+  after insert on public.user_blocks
+  for each row execute function public.clear_relationships_on_block();
 
 -- Notifications are written only by triggers so clients cannot forge actors or recipients.
 create or replace function public.insert_event_notification(
@@ -501,6 +547,8 @@ alter table public.post_likes enable row level security;
 alter table public.post_comments enable row level security;
 alter table public.follows enable row level security;
 alter table public.follow_requests enable row level security;
+alter table public.user_blocks enable row level security;
+alter table public.reports enable row level security;
 alter table public.stories enable row level security;
 alter table public.chats enable row level security;
 alter table public.messages enable row level security;
@@ -508,7 +556,7 @@ alter table public.notifications enable row level security;
 
 drop policy if exists "profiles read" on public.profiles;
 create policy "profiles read" on public.profiles
-  for select to authenticated using (true);
+  for select to authenticated using (auth.uid() = id or public.can_view_profile(id));
 
 drop policy if exists "profiles insert own" on public.profiles;
 create policy "profiles insert own" on public.profiles
@@ -592,6 +640,26 @@ create policy "follow requests insert requester" on public.follow_requests
 drop policy if exists "follow requests delete participant" on public.follow_requests;
 create policy "follow requests delete participant" on public.follow_requests
   for delete to authenticated using (auth.uid() = requester_id or auth.uid() = target_id);
+
+drop policy if exists "blocks read owner" on public.user_blocks;
+create policy "blocks read owner" on public.user_blocks
+  for select to authenticated using (auth.uid() = blocker_id);
+
+drop policy if exists "blocks insert owner" on public.user_blocks;
+create policy "blocks insert owner" on public.user_blocks
+  for insert to authenticated with check (auth.uid() = blocker_id);
+
+drop policy if exists "blocks delete owner" on public.user_blocks;
+create policy "blocks delete owner" on public.user_blocks
+  for delete to authenticated using (auth.uid() = blocker_id);
+
+drop policy if exists "reports insert own" on public.reports;
+create policy "reports insert own" on public.reports
+  for insert to authenticated with check (auth.uid() = reporter_id);
+
+drop policy if exists "reports read own" on public.reports;
+create policy "reports read own" on public.reports
+  for select to authenticated using (auth.uid() = reporter_id);
 
 drop policy if exists "stories read" on public.stories;
 create policy "stories read" on public.stories
@@ -683,6 +751,8 @@ grant select, insert, update, delete on
   public.post_comments,
   public.follows,
   public.follow_requests,
+  public.user_blocks,
+  public.reports,
   public.stories,
   public.messages
 to authenticated;

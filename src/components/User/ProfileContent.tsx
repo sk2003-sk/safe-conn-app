@@ -7,6 +7,7 @@ import { useAuthStore } from '@/store/useAuthStore';
 import { signOutUser } from '@/lib/authService';
 import { createChat } from '@/lib/chatService';
 import { listenToFollowers, listenToFollowing } from '@/lib/followService';
+import { isBlocked, reportUser, setBlocked } from '@/lib/safetyService';
 import { listenToUserPosts } from '@/lib/postService';
 import { getUser, getUserByUsername, updateUser } from '@/lib/userService';
 import {
@@ -51,6 +52,8 @@ export default function ProfileContent({ route, initialProfile, initialPosts, in
   const [avatarPreview, setAvatarPreview] = useState<string | null>(null);
   const avatarInputRef = useRef<HTMLInputElement | null>(null);
   const [messaging, setMessaging] = useState(false);
+  const [blocked, setBlockedState] = useState(false);
+  const [safetyBusy, setSafetyBusy] = useState(false);
 
   const own = Boolean(me && profile && me.uid === profile.uid);
 
@@ -94,6 +97,11 @@ export default function ProfileContent({ route, initialProfile, initialPosts, in
     if (!profile) return;
     return listenToUserPosts(profile.uid, setPosts, (error) => console.error(error));
   }, [profile]);
+
+  useEffect(() => {
+    if (!profile || profile.uid === me.uid) return;
+    void isBlocked(me.uid, profile.uid).then(setBlockedState).catch((error) => console.error(error));
+  }, [me.uid, profile]);
 
   useEffect(() => {
     if (!profile) return;
@@ -168,6 +176,33 @@ export default function ProfileContent({ route, initialProfile, initialPosts, in
     }
     logout();
     router.replace('/auth/login');
+  };
+
+  const toggleBlock = async () => {
+    if (safetyBusy || own) return;
+    if (!blocked && !window.confirm(`Block ${profile.name}? They will not be able to see or interact with your content.`)) return;
+    setSafetyBusy(true);
+    try {
+      await setBlocked(profile.uid, !blocked);
+      setBlockedState((current) => !current);
+      toast.success(blocked ? 'Account unblocked.' : 'Account blocked.');
+      if (!blocked) router.replace('/explore');
+    } catch (error) {
+      console.error(error);
+      toast.error('Could not update this block.');
+    } finally { setSafetyBusy(false); }
+  };
+
+  const submitReport = async () => {
+    const reason = window.prompt('Why are you reporting this account?');
+    if (!reason?.trim()) return;
+    try {
+      await reportUser(profile.uid, reason.trim());
+      toast.success('Report received. Our safety team will review it.');
+    } catch (error) {
+      console.error(error);
+      toast.error('Could not send this report.');
+    }
   };
 
   const startEditing = () => {
@@ -309,6 +344,12 @@ export default function ProfileContent({ route, initialProfile, initialPosts, in
                     <FollowButton target={profile} />
                     <button type="button" className="btn btn-ghost" onClick={messageProfile} disabled={messaging}>
                       {messaging ? <span className="spinner dark" /> : 'Message'}
+                    </button>
+                    <button type="button" className="btn btn-ghost danger" onClick={toggleBlock} disabled={safetyBusy}>
+                      {blocked ? 'Unblock' : 'Block'}
+                    </button>
+                    <button type="button" className="icon-btn" onClick={submitReport} aria-label="Report account">
+                      <Icon name="alert" size={18} />
                     </button>
                   </>
                 )}

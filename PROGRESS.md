@@ -42,3 +42,11 @@ The final audience policy and playback fix shipped in `db33cae`. The hosted poli
 This batch is locally build-verified but is not yet deployed: applying it changes production database permissions and requires a separately confirmed Supabase migration, then authenticated browser verification.
 
 The production migration was approved and installed on December 1, 2026. Vercel deployment `dpl_LRgUnYro8WePq8A6wSPmpEYNfjnH` is Ready on [sma-app-3.vercel.app](https://sma-app-3.vercel.app); the live login route returned 200 and Settings correctly redirected anonymous traffic to sign-in.
+
+## Phase 3 — blocks and reports (release preparation)
+
+- Added owner-controlled blocks and private account reports.
+- A block removes mutual follow/request rows and prevents either account from discovering, reading or engaging with the other's profile, posts and public Stories.
+- Added profile actions to block/unblock or report an account, plus disposable integration coverage for relationship removal and report confidentiality.
+
+This policy batch is build-verified locally and awaits a separate production migration approval before it can be deployed.
