@@ -1,6 +1,8 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { mergeStoryViews } from '@/lib/activityProgress.mjs';
+import { readAccountActivity, saveAccountActivity } from '@/lib/accountActivity';
 import { groupActiveStories, storyExpiresAt } from '@/lib/storyTimeline.mjs';
 import { listenToStories } from '@/lib/storyService';
 import { useAuthStore } from '@/store/useAuthStore';
@@ -10,6 +12,8 @@ import { toast } from '@/store/useToast';
 import StoryViewer from './StoryViewer';
 import { Avatar } from '@/components/ui/Avatar';
 import { Icon } from '@/components/ui/Icon';
+
+const STORY_VIEWS_FIELD = 'safe_conn_story_views';
 
 function readViews(key: string): Record<string, number> {
   try {
@@ -37,22 +41,46 @@ export default function StoryCarousel({ initialStories = null, initialUser, init
   const [now, setNow] = useState(initialNow);
   const closeViewer = useCallback(() => setViewing(null), []);
   const viewKey = user ? `safe-conn.story-views.${user.uid}` : null;
-  const [views, setViews] = useState<{ key: string; items: Record<string, number> } | null>(null);
+  const [showWatched, setShowWatched] = useState(false);
+  const [views, setViews] = useState<{ key: string; items: Record<string, number> } | null>(() => viewKey
+    ? { key: viewKey, items: initialUser.storyViews ?? {} } : null);
 
   useEffect(() => {
-    setViews(viewKey ? { key: viewKey, items: readViews(viewKey) } : null);
-  }, [viewKey]);
+    if (!viewKey) return;
+    let active = true;
+    void readAccountActivity(user.uid, STORY_VIEWS_FIELD).then((remote) => {
+      if (!active) return;
+      const items = mergeStoryViews(readViews(viewKey), remote, Date.now());
+      try { localStorage.setItem(viewKey, JSON.stringify(items)); } catch { /* Optional cache. */ }
+      setViews((current) => ({
+        key: viewKey,
+        items: mergeStoryViews(current?.key === viewKey ? current.items : null, items, Date.now()),
+      }));
+    }).catch(() => {
+      if (active) setViews({ key: viewKey, items: readViews(viewKey) });
+    });
+    const onStorage = (event: StorageEvent) => {
+      if (event.key === viewKey) setViews({ key: viewKey, items: readViews(viewKey) });
+    };
+    window.addEventListener('storage', onStorage);
+    return () => { active = false; window.removeEventListener('storage', onStorage); };
+  }, [viewKey, user.uid]);
 
   const markViewed = useCallback((story: Story) => {
     if (!viewKey) return;
-    const items = { ...readViews(viewKey), [story.id]: storyExpiresAt(story) };
+    const previous = mergeStoryViews(views?.key === viewKey ? views.items : null, readViews(viewKey), Date.now());
+    if (previous[story.id]) return;
+    const items = { ...previous, [story.id]: storyExpiresAt(story) };
     setViews({ key: viewKey, items });
     try {
       localStorage.setItem(viewKey, JSON.stringify(items));
     } catch {
       // The current view still shows as watched when browser storage is unavailable.
     }
-  }, [viewKey]);
+    saveAccountActivity(user.uid, STORY_VIEWS_FIELD, (saved) => Object.fromEntries(
+      Object.entries(mergeStoryViews(saved, items, Date.now())).sort((a, b) => b[1] - a[1]).slice(0, 50),
+    ));
+  }, [viewKey, user.uid, views]);
 
   useEffect(() => {
     const unsubscribe = listenToStories(
@@ -97,6 +125,9 @@ export default function StoryCarousel({ initialStories = null, initialUser, init
   }
   const allWatched = (stories: Story[]) => stories.every((story) => Boolean(watched[story.id]));
 
+  const otherGroups = [...groups].filter(([id]) => id !== user.uid);
+  const hasWatched = otherGroups.some(([, stories]) => allWatched(stories));
+
   return (
     <>
       <div className="story-strip" aria-label="Stories">
@@ -117,12 +148,12 @@ export default function StoryCarousel({ initialStories = null, initialUser, init
           <span className="story-name">Your story</span>
         </button>
 
-        {loading ? (
+        {loading || views?.key !== viewKey ? (
           <span className="story-loading">
             <span className="spinner dark" />
           </span>
         ) : (
-          [...groups].filter(([id]) => id !== user.uid).map(([id, authorStories]) => {
+          otherGroups.filter(([, stories]) => showWatched || !allWatched(stories)).map(([id, authorStories]) => {
             const story = authorStories[authorStories.length - 1];
             const viewed = allWatched(authorStories);
             return (
@@ -150,6 +181,12 @@ export default function StoryCarousel({ initialStories = null, initialUser, init
           })
         )}
       </div>
+
+      {views?.key === viewKey && hasWatched ? (
+        <button type="button" className="link-btn" aria-pressed={showWatched} onClick={() => setShowWatched((value) => !value)}>
+          {showWatched ? 'Hide watched stories' : 'Show watched stories'}
+        </button>
+      ) : null}
 
       {activeGroup && activeIndex >= 0 ? (
         <StoryViewer

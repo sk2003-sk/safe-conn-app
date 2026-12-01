@@ -5,6 +5,7 @@ export interface UserProfile {
   bio?: string;
   avatarUrl?: string | null;
   birthday?: string;
+  storyViews?: Record<string, number>;
   email?: string;
   // Legacy accounts created before email sign-in stored a phone number.
   phoneNumber?: string;

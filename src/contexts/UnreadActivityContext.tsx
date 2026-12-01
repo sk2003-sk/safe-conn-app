@@ -1,15 +1,18 @@
 'use client';
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { activityTime, newestActivityTime } from '@/lib/activityProgress.mjs';
+import { readAccountActivity, saveAccountActivity } from '@/lib/accountActivity';
 import { fetchNotifications } from '@/lib/notificationService';
 import { supabase, uniqueChannel } from '@/lib/supabase';
 import { useAuthStore } from '@/store/useAuthStore';
 import type { AppNotification } from '@/types';
 
 type IncomingMessage = { chat_id: string; created_at: string };
-type ReadState = { notificationIds: string[]; chatThrough: Record<string, string> };
-type ReadTarget = { notificationIds: string[] } | { chatId: string; through: string };
+type ReadState = { notificationIds: string[]; notificationsThrough?: string; chatThrough: Record<string, string> };
+type ReadTarget = { notificationsThrough: string } | { notificationIds: string[] } | { chatId: string; through: string };
 
+const NOTIFICATIONS_FIELD = 'safe_conn_notifications_through';
 const emptyRead: ReadState = { notificationIds: [], chatThrough: {} };
 const emptyItems: AppNotification[] = [];
 const emptyMessages: IncomingMessage[] = [];
@@ -55,10 +58,19 @@ export function UnreadActivityProvider({ children }: { children: ReactNode }) {
       setReadScope(readRef.current);
     };
     loadReadState();
+    let active = true;
+    void readAccountActivity(uid, NOTIFICATIONS_FIELD).then((remote) => {
+      if (!active || readRef.current?.uid !== uid) return;
+      const current = readRef.current.state;
+      const through = newestActivityTime(current.notificationsThrough, remote);
+      if (typeof through !== 'string' || through === current.notificationsThrough) return;
+      readRef.current = { uid, state: { ...current, notificationsThrough: through } };
+      setReadScope(readRef.current);
+      try { localStorage.setItem(key, JSON.stringify(readRef.current.state)); } catch { /* Optional cache. */ }
+    }).catch(() => {});
     const onStorage = (event: StorageEvent) => { if (event.key === key) loadReadState(); };
     window.addEventListener('storage', onStorage);
 
-    let active = true;
     let generation = 0;
     const refresh = async () => {
       const current = ++generation;
@@ -104,7 +116,11 @@ export function UnreadActivityProvider({ children }: { children: ReactNode }) {
     const key = `safe-conn.activity-read.${uid}`;
     const current = readRef.current?.uid === uid ? readRef.current.state : readStorage(key);
     let next: ReadState;
-    if ('notificationIds' in target) {
+    if ('notificationsThrough' in target) {
+      if (activityTime(target.notificationsThrough) <= activityTime(current.notificationsThrough)) return;
+      next = { ...current, notificationsThrough: target.notificationsThrough };
+      saveAccountActivity(uid, NOTIFICATIONS_FIELD, (saved) => newestActivityTime(saved, target.notificationsThrough));
+    } else if ('notificationIds' in target) {
       next = { ...current, notificationIds: [...new Set([...current.notificationIds, ...target.notificationIds])].slice(-500) };
     } else {
       if (!isAfter(target.through, current.chatThrough[target.chatId])) return;
@@ -131,7 +147,7 @@ export function UnreadActivityProvider({ children }: { children: ReactNode }) {
       .map((message) => message.chat_id));
     const unreadNotificationIds = new Set<string>();
     for (const item of notifications) {
-      if (seen.has(item.id)) continue;
+      if (seen.has(item.id) || activityTime(item.createdAt) <= activityTime(read.notificationsThrough)) continue;
       if (item.type === 'message' && item.chatId) {
         if (!isAfter(item.createdAt, read.chatThrough[item.chatId])) continue;
         unreadChatIds.add(item.chatId);

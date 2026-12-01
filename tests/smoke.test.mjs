@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { mergeStoryViews, newestActivityTime } from '../src/lib/activityProgress.mjs';
 import { groupActiveStories, storyReplyBody, STORY_LIFETIME_MS } from '../src/lib/storyTimeline.mjs';
 import { parseSavedPosts, sharedPostFromSearch, toggleSavedPost } from '../src/lib/postNavigation.mjs';
 import { spawn } from 'node:child_process';
@@ -119,6 +120,18 @@ test('story reply labels stay separate from new and legacy message text', () => 
   assert.deepEqual(storyReplyBody('Nice photo!', 'story-id'), { text: 'Nice photo!', isStoryReply: true });
   assert.deepEqual(storyReplyBody('Story reply:\nNice photo!'), { text: 'Nice photo!', isStoryReply: true });
   assert.deepEqual(storyReplyBody('Hello'), { text: 'Hello', isStoryReply: false });
+});
+
+test('read and watched account progress merges without reopening older items', () => {
+  const first = '00000000-0000-4000-8000-000000000001';
+  const second = '00000000-0000-4000-8000-000000000002';
+  assert.deepEqual(mergeStoryViews({ [first]: 110, [second]: 95 }, { [first]: 120, [second]: 140 }, 100),
+    { [first]: 120, [second]: 140 });
+  assert.deepEqual(mergeStoryViews({ [first]: 100 }, null, 100), {});
+  const older = '2026-12-01T09:00:00Z';
+  const newer = '2026-12-01T10:00:00Z';
+  assert.equal(newestActivityTime(newer, older), newer);
+  assert.equal(newestActivityTime(older, newer), newer);
 });
 
 test('unknown routes return 404', async () => {

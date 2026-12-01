@@ -1,5 +1,6 @@
 'use client';
 
+import { useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { useUnreadActivity } from '@/contexts/UnreadActivityContext';
 import { relativeTime } from '@/lib/storage';
@@ -21,6 +22,17 @@ export default function NotificationList({ initialItems }: { initialItems: AppNo
   const { notifications, unreadNotificationIds, markRead, loading, notificationError } = useUnreadActivity();
 
   const items = loading || notificationError ? initialItems ?? notifications : notifications;
+
+  const latest = items[0]?.createdAt;
+  useEffect(() => {
+    if (!latest) return;
+    const markVisible = () => {
+      if (document.visibilityState === 'visible') markRead({ notificationsThrough: latest });
+    };
+    markVisible();
+    document.addEventListener('visibilitychange', markVisible);
+    return () => document.removeEventListener('visibilitychange', markVisible);
+  }, [latest, markRead]);
 
   if (loading && !initialItems) {
     return (
