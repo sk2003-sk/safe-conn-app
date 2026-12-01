@@ -3443,3 +3443,78 @@ h3,
   flex-shrink: 0;
   white-space: nowrap;
 }
+
+.settings-options {
+  padding: 12px 16px;
+  margin-bottom: 14px;
+}
+
+.settings-option {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  padding: 12px 4px;
+}
+
+.settings-option + .settings-option {
+  border-top: 1px solid var(--line);
+}
+
+.settings-option small {
+  display: block;
+  color: var(--muted);
+}
+
+.story-history-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.story-history-item {
+  margin: 0;
+  overflow: hidden;
+}
+
+.story-history-item :is(img, video) {
+  width: 100%;
+  aspect-ratio: 3 / 4;
+  object-fit: contain;
+  background: var(--bg);
+}
+
+.story-history-item figcaption {
+  padding: 8px 12px;
+  color: var(--muted);
+}
+
+.story-reply {
+  position: absolute;
+  z-index: 5;
+  bottom: 48px;
+  left: 12px;
+  right: 12px;
+}
+
+.story-reply > .btn,
+.story-reply form {
+  background: var(--panel);
+  border-radius: var(--radius-sm);
+}
+
+.story-reply form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 8px;
+}
+
+.story-reply input {
+  flex: 1 1 180px;
+}
+
+.story-reply p {
+  flex-basis: 100%;
+  color: var(--bad);
+  margin: 0;
+}

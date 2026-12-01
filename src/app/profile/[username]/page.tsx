@@ -292,6 +292,9 @@ export default function ProfilePage() {
                     <button type="button" className="btn btn-ghost" onClick={startEditing}>
                       Edit profile
                     </button>
+                    <Link href="/settings" className="icon-btn" aria-label="Settings">
+                      <Icon name="settings" size={19} />
+                    </Link>
                     <Link href="/saved" className="icon-btn" aria-label="Saved posts">
                       <Icon name="bookmark" size={19} />
                     </Link>

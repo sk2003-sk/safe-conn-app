@@ -17,5 +17,5 @@ export default async function PostsPage() {
   const visibleAuthors = new Set([user.uid, ...(followingIds ?? [])]);
   const initialPosts = followingIds ? posts?.filter((post) => visibleAuthors.has(post.userId)) ?? null : null;
 
-  return <PostsFeed key={user.uid} initialUser={user} initialPosts={initialPosts} initialFollowingIds={followingIds} initialStories={stories} />;
+  return <PostsFeed key={user.uid} initialUser={user} initialPosts={initialPosts} initialFollowingIds={followingIds} initialStories={stories} initialNow={Date.now()} />;
 }

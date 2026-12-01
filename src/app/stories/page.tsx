@@ -18,7 +18,7 @@ export default async function StoriesPage() {
         </header>
 
         <div className="feed-card">
-          <StoryCarousel key={user.uid} initialStories={stories} />
+          <StoryCarousel key={user.uid} initialStories={stories} initialUser={user} initialNow={Date.now()} />
         </div>
 
         <div className="feed-card create-story-card">

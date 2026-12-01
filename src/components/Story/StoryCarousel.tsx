@@ -1,16 +1,15 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { groupActiveStories, storyExpiresAt } from '@/lib/storyTimeline.mjs';
 import { listenToStories } from '@/lib/storyService';
 import { useAuthStore } from '@/store/useAuthStore';
 import { useCreateUI } from '@/contexts/CreateContext';
-import type { Story } from '@/types';
+import type { Story, UserProfile } from '@/types';
 import { toast } from '@/store/useToast';
 import StoryViewer from './StoryViewer';
 import { Avatar } from '@/components/ui/Avatar';
 import { Icon } from '@/components/ui/Icon';
-
-const STORY_LIFETIME_MS = 24 * 60 * 60 * 1000;
 
 function readViews(key: string): Record<string, number> {
   try {
@@ -24,12 +23,19 @@ function readViews(key: string): Record<string, number> {
   }
 }
 
-export default function StoryCarousel({ initialStories = null }: { initialStories?: Story[] | null }) {
-  const user = useAuthStore((state) => state.user);
+export default function StoryCarousel({ initialStories = null, initialUser, initialNow }: {
+  initialStories?: Story[] | null;
+  initialUser: UserProfile;
+  initialNow: number;
+}) {
+  const currentUser = useAuthStore((state) => state.user);
+  const user = currentUser ?? initialUser;
   const { openCreate } = useCreateUI();
   const [stories, setStories] = useState<Story[]>(initialStories ?? []);
   const [loading, setLoading] = useState(initialStories === null);
-  const [viewing, setViewing] = useState<number | null>(null);
+  const [viewing, setViewing] = useState<{ authorId: string; storyId: string } | null>(null);
+  const [now, setNow] = useState(initialNow);
+  const closeViewer = useCallback(() => setViewing(null), []);
   const viewKey = user ? `safe-conn.story-views.${user.uid}` : null;
   const [views, setViews] = useState<{ key: string; items: Record<string, number> } | null>(null);
 
@@ -39,7 +45,7 @@ export default function StoryCarousel({ initialStories = null }: { initialStorie
 
   const markViewed = useCallback((story: Story) => {
     if (!viewKey) return;
-    const items = { ...readViews(viewKey), [story.id]: Date.parse(story.createdAt) + STORY_LIFETIME_MS };
+    const items = { ...readViews(viewKey), [story.id]: storyExpiresAt(story) };
     setViews({ key: viewKey, items });
     try {
       localStorage.setItem(viewKey, JSON.stringify(items));
@@ -53,7 +59,7 @@ export default function StoryCarousel({ initialStories = null }: { initialStorie
       (items) => {
         setStories(items);
         setLoading(false);
-        setViewing((current) => (current !== null && current >= items.length ? null : current));
+        setNow(Date.now());
       },
       (error) => {
         console.error(error);
@@ -64,8 +70,32 @@ export default function StoryCarousel({ initialStories = null }: { initialStorie
     return () => unsubscribe();
   }, []);
 
+  useEffect(() => {
+    const refresh = () => setNow(Date.now());
+    const expiration = Math.min(...stories.map(storyExpiresAt).filter((time) => time > now));
+    const timer = Number.isFinite(expiration) ? window.setTimeout(refresh, Math.max(0, expiration - Date.now())) : undefined;
+    document.addEventListener('visibilitychange', refresh);
+    return () => {
+      window.clearTimeout(timer);
+      document.removeEventListener('visibilitychange', refresh);
+    };
+  }, [now, stories]);
+
   const watched = views?.key === viewKey ? views?.items ?? {} : {};
-  const ownIndex = user ? stories.findIndex((story) => story.userId === user.uid) : -1;
+  const groups = useMemo(() => groupActiveStories(stories, now), [stories, now]);
+  const ownerStories = groups.get(user.uid);
+  const activeGroup = viewing ? groups.get(viewing.authorId) : undefined;
+  const activeIndex = activeGroup?.findIndex(({ id }) => id === viewing?.storyId) ?? -1;
+  const selectIndex = useCallback((index: number) => {
+    const story = activeGroup?.[index];
+    setViewing(story ? { authorId: story.userId, storyId: story.id } : null);
+  }, [activeGroup]);
+
+  function openGroup(stories: Story[]) {
+    const first = stories.find((story) => !watched[story.id]) ?? stories[0];
+    if (first) setViewing({ authorId: first.userId, storyId: first.id });
+  }
+  const allWatched = (stories: Story[]) => stories.every((story) => Boolean(watched[story.id]));
 
   return (
     <>
@@ -73,10 +103,10 @@ export default function StoryCarousel({ initialStories = null }: { initialStorie
         <button
           type="button"
           className="story-item"
-          onClick={() => (ownIndex >= 0 ? setViewing(ownIndex) : openCreate('story'))}
-          aria-label={ownIndex >= 0 ? 'View your story' : 'Add to your story'}
+          onClick={() => (ownerStories ? openGroup(ownerStories) : openCreate('story'))}
+          aria-label={ownerStories ? 'View your story' : 'Add to your story'}
         >
-          <span className={`story-ring story-ring-add${ownIndex >= 0 && watched[stories[ownIndex].id] ? ' story-ring-viewed' : ''}`}>
+          <span className={`story-ring story-ring-add${ownerStories && allWatched(ownerStories) ? ' story-ring-viewed' : ''}`}>
             <span className="story-ring-inner">
               <Avatar name={user?.name || 'You'} size={56} />
               <span className="story-add-badge">
@@ -92,38 +122,44 @@ export default function StoryCarousel({ initialStories = null }: { initialStorie
             <span className="spinner dark" />
           </span>
         ) : (
-          stories.map((story, index) => (
-            <button
-              type="button"
-              className="story-item"
-              key={story.id}
-              onClick={() => setViewing(index)}
-              aria-label={`Open story by ${story.userName || 'Member'}${watched[story.id] ? ', viewed' : ''}`}
-            >
-              <span className={`story-ring${watched[story.id] ? ' story-ring-viewed' : ''}`}>
-                <span className="story-ring-inner">
-                  {story.fileType === 'image' ? (
-                    <img className="story-thumb" src={story.fileUrl} alt="" />
-                  ) : (
-                    <span className="story-thumb">
-                      <Icon name="video" size={20} />
-                    </span>
-                  )}
+          [...groups].filter(([id]) => id !== user.uid).map(([id, authorStories]) => {
+            const story = authorStories[authorStories.length - 1];
+            const viewed = allWatched(authorStories);
+            return (
+              <button
+                type="button"
+                className="story-item"
+                key={id}
+                onClick={() => openGroup(authorStories)}
+                aria-label={`Open story by ${story.userName || 'Member'}${viewed ? ', viewed' : ''}`}
+              >
+                <span className={`story-ring${viewed ? ' story-ring-viewed' : ''}`}>
+                  <span className="story-ring-inner">
+                    {story.fileType === 'image' ? (
+                      <img className="story-thumb" src={story.fileUrl} alt="" loading="lazy" />
+                    ) : (
+                      <span className="story-thumb">
+                        <Icon name="video" size={20} />
+                      </span>
+                    )}
+                  </span>
                 </span>
-              </span>
-              <span className="story-name">{story.userName || 'Member'}</span>
-            </button>
-          ))
+                <span className="story-name">{story.userName || 'Member'}</span>
+              </button>
+            );
+          })
         )}
       </div>
 
-      {viewing !== null ? (
+      {activeGroup && activeIndex >= 0 ? (
         <StoryViewer
-          stories={stories}
-          index={viewing}
-          onIndex={setViewing}
+          key={activeGroup[activeIndex].id}
+          stories={activeGroup}
+          index={activeIndex}
+          onIndex={selectIndex}
           onViewed={markViewed}
-          onClose={() => setViewing(null)}
+          onClose={closeViewer}
+          viewerId={user.uid}
         />
       ) : null}
     </>

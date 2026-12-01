@@ -1,7 +1,10 @@
 'use client';
 
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import type { Story } from '@/types';
+import { createChat, sendMessage } from '@/lib/chatService';
+import { moderateContent } from '@/lib/moderation';
+import { storyExpiresAt } from '@/lib/storyTimeline.mjs';
 import { relativeTime } from '@/lib/storage';
 import { toast } from '@/store/useToast';
 import { Avatar } from '@/components/ui/Avatar';
@@ -13,22 +16,32 @@ export default function StoryViewer({
   onIndex,
   onClose,
   onViewed,
+  viewerId,
 }: {
   stories: Story[];
   index: number;
   onIndex: (index: number) => void;
   onClose: () => void;
   onViewed: (story: Story) => void;
+  viewerId: string;
 }) {
   const story = stories[index];
+  const [replyOpen, setReplyOpen] = useState(false);
+  const [reply, setReply] = useState('');
+  const [sending, setSending] = useState(false);
+  const [replyError, setReplyError] = useState('');
 
   useEffect(() => {
     if (!story) return;
-    const timer = story.fileType === 'video' ? undefined : setTimeout(() => {
+    const timer = replyOpen || story.fileType === 'video' ? undefined : setTimeout(() => {
       if (index + 1 >= stories.length) onClose();
       else onIndex(index + 1);
     }, 6000);
     const onKey = (event: KeyboardEvent) => {
+      if (replyOpen) {
+        if (event.key === 'Escape' && !sending) setReplyOpen(false);
+        return;
+      }
       if (event.key === 'Escape') onClose();
       if (event.key === 'ArrowRight') {
         if (index + 1 >= stories.length) onClose();
@@ -41,7 +54,7 @@ export default function StoryViewer({
       clearTimeout(timer);
       window.removeEventListener('keydown', onKey);
     };
-  }, [index, stories.length, story, onClose, onIndex]);
+  }, [index, stories.length, story, onClose, onIndex, replyOpen, sending]);
 
   if (!story) return null;
 
@@ -55,19 +68,42 @@ export default function StoryViewer({
     onIndex(index - 1);
   };
 
+  async function sendReply() {
+    if (!story || story.userId === viewerId || !reply.trim() || sending) return;
+    setSending(true);
+    setReplyError('');
+    try {
+      const text = reply.trim();
+      if (storyExpiresAt(story) <= Date.now()) throw new Error('This story has expired.');
+      const verdict = await moderateContent({ text });
+      if (verdict.flagged) throw new Error('Please edit your reply to meet the community guidelines.');
+      if (storyExpiresAt(story) <= Date.now()) throw new Error('This story has expired.');
+      const chat = await createChat(viewerId, story.userId);
+      if (storyExpiresAt(story) <= Date.now()) throw new Error('This story has expired.');
+      await sendMessage(chat, viewerId, { text: `Story reply:\n${text}`, aiResponse: verdict });
+      setReply('');
+      setReplyOpen(false);
+      toast.success('Reply sent in Messages.');
+    } catch (error) {
+      setReplyError(error instanceof Error ? error.message : 'Could not send your reply.');
+    } finally {
+      setSending(false);
+    }
+  }
+
   return (
     <div
       className="story-viewer"
       role="dialog"
       aria-modal="true"
       aria-label={`Story by ${story.userName || 'Member'}`}
-      onClick={onClose}
+      onClick={() => { if (!sending) onClose(); }}
     >
       <div className="story-stage" onClick={(event) => event.stopPropagation()}>
         <div className="story-bars">
           {stories.map((item, barIndex) => (
             <div className="story-bar" key={item.id}>
-              <span className={barIndex < index ? 'done' : barIndex === index ? 'running' : ''} />
+              <span className={barIndex < index ? 'done' : barIndex === index && !replyOpen ? 'running' : ''} />
             </div>
           ))}
         </div>
@@ -84,7 +120,7 @@ export default function StoryViewer({
         </div>
 
         <div className={`story-stage-body${story.fileType === 'video' ? ' story-stage-video' : ''}`}>
-          <button type="button" className="story-nav story-nav-previous" onClick={previous} aria-label="Previous story" />
+          <button type="button" className="story-nav story-nav-previous" onClick={previous} disabled={replyOpen} aria-label="Previous story" />
           {story.fileType === 'video' ? (
             <video
               key={story.id}
@@ -95,16 +131,39 @@ export default function StoryViewer({
               playsInline
               controls
               onPlaying={() => onViewed(story)}
-              onEnded={next}
+              onEnded={() => { if (!replyOpen) next(); }}
               onError={() => { onClose(); toast.error('This video story could not be played.'); }}
             />
           ) : (
             <img key={story.id} className="story-stage-media" src={story.fileUrl} alt="Story" onLoad={() => onViewed(story)} />
           )}
-          <button type="button" className="story-nav story-nav-next" onClick={next} aria-label="Next story" />
+          <button type="button" className="story-nav story-nav-next" onClick={next} disabled={replyOpen} aria-label="Next story" />
         </div>
 
-        <button type="button" className="story-close" onClick={onClose} aria-label="Close stories">
+        {story.userId !== viewerId ? (
+          <div className="story-reply">
+            {replyOpen ? (
+              <form onSubmit={(event) => { event.preventDefault(); void sendReply(); }}>
+                <input className="input" aria-label="Private story reply" placeholder="Send a private reply…"
+                  autoFocus value={reply} maxLength={2000} disabled={sending}
+                  onChange={(event) => setReply(event.target.value)} />
+                <button type="submit" className="btn btn-primary" disabled={sending || !reply.trim()}>
+                  {sending ? 'Sending…' : 'Send'}
+                </button>
+                <button type="button" className="btn btn-ghost" disabled={sending} onClick={() => setReplyOpen(false)}>
+                  Cancel
+                </button>
+                {replyError ? <p role="alert">{replyError}</p> : null}
+              </form>
+            ) : (
+              <button type="button" className="btn btn-ghost" onClick={() => setReplyOpen(true)}>
+                <Icon name="comment" size={16} /> Reply
+              </button>
+            )}
+          </div>
+        ) : null}
+
+        <button type="button" className="story-close" disabled={sending} onClick={onClose} aria-label="Close stories">
           <Icon name="x" size={16} />
         </button>
       </div>

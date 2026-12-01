@@ -19,6 +19,7 @@ const NAV: Array<{ href: string; label: string; icon: IconName }> = [
   { href: '/saved', label: 'Saved', icon: 'bookmark' },
   { href: '/chat', label: 'Messages', icon: 'chat' },
   { href: '/notifications', label: 'Notifications', icon: 'bell' },
+  { href: '/settings', label: 'Settings', icon: 'settings' },
 ];
 
 export function Sidebar() {

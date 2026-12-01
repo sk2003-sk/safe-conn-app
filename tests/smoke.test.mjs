@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { groupActiveStories, STORY_LIFETIME_MS } from '../src/lib/storyTimeline.mjs';
 import { parseSavedPosts, sharedPostFromSearch, toggleSavedPost } from '../src/lib/postNavigation.mjs';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
@@ -49,6 +50,7 @@ const pages = {
 
 const protectedPages = {
   social: ['/posts', '/saved', '/explore', '/explore/people', '/stories', '/profile/smoke-user', '/p/00000000-0000-4000-8000-000000000001'],
+  settings: ['/settings', '/settings/story-history'],
   messaging: ['/chat', '/chat/00000000-0000-4000-8000-000000000001', '/notifications'],
 };
 
@@ -97,6 +99,20 @@ test('saved posts validate stored IDs, retain order and toggle without duplicate
   assert.deepEqual(toggleSavedPost([second, first], second), [first]);
   assert.deepEqual(toggleSavedPost([first], 'invalid'), [first]);
   assert.deepEqual(parseSavedPosts('{'), []);
+});
+
+test('story groups deduplicate uploads and expire at exactly 24 hours', () => {
+  const now = Date.parse('2026-12-01T12:00:00Z');
+  const time = (age) => new Date(now - age).toISOString();
+  const own = { id: 'own', userId: 'me', createdAt: time(20) };
+  const latest = { id: 'new', userId: 'other', createdAt: time(10) };
+  const oldest = { id: 'earlier', userId: 'other', createdAt: time(STORY_LIFETIME_MS - 1) };
+  const expired = { id: 'expired', userId: 'me', createdAt: time(STORY_LIFETIME_MS) };
+  const data = [latest, own, own, expired, oldest];
+  const groups = groupActiveStories(data, now);
+  assert.deepEqual(groups.get('me'), [own]);
+  assert.deepEqual(groups.get('other'), [oldest, latest]);
+  assert.deepEqual(groupActiveStories(data, now + 1).get('other'), [latest]);
 });
 
 test('unknown routes return 404', async () => {
@@ -159,6 +175,7 @@ test('signed-in SSR includes feed, Explore, permalink, fresh story, and people d
     assert.ifError(error);
     assert.ok(data.session);
     assert.ifError((await client.rpc('reserve_username', { candidate: username })).error);
+    assert.ifError((await client.from('profiles').update({ name: 'Story test member' }).eq('id', data.user.id)).error);
     const post = await client.from('posts').insert({ user_id: data.user.id, caption: username })
       .select('id').single();
     assert.ifError(post.error);
@@ -174,9 +191,16 @@ test('signed-in SSR includes feed, Explore, permalink, fresh story, and people d
   const [member, unrelated] = await Promise.all([createMember(), createMember()]);
   const fresh = `${member.userId}/stories/smoke-fresh.png`;
   const expired = `${member.userId}/stories/smoke-expired.png`;
+  const otherFresh = `${unrelated.userId}/stories/smoke-other-fresh.png`;
+  const otherExpired = `${unrelated.userId}/stories/smoke-other-expired.png`;
   assert.ifError((await member.client.from('stories').insert([
     { user_id: member.userId, file_url: fresh, file_type: 'image', created_at: new Date().toISOString() },
     { user_id: member.userId, file_url: expired, file_type: 'image', created_at: '2000-01-01T00:00:00Z' },
+  ])).error);
+
+  assert.ifError((await unrelated.client.from('stories').insert([
+    { user_id: unrelated.userId, file_url: otherFresh, file_type: 'image', created_at: new Date().toISOString() },
+    { user_id: unrelated.userId, file_url: otherExpired, file_type: 'image', created_at: '2000-01-01T00:00:00Z' },
   ])).error);
 
   async function render(path) {
@@ -190,9 +214,9 @@ test('signed-in SSR includes feed, Explore, permalink, fresh story, and people d
     return response.text();
   }
 
-  const [feed, explore, post, stories, missing, directory, saved] = await Promise.all([
+  const [feed, explore, post, stories, missing, directory, saved, settings, history] = await Promise.all([
     render('/posts'), render('/explore'), render(`/p/${unrelated.postId}`),
-    render('/stories'), render('/p/00000000-0000-4000-8000-000000000001'), render('/explore/people'), render('/saved'),
+    render('/stories'), render('/p/00000000-0000-4000-8000-000000000001'), render('/explore/people'), render('/saved'), render('/settings'), render('/settings/story-history'),
   ]);
   assert.ok(feed.includes(`>${member.caption}</`));
   assert.ok(!feed.includes(unrelated.caption));
@@ -212,7 +236,13 @@ test('signed-in SSR includes feed, Explore, permalink, fresh story, and people d
   assert.match(explore, /href="\/explore\/people"/);
   assert.ok(!directory.includes(`${unrelated.caption}@example.com`));
   for (const page of [feed, stories]) {
-    assert.ok(page.includes(`src="${fresh}"`));
-    assert.ok(!page.includes(expired));
+    assert.ok(page.includes('aria-label="View your story"'));
+    assert.ok(page.includes(`src="${otherFresh}"`));
+    assert.ok(!page.includes(`src="${fresh}"`), 'own story should only appear in Your story');
+    assert.ok(!page.includes(expired) && !page.includes(otherExpired));
   }
+  assert.ok(settings.includes('>Bookmarks</strong>') && settings.includes('href="/saved"'));
+  assert.ok(settings.includes('>Story history</strong>') && settings.includes('>Sign out</button>'));
+  assert.ok(history.includes(`src="${expired}"`));
+  for (const excluded of [fresh, otherFresh, otherExpired]) assert.ok(!history.includes(excluded));
 });

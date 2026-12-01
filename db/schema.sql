@@ -461,7 +461,9 @@ create policy "follows delete own" on public.follows
 
 drop policy if exists "stories read" on public.stories;
 create policy "stories read" on public.stories
-  for select to authenticated using (true);
+  for select to authenticated using (
+    auth.uid() = user_id or created_at > now() - interval '24 hours'
+  );
 
 drop policy if exists "stories insert own" on public.stories;
 create policy "stories insert own" on public.stories

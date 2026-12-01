@@ -20,11 +20,13 @@ export default function PostsFeed({
   initialPosts,
   initialFollowingIds,
   initialStories,
+  initialNow,
 }: {
   initialUser: UserProfile;
   initialPosts: Post[] | null;
   initialFollowingIds: string[] | null;
   initialStories: Story[] | null;
+  initialNow: number;
 }) {
   const currentUser = useAuthStore((state) => state.user);
   const user = currentUser ?? initialUser;
@@ -67,7 +69,7 @@ export default function PostsFeed({
     <div className="page feed-page">
       <div className="feed-column">
         <div className="feed-card feed-stories">
-          <StoryCarousel initialStories={initialStories} />
+          <StoryCarousel initialStories={initialStories} initialUser={initialUser} initialNow={initialNow} />
         </div>
 
         <button type="button" className="feed-card compose-cta" onClick={() => openCreate('post')}>

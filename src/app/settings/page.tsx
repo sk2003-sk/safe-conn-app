@@ -1,0 +1,30 @@
+import Link from 'next/link';
+import { redirect } from 'next/navigation';
+import { getServerSession } from '@/lib/serverSession';
+import { SettingsSignOut } from '@/components/Settings/SettingsSignOut';
+import { Icon } from '@/components/ui/Icon';
+
+export default async function SettingsPage() {
+  if (!(await getServerSession()).user) redirect('/auth/login');
+
+  return (
+    <div className="page feed-page">
+      <div className="feed-column">
+        <header className="feed-title"><h1>Settings</h1></header>
+        <section className="feed-card settings-options" aria-label="Account settings">
+          <Link href="/settings/story-history" className="settings-option">
+            <Icon name="image" size={20} />
+            <span><strong>Story history</strong><small>View your stories after they expire.</small></span>
+          </Link>
+          <Link href="/saved" className="settings-option">
+            <Icon name="bookmark" size={20} />
+            <span><strong>Bookmarks</strong><small>Open posts you saved in this browser.</small></span>
+          </Link>
+        </section>
+        <section className="feed-card settings-options" aria-label="Session">
+          <SettingsSignOut />
+        </section>
+      </div>
+    </div>
+  );
+}

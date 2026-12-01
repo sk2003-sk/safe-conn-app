@@ -13,7 +13,8 @@ A private, AI-protected social app built with Next.js 16 (App Router), React 19,
 - Home feed built from the people you follow, with suggestions when you are new
 - Explore page with people search and a photo grid; tap a photo for its own post page
 - Share post links and save bookmarks privately in the current browser
-- Posts, likes, comments, 24-hour stories, and a profile grid of your own posts
+- Posts, likes, comments, one story ring per author, and a profile grid of your own posts
+- Stories expire from the active viewer after 24 hours. Settings includes your story history, bookmarks, and sign-out. Replying to another member’s active story sends a private message.
 - Realtime two-way chat: both participants see new messages immediately
 - Notifications for likes, comments, follows, and new messages, linking to the right place
 - Delete your own posts from the post menu
@@ -33,7 +34,7 @@ A private, AI-protected social app built with Next.js 16 (App Router), React 19,
 1. In the dashboard open **SQL Editor → New query**.
 2. Copy everything from [db/schema.sql](./db/schema.sql) and click **Run** (or press Cmd/Ctrl + Enter).
 
-This creates the tables (`profiles`, `posts`, `post_likes`, `post_comments`, `follows`, `stories`, `chats`, `messages`, `notifications`), enables Row Level Security, publishes realtime changes for social and chat tables, and creates two storage buckets with a 50 MB file limit. The public `media` bucket serves profile, post, and story assets. The private `chat-media` bucket restricts downloads to chat participants.
+This creates the tables (`profiles`, `posts`, `post_likes`, `post_comments`, `follows`, `stories`, `chats`, `messages`, `notifications`), enables Row Level Security, publishes realtime changes for social and chat tables, and creates two storage buckets with a 50 MB file limit. Apply the current schema to enforce story expiration for database reads. The legacy public `media` bucket serves profile, post, and story assets; previously shared direct media URLs do not expire with the viewer. The private `chat-media` bucket restricts downloads to chat participants.
 
 ## 3. Turn off email confirmation
 

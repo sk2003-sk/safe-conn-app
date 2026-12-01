@@ -1,7 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Story } from '@/types';
 
-const DAY_MS = 24 * 60 * 60 * 1000;
+import { STORY_LIFETIME_MS } from './storyTimeline.mjs';
 
 interface StoryRow {
   id: string;
@@ -24,15 +24,29 @@ function mapStory(row: StoryRow): Story {
 }
 
 export async function fetchStories(client: SupabaseClient): Promise<Story[]> {
-  const threshold = new Date(Date.now() - DAY_MS).toISOString();
+  const threshold = new Date(Date.now() - STORY_LIFETIME_MS).toISOString();
   const { data, error } = await client
     .from('stories')
     .select('id, user_id, file_url, file_type, created_at, author:profiles!stories_user_id_fkey(name)')
-    .gte('created_at', threshold)
+    .gt('created_at', threshold)
+    .in('file_type', ['image', 'video'])
     .order('created_at', { ascending: false })
     .limit(100);
   if (error) throw new Error(error.message);
   return ((data ?? []) as unknown as StoryRow[])
     .filter((story) => story.file_type === 'image' || story.file_type === 'video')
     .map(mapStory);
+}
+
+export async function fetchStoryHistory(client: SupabaseClient, userId: string, offset: number, limit: number) {
+  const { data, error } = await client.from('stories')
+    .select('id,user_id,file_url,file_type,created_at')
+    .eq('user_id', userId)
+    .lte('created_at', new Date(Date.now() - STORY_LIFETIME_MS).toISOString())
+    .in('file_type', ['image', 'video'])
+    .order('created_at', { ascending: false }).order('id')
+    .range(offset, offset + limit);
+  if (error) throw new Error(error.message);
+  const rows = (data ?? []) as unknown as StoryRow[];
+  return { stories: rows.slice(0, limit).map(mapStory), hasMore: rows.length > limit };
 }
