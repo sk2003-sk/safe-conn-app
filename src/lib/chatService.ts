@@ -1,4 +1,5 @@
 import { supabase, uniqueChannel } from './supabase';
+import { fetchChatMessages, mapMessage, type MessageRow } from './chatQueries';
 import type { Chat, ChatMessage, SafetyCheck } from '@/types';
 
 interface ChatRow {
@@ -6,17 +7,6 @@ interface ChatRow {
   participants: string[];
   created_at: string;
   updated_at: string;
-}
-
-interface MessageRow {
-  id: string;
-  chat_id: string;
-  sender_id: string;
-  content: string;
-  file_url: string | null;
-  file_type: string | null;
-  ai_response: SafetyCheck | null;
-  created_at: string;
 }
 
 function mapChat(row: ChatRow, messages?: ChatMessage[]): Chat {
@@ -49,18 +39,6 @@ async function attachLastMessages(rows: ChatRow[]): Promise<Chat[]> {
     const last = latest.get(row.id);
     return mapChat(row, last ? [last] : []);
   });
-}
-
-function mapMessage(row: MessageRow): ChatMessage {
-  return {
-    senderId: row.sender_id,
-    content: row.content,
-    encoding: 'plain',
-    fileUrl: row.file_url,
-    fileType: row.file_type,
-    aiResponse: row.ai_response,
-    timestamp: row.created_at,
-  };
 }
 
 export function listenToChats(
@@ -205,27 +183,15 @@ export function listenToMessages(
   chatId: string,
   onData: (messages: ChatMessage[]) => void,
   onError?: (error: Error) => void,
+  hasInitialMessages = false,
 ) {
   let active = true;
 
-  const load = () =>
-    supabase
-      .from('messages')
-      .select('*')
-      .eq('chat_id', chatId)
-      .order('created_at', { ascending: false })
-      .order('id', { ascending: false })
-      .limit(500)
-      .then(({ data, error }) => {
-        if (!active) return;
-        if (error) {
-          onError?.(new Error(error.message));
-          return;
-        }
-        onData(((data ?? []) as MessageRow[]).reverse().map(mapMessage));
-      });
+  const load = () => fetchChatMessages(supabase, chatId, 500)
+    .then((messages) => { if (active) onData(messages); })
+    .catch((error) => { if (active) onError?.(error instanceof Error ? error : new Error('Could not load messages.')); });
 
-  void load();
+  if (!hasInitialMessages) void load();
 
   const channel = uniqueChannel('messages')
     .on(
@@ -233,7 +199,7 @@ export function listenToMessages(
       { event: '*', schema: 'public', table: 'messages', filter: `chat_id=eq.${chatId}` },
       load,
     )
-    .subscribe();
+    .subscribe((status) => { if (status === 'SUBSCRIBED') void load(); });
 
   return () => {
     active = false;

@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
-import { getServerSession } from '@/lib/serverSession';
+import { getServerIdentity } from '@/lib/serverSession';
 import { fetchStoryHistory } from '@/lib/storyQueries';
 
 const PAGE_SIZE = 18;
@@ -9,12 +9,12 @@ const dateFormat = new Intl.DateTimeFormat('en', { dateStyle: 'medium', timeZone
 export default async function StoryHistoryPage({ searchParams }: {
   searchParams: Promise<{ page?: string | string[] }>;
 }) {
-  const [{ page: requested }, { client, user }] = await Promise.all([searchParams, getServerSession()]);
-  if (!user) redirect('/auth/login');
+  const [{ page: requested }, { client, uid }] = await Promise.all([searchParams, getServerIdentity()]);
+  if (!uid) redirect('/auth/login');
 
   const number = typeof requested === 'string' && /^[1-9]\d*$/.test(requested) ? Number(requested) : 1;
   const page = Number.isSafeInteger(number * PAGE_SIZE) ? number : 1;
-  const { stories, hasMore } = await fetchStoryHistory(client, user.uid, (page - 1) * PAGE_SIZE, PAGE_SIZE);
+  const { stories, hasMore } = await fetchStoryHistory(client, uid, (page - 1) * PAGE_SIZE, PAGE_SIZE);
   if (!stories.length && page > 1) redirect('/settings/story-history');
 
   return (

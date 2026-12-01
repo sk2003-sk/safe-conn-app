@@ -16,11 +16,13 @@ const ICONS: Record<string, IconName> = {
   system: 'shield',
 };
 
-export default function NotificationList() {
+export default function NotificationList({ initialItems }: { initialItems: AppNotification[] | null }) {
   const router = useRouter();
-  const { notifications: items, unreadNotificationIds, markRead, loading, notificationError } = useUnreadActivity();
+  const { notifications, unreadNotificationIds, markRead, loading, notificationError } = useUnreadActivity();
 
-  if (loading) {
+  const items = loading || notificationError ? initialItems ?? notifications : notifications;
+
+  if (loading && !initialItems) {
     return (
       <div className="empty">
         <span className="spinner dark" />
@@ -49,7 +51,7 @@ export default function NotificationList() {
       </div>
       <div className="notif-body">
         <div className="notif-text">{item.content}</div>
-        <div className="notif-time">{relativeTime(item.createdAt)}</div>
+        <div className="notif-time" suppressHydrationWarning>{relativeTime(item.createdAt)}</div>
       </div>
       {unreadNotificationIds.has(item.id) ? <UnreadDot /> : null}
     </>

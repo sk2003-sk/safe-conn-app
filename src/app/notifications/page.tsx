@@ -1,10 +1,12 @@
-'use client';
-
-import { useAuthStore } from '@/store/useAuthStore';
+import { redirect } from 'next/navigation';
+import { getServerIdentity } from '@/lib/serverSession';
+import { fetchNotificationRows } from '@/lib/notificationQueries';
 import NotificationList from '@/components/Notification/NotificationList';
 
-export default function NotificationsPage() {
-  const user = useAuthStore((state) => state.user);
+export default async function NotificationsPage() {
+  const { client, uid } = await getServerIdentity();
+  if (!uid) redirect('/auth/login');
+  const items = await fetchNotificationRows(client, uid).catch(() => null);
 
   return (
     <div className="page feed-page">
@@ -15,7 +17,7 @@ export default function NotificationsPage() {
         </header>
 
         <div className="feed-card" style={{ overflow: 'hidden' }}>
-          {user ? <NotificationList /> : null}
+          <NotificationList initialItems={items} />
         </div>
       </div>
     </div>

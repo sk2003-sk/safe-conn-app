@@ -28,27 +28,31 @@ export default function MessageList({
   currentUid,
   otherName,
   otherId,
+  initialMessages,
 }: {
   chatId: string;
   currentUid: string;
   otherName: string;
   otherId?: string;
+  initialMessages?: ChatMessage[] | null;
 }) {
   const { markRead } = useUnreadActivity();
-  const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [messages, setMessages] = useState<ChatMessage[]>(initialMessages ?? []);
   const [error, setError] = useState('');
+  const [hasMounted, setHasMounted] = useState(false);
+  useEffect(() => { setHasMounted(true); }, []);
   const endRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
-    setMessages([]);
     setError('');
     const unsubscribe = listenToMessages(
       chatId,
       (items) => setMessages(items),
       (snapshotError) => setError(snapshotError.message),
+      Boolean(initialMessages),
     );
     return () => unsubscribe();
-  }, [chatId]);
+  }, [chatId, initialMessages]);
 
   useEffect(() => {
     if (!endRef.current) return;
@@ -94,14 +98,15 @@ export default function MessageList({
         {messages.map((message, index) => {
           const own = message.senderId === currentUid;
           const previous = messages[index - 1];
-          const showDay = !previous || dayLabel(previous.timestamp) !== dayLabel(message.timestamp);
+          const label = hasMounted ? dayLabel : (timestamp: string) => timestamp.slice(0, 10);
+          const showDay = !previous || label(previous.timestamp) !== label(message.timestamp);
           const storyId = message.aiResponse?.storyId;
           const { text, isStoryReply } = storyReplyBody(messageText(message), storyId);
           const safe = Boolean(message.aiResponse);
 
           return (
             <Fragment key={`${message.timestamp}-${index}`}>
-              {showDay ? <div className="day-divider">{dayLabel(message.timestamp)}</div> : null}
+              {showDay ? <div className="day-divider" suppressHydrationWarning>{label(message.timestamp)}</div> : null}
               <div className={`msg-row${own ? ' own' : ''}`}>
                 {!own ? <Avatar name={otherName} size={26} /> : null}
                 <div className="bubble">
@@ -114,7 +119,7 @@ export default function MessageList({
                   {text ? <p>{text}</p> : null}
                   <div className={`msg-meta${safe ? ' safe' : ''}`}>
                     {safe ? <Icon name="shield" size={10} /> : null}
-                    <span>{clockTime(message.timestamp)}</span>
+                    <span suppressHydrationWarning>{clockTime(message.timestamp)}</span>
                   </div>
                 </div>
               </div>

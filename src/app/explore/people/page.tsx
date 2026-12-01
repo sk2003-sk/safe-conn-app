@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
-import { getServerSession } from '@/lib/serverSession';
+import { getServerIdentity } from '@/lib/serverSession';
 import { Avatar } from '@/components/ui/Avatar';
 import { FollowButton } from '@/components/User/FollowButton';
 import type { UserProfile } from '@/types';
@@ -12,8 +12,8 @@ export default async function PeoplePage({
 }: {
   searchParams: Promise<{ page?: string | string[] }>;
 }) {
-  const [{ page: requestedPage }, { client, user }] = await Promise.all([searchParams, getServerSession()]);
-  if (!user) redirect('/auth/login');
+  const [{ page: requestedPage }, { client, uid }] = await Promise.all([searchParams, getServerIdentity()]);
+  if (!uid) redirect('/auth/login');
 
   const parsedPage = typeof requestedPage === 'string' && /^[1-9]\d*$/.test(requestedPage)
     ? Number(requestedPage)
@@ -56,7 +56,7 @@ export default async function PeoplePage({
                   {profile.username ? <span className="follow-sub">{profile.name}</span> : null}
                 </span>
               </Link>
-              {profile.uid === user.uid ? <span className="follow-sub">You</span> : <FollowButton target={profile} />}
+              {profile.uid === uid ? <span className="follow-sub">You</span> : <FollowButton target={profile} />}
             </div>
           ))}
         </section>

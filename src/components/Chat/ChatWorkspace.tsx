@@ -1,12 +1,18 @@
 'use client';
 
+import type { Chat, ChatMessage } from '@/types';
 import { useEffect } from 'react';
 import { useChatUI } from '@/contexts/ChatContext';
 import ChatWindow from '@/components/Chat/ChatWindow';
 import { ChatRail } from '@/components/Chat/ChatRail';
 import { Icon } from '@/components/ui/Icon';
 
-export function ChatWorkspace({ initialChatId }: { initialChatId?: string }) {
+export function ChatWorkspace({ initialChatId, initialChat, initialMessages, viewerId }: {
+  initialChatId?: string;
+  initialChat?: Chat | null;
+  initialMessages?: ChatMessage[] | null;
+  viewerId?: string;
+}) {
   const { selectedChatId, openChat, closeChat } = useChatUI();
 
   useEffect(() => {
@@ -14,8 +20,10 @@ export function ChatWorkspace({ initialChatId }: { initialChatId?: string }) {
     else closeChat();
   }, [initialChatId, openChat, closeChat]);
 
+  const activeChatId = initialChatId ?? selectedChatId;
+
   return (
-    <div className={`dm-page${selectedChatId ? ' has-chat' : ''}`}>
+    <div className={`dm-page${activeChatId ? ' has-chat' : ''}`}>
       <section className="dm-rail" aria-label="Conversations">
         <header className="dm-rail-head">
           <h1>Messages</h1>
@@ -24,8 +32,8 @@ export function ChatWorkspace({ initialChatId }: { initialChatId?: string }) {
       </section>
 
       <section className="dm-pane">
-        {selectedChatId ? (
-          <ChatWindow chatId={selectedChatId} />
+        {activeChatId ? (
+          <ChatWindow key={activeChatId} chatId={activeChatId} initialChat={initialChat} initialMessages={initialMessages} viewerId={viewerId} />
         ) : (
           <div className="chat-empty">
             <div className="chat-empty-inner">

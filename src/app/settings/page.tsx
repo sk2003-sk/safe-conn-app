@@ -1,11 +1,11 @@
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
-import { getServerSession } from '@/lib/serverSession';
+import { getServerIdentity } from '@/lib/serverSession';
 import { SettingsSignOut } from '@/components/Settings/SettingsSignOut';
 import { Icon } from '@/components/ui/Icon';
 
 export default async function SettingsPage() {
-  if (!(await getServerSession()).user) redirect('/auth/login');
+  if (!(await getServerIdentity()).uid) redirect('/auth/login');
 
   return (
     <div className="page feed-page">

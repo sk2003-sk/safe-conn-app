@@ -7,31 +7,35 @@ import { useAuthStore } from '@/store/useAuthStore';
 import { useChatUI } from '@/contexts/ChatContext';
 import { listenToChat } from '@/lib/chatService';
 import { getUser } from '@/lib/userService';
-import type { Chat, UserProfile } from '@/types';
+import type { Chat, ChatMessage, UserProfile } from '@/types';
 import MessageList from './MessageList';
 import MessageInput from './MessageInput';
 import { Avatar } from '@/components/ui/Avatar';
 import { Icon } from '@/components/ui/Icon';
 
-export default function ChatWindow({ chatId }: { chatId: string }) {
-  const user = useAuthStore((state) => state.user);
+export default function ChatWindow({ chatId, initialChat, initialMessages, viewerId }: {
+  chatId: string;
+  initialChat?: Chat | null;
+  initialMessages?: ChatMessage[] | null;
+  viewerId?: string;
+}) {
+  const userId = useAuthStore((state) => state.user?.uid) ?? viewerId;
   const router = useRouter();
   const { closeChat } = useChatUI();
-  const [chat, setChat] = useState<Chat | null>(null);
+  const [chat, setChat] = useState<Chat | null>(initialChat ?? null);
   const [other, setOther] = useState<UserProfile | null>(null);
   const [error, setError] = useState('');
 
   useEffect(() => {
-    if (!user) return;
+    if (!userId) return;
     setError('');
-    setChat(null);
     setOther(null);
 
     const unsubscribe = listenToChat(
       chatId,
       (data) => {
         setChat(data);
-        const otherId = data?.participants?.find((participant) => participant !== user.uid);
+        const otherId = data?.participants?.find((participant) => participant !== userId);
         if (!otherId) return;
         getUser(otherId)
           .then(setOther)
@@ -41,9 +45,9 @@ export default function ChatWindow({ chatId }: { chatId: string }) {
     );
 
     return () => unsubscribe();
-  }, [chatId, user]);
+  }, [chatId, userId]);
 
-  if (!user) return null;
+  if (!userId) return null;
 
   if (error) {
     return (
@@ -102,7 +106,7 @@ export default function ChatWindow({ chatId }: { chatId: string }) {
         </span>
       </header>
 
-      <MessageList key={chatId} chatId={chatId} currentUid={user.uid} otherName={name} otherId={chat.participants.find((id) => id !== user.uid)} />
+      <MessageList key={chatId} chatId={chatId} currentUid={userId} initialMessages={initialMessages} otherName={name} otherId={chat.participants.find((id) => id !== userId)} />
       <MessageInput chatId={chatId} />
     </section>
   );

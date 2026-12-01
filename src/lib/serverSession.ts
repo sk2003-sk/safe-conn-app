@@ -4,14 +4,18 @@ import { cache } from 'react';
 import { key, url } from './supabaseConfig';
 import type { UserProfile } from '@/types';
 
-export const getServerSession = cache(async () => {
+export const getServerIdentity = cache(async () => {
   const cookieStore = await cookies();
   const client = createServerClient(url, key, {
     cookies: { getAll: () => cookieStore.getAll() },
   });
   const { data, error } = await client.auth.getClaims();
-  const uid = data?.claims.sub;
-  if (error || !uid) return { client, user: null };
+  return { client, uid: error ? null : data?.claims.sub ?? null };
+});
+
+export const getServerSession = cache(async () => {
+  const { client, uid } = await getServerIdentity();
+  if (!uid) return { client, user: null };
 
   const { data: profile } = await client.from('profiles')
     .select('name,username,avatar_url')

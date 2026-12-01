@@ -209,6 +209,14 @@ test('signed-in SSR includes feed, Explore, permalink, fresh story, and people d
     { user_id: unrelated.userId, file_url: otherExpired, file_type: 'image', created_at: '2000-01-01T00:00:00Z' },
   ])).error);
 
+  const chat = await unrelated.client.from('chats').insert({
+    participants: [member.userId, unrelated.userId],
+  }).select('id').single();
+  assert.ifError(chat.error);
+  assert.ifError((await unrelated.client.from('messages').insert({
+    chat_id: chat.data.id, sender_id: unrelated.userId, content: 'Server rendered chat fixture',
+  })).error);
+
   async function render(path) {
     const response = await fetch(origin + path, {
       redirect: 'manual',
@@ -220,9 +228,10 @@ test('signed-in SSR includes feed, Explore, permalink, fresh story, and people d
     return response.text();
   }
 
-  const [feed, explore, post, stories, missing, directory, saved, settings, history] = await Promise.all([
+  const [feed, explore, post, stories, missing, directory, saved, settings, history, profile, conversation, notifications] = await Promise.all([
     render('/posts'), render('/explore'), render(`/p/${unrelated.postId}`),
-    render('/stories'), render('/p/00000000-0000-4000-8000-000000000001'), render('/explore/people'), render('/saved'), render('/settings'), render('/settings/story-history'),
+    render('/stories'), render('/p/00000000-0000-4000-8000-000000000001'), render('/explore/people'), render('/saved'), render('/settings'), render('/settings/story-history'), render(`/profile/${unrelated.caption}`),
+    render(`/chat/${chat.data.id}`), render('/notifications'),
   ]);
   assert.ok(feed.includes(`>${member.caption}</`));
   assert.ok(!feed.includes(unrelated.caption));
@@ -232,6 +241,10 @@ test('signed-in SSR includes feed, Explore, permalink, fresh story, and people d
   assert.ok(missing.includes('This post is no longer available.'));
   assert.ok(directory.includes('>All people</'));
   assert.ok(saved.includes('>Saved posts</'));
+  assert.ok(profile.includes('profile-top') && profile.includes(unrelated.caption));
+  assert.ok(conversation.includes('>Server rendered chat fixture<'));
+  assert.ok(notifications.includes('sent you a message'));
+
   assert.ok(post.includes('aria-label="Share post"'));
   assert.ok(post.includes('aria-label="Save post"'));
   const profileRows = directory.split('<section class="feed-card explore-people"')[1]?.split('</section>')[0];
