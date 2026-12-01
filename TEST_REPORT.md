@@ -21,3 +21,7 @@ Vercel's Git-triggered preview compiled and type-checked, then failed during pag
 After applying the story schema to disposable Supabase, all 6 database integration tests and all 25 HTTP smoke tests passed. Cases cover one-way versus mutual follows, access after unfollow, expired owner history, rejection of direct storage signing by a viewer, authenticated byte-range video playback, and share links across login. Lint, the production build and TypeScript passed.
 
 The native device share sheet and live moderation provider were outside the automated checks. Hosted preview and production checks remain pending.
+
+## Production rollout verification
+
+The hosted SQL Editor confirmed the installed chat RPC, private story bucket and the expected three story policies. Anonymous calls to create a chat returned 401 and anonymous selects returned zero stories. Vercel reported revision `ee71ae5` ready. The live login and manifest returned 200, Stories redirected anonymous visitors to sign-in and direct anonymous requests for protected story media returned 401. Signed-in production media playback and provider moderation remain unverified.

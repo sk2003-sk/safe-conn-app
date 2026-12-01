@@ -24,3 +24,7 @@ The tested batch was pushed to `codex/phase-2-direct-chat` at `fac37c4`. Vercel'
 - Added share links with the device share sheet or clipboard fallback. Linked stories honor access policy and expiry.
 - Configured the service-role key as a server-only deployment input. Story videos in protected storage are limited to 50 MB. Previously public assets were preserved and still require a separate migration to revoke old links.
 - Publish-time moderation at the database boundary, hosted migration and authenticated production verification remain open.
+
+## Production rollout
+
+Deployed `ee71ae5` on December 1, 2026 after the hosted Supabase transaction installed the chat RPC and trigger, story audience rules and private story bucket. Vercel reported the production deployment ready, and the production alias passed unauthenticated smoke checks. Production signed-in playback and provider moderation remain unverified.
