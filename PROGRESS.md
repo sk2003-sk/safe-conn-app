@@ -49,11 +49,11 @@ The production migration was approved and installed on December 1, 2026. Vercel 
 - A block removes mutual follow/request rows and prevents either account from discovering, reading or engaging with the other's profile, posts and public Stories.
 - Added profile actions to block/unblock or report an account, plus disposable integration coverage for relationship removal and report confidentiality.
 
-This policy batch is build-verified locally and awaits a separate production migration approval before it can be deployed.
+The safety migration was installed in production on December 4, 2026 alongside synced bookmarks, then deployed in `dpl_8UsqNBYyNJ1ZDnScGiDfm3imRH5Q`.
 
 ## Phase 4 — synced bookmarks (release preparation)
 
 - Added a private `saved_posts` data model and owner-only access policy.
 - Existing browser bookmarks are retained and merged on sign-in while future changes sync across devices.
 
-The saved-posts schema is ready to apply alongside the queued safety migration.
+The saved-posts schema was installed in production on December 4, 2026 alongside the safety migration, then deployed in `dpl_8UsqNBYyNJ1ZDnScGiDfm3imRH5Q`.

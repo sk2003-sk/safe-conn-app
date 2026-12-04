@@ -38,8 +38,12 @@ The production SQL migration subsequently completed successfully in Supabase. Ve
 
 ## Blocking and reporting release preparation
 
-Lint, TypeScript and the production webpack build passed. The disposable-database suite now also covers a block removing a follow relationship, hiding the account and post from the blocker, and limiting report visibility to its reporter. It awaits execution after the local or hosted schema migration is applied.
+Lint, TypeScript and the production webpack build passed. The disposable-database suite also covers a block removing a follow relationship, hiding the account and post from the blocker, and limiting report visibility to its reporter. The hosted migration succeeded; disposable database integration remains unrun in this environment.
 
 ## Synced bookmarks release preparation
 
-Lint, TypeScript and the production webpack build passed after adding synced saved posts. The privacy policy limits these rows to their owner; hosted integration verification awaits the same queued schema migration.
+Lint, TypeScript and the production webpack build passed after adding synced saved posts. The privacy policy limits these rows to their owner. The hosted migration succeeded, the production build is Ready, and anonymous saved/settings routes redirect to sign-in. Cross-device signed-in interaction still needs authenticated browser verification.
+
+## Combined safety and bookmarks production rollout
+
+The Supabase SQL editor returned “Success. No rows returned” after the transaction created `user_blocks`, `reports`, and `saved_posts`, replaced account/profile and content visibility policies, installed the block cleanup trigger, and added the block table to Realtime. Vercel deployment `dpl_8UsqNBYyNJ1ZDnScGiDfm3imRH5Q` is Ready. Production `/auth/login` returned 200; anonymous `/saved` and `/settings` returned 307 to `/auth/login`.
