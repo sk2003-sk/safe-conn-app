@@ -178,6 +178,22 @@ test('private stories require both follows and keep the archive owner-only', asy
   assert.equal(invalid.error?.code, '42501');
 });
 
+test('highlighted archived stories are visible only to the profile audience', async () => {
+  const archived = result(await alice.client.from('stories').insert({
+    user_id: alice.id, file_url: 'https://example.com/highlight.jpg', file_type: 'image', visibility: 'public',
+    created_at: '2000-01-01T00:00:00Z',
+  }).select('id').single());
+  const highlight = result(await alice.client.from('story_highlights').insert({
+    user_id: alice.id, title: 'Favorites', story_ids: [archived.id],
+  }).select('id').single());
+  assert.deepEqual(result(await outsider.client.from('story_highlights').select('title').eq('id', highlight.id)), [{ title: 'Favorites' }]);
+  assert.deepEqual(result(await outsider.client.from('stories').select('id').eq('id', archived.id)), [{ id: archived.id }]);
+  result(await alice.client.from('profiles').update({ account_visibility: 'private' }).eq('id', alice.id));
+  assert.deepEqual(result(await outsider.client.from('story_highlights').select('id').eq('id', highlight.id)), []);
+  assert.deepEqual(result(await outsider.client.from('stories').select('id').eq('id', archived.id)), []);
+  result(await alice.client.from('profiles').update({ account_visibility: 'public' }).eq('id', alice.id));
+});
+
 test('reciprocal chat starts share a thread and older clients cannot duplicate it', async () => {
   const [first, second] = await Promise.all([
     alice.client.rpc('get_or_create_direct_chat', { other_id: outsider.id }),

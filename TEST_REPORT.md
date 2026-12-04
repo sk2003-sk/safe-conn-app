@@ -51,3 +51,7 @@ The Supabase SQL editor returned “Success. No rows returned” after the trans
 ## Bookmark collections update
 
 Lint, TypeScript, and the production webpack build pass. Added disposable-database coverage for collection creation, saved-post assignment, and owner-only reads. The local Supabase CLI is not installed, so this integration case needs execution against the next disposable database run. The hosted migration succeeded; deployment `dpl_CTr7b2x339LgZbx8eqDSM5a2uQ3n` is Ready. Production login returned 200 and anonymous Saved redirected to sign-in. Signed-in collection interactions still need live browser verification.
+
+## Story Highlights update
+
+ESLint, TypeScript, the production webpack build, and all 24 runnable HTTP smoke tests pass (one authenticated SSR smoke test is skipped when test credentials are absent). The new Supabase integration case covers archived Story visibility through Highlights for public and private profiles. It could not run because disposable Supabase publishable/anon key and service credentials are not configured in this environment. The production SQL Editor confirmed the additive Highlights table, grants, RLS policies, and audience-aware Story read policy completed successfully. Signed-in production UI verification remains pending.

@@ -79,6 +79,12 @@ export interface Story {
   createdAt: string;
 }
 
+export interface StoryHighlight {
+  id: string;
+  title: string;
+  stories: Story[];
+}
+
 export interface AppNotification {
   id: string;
   userId: string;

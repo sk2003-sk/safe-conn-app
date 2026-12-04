@@ -6,7 +6,7 @@
 | 2 | Fix reproducible regressions, enforce existing security rules at data boundaries, verify migration compatibility, run local regression suites and verify fixes in a hosted environment. | In progress |
 | 3 | Complete account, profile and relationship flows. | In progress — private accounts, approvals, blocking and reporting rolled out; richer customization remains. |
 | 4 | Complete feed, posts, engagement and saved content. | In progress — synced bookmarks and private collections implemented; hosted collection schema rollout remains. |
-| 5 | Complete Stories, highlights, Reels and media workflows. | Pending |
+| 5 | Complete Stories, highlights, Reels and media workflows. | In progress — Highlights creation, audience-aware archive reads and profile viewing rolled out; stickers, editing and Reels remain. |
 | 6 | Complete Explore, search, trends and recommendations. | Pending |
 | 7 | Complete messaging and notifications. | Pending |
 | 8 | Build Notes, broadcast channels, calls and Live. | Pending |
@@ -18,3 +18,5 @@
 | 14 | Verify production release, rollback, backups and monitoring. | Pending |
 
 Phase 2 starts with atomic direct-chat creation. Its local acceptance checks are simultaneous reciprocal creation, reuse of existing threads, participant authorization and message delivery, including the authenticated rendered route. Story audience and authenticated storage have local integration coverage. Next, enforce the publish-time moderation boundary and verify hosted read state. Hosted acceptance requires a staged schema rehearsal and authenticated verification of media, chat, notification and story flows.
+
+Phase 5 Highlights acceptance: users can select archived Stories from Story History, group them under a unique title, and view them from a profile; only the profile audience can read the highlight and its expired Story rows. Remaining Stories work is legacy asset migration and sticker support, followed by Reels.

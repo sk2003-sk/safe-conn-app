@@ -111,6 +111,15 @@ create table if not exists public.stories (
   created_at timestamptz not null default now()
 );
 
+create table if not exists public.story_highlights (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references public.profiles(id) on delete cascade,
+  title text not null check (char_length(title) between 1 and 40),
+  story_ids uuid[] not null check (cardinality(story_ids) between 1 and 100),
+  created_at timestamptz not null default now(),
+  unique (user_id, title)
+);
+
 alter table public.stories
   add column if not exists visibility text not null default 'private'
   check (visibility in ('private', 'public'));
@@ -567,6 +576,7 @@ alter table public.reports enable row level security;
 alter table public.saved_posts enable row level security;
 alter table public.saved_collections enable row level security;
 alter table public.stories enable row level security;
+alter table public.story_highlights enable row level security;
 alter table public.chats enable row level security;
 alter table public.messages enable row level security;
 alter table public.notifications enable row level security;
@@ -689,7 +699,13 @@ create policy "saved collections own" on public.saved_collections
 drop policy if exists "stories read" on public.stories;
 create policy "stories read" on public.stories
   for select to authenticated using (
-    auth.uid() = user_id or (
+    auth.uid() = user_id
+    or exists (
+      select 1 from public.story_highlights h
+      where h.user_id = stories.user_id and stories.id = any(h.story_ids)
+        and public.can_view_profile(h.user_id)
+    )
+    or (
       created_at > now() - interval '24 hours'
       and (
         (visibility = 'public' and public.can_view_profile(user_id))
@@ -700,6 +716,32 @@ create policy "stories read" on public.stories
       )
     )
   );
+
+drop policy if exists "story highlights read audience" on public.story_highlights;
+create policy "story highlights read audience" on public.story_highlights
+  for select to authenticated using (public.can_view_profile(user_id));
+
+drop policy if exists "story highlights insert own" on public.story_highlights;
+create policy "story highlights insert own" on public.story_highlights
+  for insert to authenticated with check (
+    auth.uid() = user_id and not exists (
+      select 1 from unnest(story_ids) sid
+      where not exists (select 1 from public.stories s where s.id = sid and s.user_id = auth.uid())
+    )
+  );
+
+drop policy if exists "story highlights update own" on public.story_highlights;
+create policy "story highlights update own" on public.story_highlights
+  for update to authenticated using (auth.uid() = user_id) with check (
+    auth.uid() = user_id and not exists (
+      select 1 from unnest(story_ids) sid
+      where not exists (select 1 from public.stories s where s.id = sid and s.user_id = auth.uid())
+    )
+  );
+
+drop policy if exists "story highlights delete own" on public.story_highlights;
+create policy "story highlights delete own" on public.story_highlights
+  for delete to authenticated using (auth.uid() = user_id);
 
 drop policy if exists "stories insert own" on public.stories;
 create policy "stories insert own" on public.stories
@@ -781,6 +823,7 @@ grant select, insert, update, delete on
   public.saved_posts,
   public.saved_collections,
   public.stories,
+  public.story_highlights,
   public.messages
 to authenticated;
 

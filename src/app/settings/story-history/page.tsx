@@ -3,6 +3,7 @@ import { redirect } from 'next/navigation';
 import { getServerIdentity } from '@/lib/serverSession';
 import { storyExpiresAt } from '@/lib/storyTimeline.mjs';
 import { fetchStoryHistory } from '@/lib/storyQueries';
+import { StoryHighlightManager } from '@/components/Story/StoryHighlightManager';
 
 const PAGE_SIZE = 18;
 const dateFormat = new Intl.DateTimeFormat('en', { dateStyle: 'medium', timeZone: 'UTC' });
@@ -29,6 +30,8 @@ export default async function StoryHistoryPage({ searchParams }: {
           <Link href="/settings" className="link-btn">Back to Settings</Link>
         </header>
         {stories.length === 0 ? <p className="feed-card rail-empty">You haven’t posted a story yet.</p> : (
+          <>
+          <StoryHighlightManager stories={stories} />
           <div className="story-history-grid">
             {stories.map((story) => (
               <figure className="feed-card story-history-item" key={story.id}>
@@ -41,6 +44,7 @@ export default async function StoryHistoryPage({ searchParams }: {
               </figure>
             ))}
           </div>
+          </>
         )}
         {page > 1 || hasMore ? (
           <nav className="people-pagination" aria-label="Story history pages">

@@ -1,5 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
-import type { Story } from '@/types';
+import type { Story, StoryHighlight } from '@/types';
 import { storyMediaUrl } from './storyMedia';
 
 import { STORY_LIFETIME_MS } from './storyTimeline.mjs';
@@ -50,4 +50,19 @@ export async function fetchStoryHistory(client: SupabaseClient, userId: string, 
   if (error) throw new Error(error.message);
   const rows = (data ?? []) as unknown as StoryRow[];
   return { stories: rows.slice(0, limit).map(mapStory), hasMore: rows.length > limit };
+}
+
+export async function fetchStoryHighlights(client: SupabaseClient, userId: string): Promise<StoryHighlight[]> {
+  const { data, error } = await client.from('story_highlights').select('id,title,story_ids')
+    .eq('user_id', userId).order('created_at', { ascending: true });
+  if (error) throw new Error(error.message);
+  const rows = (data ?? []) as { id: string; title: string; story_ids: string[] }[];
+  const allIds = [...new Set(rows.flatMap(({ story_ids }) => story_ids))];
+  if (!allIds.length) return [];
+  const { data: storyData, error: storyError } = await client.from('stories')
+    .select('id,user_id,file_url,file_type,created_at').in('id', allIds);
+  if (storyError) throw new Error(storyError.message);
+  const byId = new Map(((storyData ?? []) as unknown as StoryRow[]).map((row) => [row.id, mapStory(row)]));
+  return rows.map(({ id, title, story_ids }) => ({ id, title, stories: story_ids.map((storyId) => byId.get(storyId)).filter((story): story is Story => Boolean(story)) }))
+    .filter(({ stories }) => stories.length > 0);
 }

@@ -1,6 +1,7 @@
 import { redirect } from 'next/navigation';
 import ProfileContent from '@/components/User/ProfileContent';
 import { fetchPosts } from '@/lib/postQueries';
+import { fetchStoryHighlights } from '@/lib/storyQueries';
 import { getServerSession } from '@/lib/serverSession';
 import type { UserProfile } from '@/types';
 
@@ -27,6 +28,7 @@ export default async function ProfilePage({ params }: { params: Promise<{ userna
   }
 
   const posts = profile ? await fetchPosts(client, profile.uid).catch(() => []) : [];
+  const highlights = profile ? await fetchStoryHighlights(client, profile.uid).catch(() => []) : [];
   return <ProfileContent key={`${user.uid}:${route}`} route={route}
-    initialProfile={profile} initialPosts={posts} initialUser={user} />;
+    initialProfile={profile} initialPosts={posts} initialHighlights={highlights} initialUser={user} />;
 }

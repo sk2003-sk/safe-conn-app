@@ -65,3 +65,11 @@ The saved-posts schema was installed in production on December 4, 2026 alongside
 - Added database integration coverage for collection and saved-post privacy.
 
 Lint, TypeScript, and the production build pass. The additive `saved_collections` migration succeeded in Supabase on December 4, 2026; Vercel deployment `dpl_CTr7b2x339LgZbx8eqDSM5a2uQ3n` is Ready, with login 200 and anonymous Saved redirecting to sign-in.
+
+## Phase 5 — Story Highlights
+
+- Added a Story History picker for archived Stories and saved titled Highlights.
+- Profiles load Highlights through the server-rendered data path and open the included photo or video Stories in a viewer.
+- RLS limits each Highlight and its archived Story rows to the owner's current profile audience; inserts and updates verify all Story IDs belong to the owner.
+- The additive `story_highlights` table and policy migration succeeded in the production Supabase SQL Editor on December 4, 2026. Source tests and production deployment are in progress.
+- Highlights can be created from the current Story History page. Editing/removing Highlights and sticker support remain open. A signed-in production interaction test is still needed.

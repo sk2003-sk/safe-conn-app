@@ -19,15 +19,15 @@ import {
 } from '@/lib/usernameService';
 import { uploadFile } from '@/lib/storage';
 import { toast } from '@/store/useToast';
-import type { Post, UserProfile } from '@/types';
+import type { Post, StoryHighlight, UserProfile } from '@/types';
 import { Avatar } from '@/components/ui/Avatar';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { Icon } from '@/components/ui/Icon';
 import { FollowButton } from '@/components/User/FollowButton';
 import { FollowListDialog } from '@/components/User/FollowListDialog';
 
-export default function ProfileContent({ route, initialProfile, initialPosts, initialUser }: {
-  route: string; initialProfile: UserProfile | null; initialPosts: Post[]; initialUser: UserProfile;
+export default function ProfileContent({ route, initialProfile, initialPosts, initialHighlights = [], initialUser }: {
+  route: string; initialProfile: UserProfile | null; initialPosts: Post[]; initialHighlights?: StoryHighlight[]; initialUser: UserProfile;
 }) {
   const router = useRouter();
   const currentUser = useAuthStore((state) => state.user);
@@ -39,6 +39,7 @@ export default function ProfileContent({ route, initialProfile, initialPosts, in
   const [resolving, setResolving] = useState(!initialProfile);
   const [notFound, setNotFound] = useState(false);
   const [posts, setPosts] = useState<Post[]>(initialPosts);
+  const [activeHighlight, setActiveHighlight] = useState<StoryHighlight | null>(null);
   const [counts, setCounts] = useState<{ followers: number | null; following: number | null }>({
     followers: null,
     following: null,
@@ -375,6 +376,12 @@ export default function ProfileContent({ route, initialProfile, initialPosts, in
               <Icon name="shield" size={12} />
               AI-protected account
             </div>
+            {initialHighlights.length ? <div className="profile-highlights" aria-label="Story highlights">
+              {initialHighlights.map((highlight) => <button type="button" className="profile-highlight" key={highlight.id} onClick={() => setActiveHighlight(highlight)}>
+                <span className="profile-highlight-cover">{highlight.stories[0]?.fileType === 'video' ? <video src={highlight.stories[0].fileUrl} muted playsInline /> : <img src={highlight.stories[0]?.fileUrl} alt="" />}</span>
+                <span>{highlight.title}</span>
+              </button>)}
+            </div> : null}
           </div>
         </header>
 
@@ -559,6 +566,15 @@ export default function ProfileContent({ route, initialProfile, initialPosts, in
           </ul>
         </section>
       </div>
+
+      {activeHighlight ? <div className="highlight-overlay" role="dialog" aria-modal="true" aria-label={`${activeHighlight.title} highlight`} onClick={() => setActiveHighlight(null)}>
+        <section className="highlight-viewer" onClick={(event) => event.stopPropagation()}>
+          <header><h2>{activeHighlight.title}</h2><button className="icon-btn" type="button" aria-label="Close highlight" onClick={() => setActiveHighlight(null)}>×</button></header>
+          <div className="highlight-viewer-grid">{activeHighlight.stories.map((story) => story.fileType === 'video'
+            ? <video key={story.id} src={story.fileUrl} controls playsInline />
+            : <img key={story.id} src={story.fileUrl} alt="Story highlight" />)}</div>
+        </section>
+      </div> : null}
 
       <input ref={avatarInputRef} type="file" hidden accept="image/*" onChange={pickAvatar} />
 
