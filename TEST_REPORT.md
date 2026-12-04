@@ -50,4 +50,4 @@ The Supabase SQL editor returned “Success. No rows returned” after the trans
 
 ## Bookmark collections update
 
-Lint, TypeScript, and the production webpack build pass. Added disposable-database coverage for collection creation, saved-post assignment, and owner-only reads. The local Supabase CLI is not installed, so this integration case needs execution against the next disposable database run. Production migration and deployment are pending.
+Lint, TypeScript, and the production webpack build pass. Added disposable-database coverage for collection creation, saved-post assignment, and owner-only reads. The local Supabase CLI is not installed, so this integration case needs execution against the next disposable database run. The hosted migration succeeded; deployment `dpl_CTr7b2x339LgZbx8eqDSM5a2uQ3n` is Ready. Production login returned 200 and anonymous Saved redirected to sign-in. Signed-in collection interactions still need live browser verification.

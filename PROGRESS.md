@@ -64,4 +64,4 @@ The saved-posts schema was installed in production on December 4, 2026 alongside
 - Existing local bookmarks continue to load in the default Saved collection.
 - Added database integration coverage for collection and saved-post privacy.
 
-Lint, TypeScript, and the production build pass. The additive `saved_collections` migration must be installed before production deployment.
+Lint, TypeScript, and the production build pass. The additive `saved_collections` migration succeeded in Supabase on December 4, 2026; Vercel deployment `dpl_CTr7b2x339LgZbx8eqDSM5a2uQ3n` is Ready, with login 200 and anonymous Saved redirecting to sign-in.
