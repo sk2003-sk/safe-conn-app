@@ -57,3 +57,11 @@ The safety migration was installed in production on December 4, 2026 alongside s
 - Existing browser bookmarks are retained and merged on sign-in while future changes sync across devices.
 
 The saved-posts schema was installed in production on December 4, 2026 alongside the safety migration, then deployed in `dpl_8UsqNBYyNJ1ZDnScGiDfm3imRH5Q`.
+
+## Phase 4 — bookmark collections
+
+- Added private named collections, collection filtering, and moving saved posts between collections.
+- Existing local bookmarks continue to load in the default Saved collection.
+- Added database integration coverage for collection and saved-post privacy.
+
+Lint, TypeScript, and the production build pass. The additive `saved_collections` migration must be installed before production deployment.

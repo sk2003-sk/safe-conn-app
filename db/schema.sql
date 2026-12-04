@@ -96,6 +96,13 @@ create table if not exists public.saved_posts (
   primary key (user_id, post_id)
 );
 
+create table if not exists public.saved_collections (
+  user_id uuid not null references public.profiles (id) on delete cascade,
+  name text not null check (char_length(name) between 1 and 40),
+  created_at timestamptz not null default now(),
+  primary key (user_id, name)
+);
+
 create table if not exists public.stories (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null references public.profiles (id) on delete cascade,
@@ -558,6 +565,7 @@ alter table public.follow_requests enable row level security;
 alter table public.user_blocks enable row level security;
 alter table public.reports enable row level security;
 alter table public.saved_posts enable row level security;
+alter table public.saved_collections enable row level security;
 alter table public.stories enable row level security;
 alter table public.chats enable row level security;
 alter table public.messages enable row level security;
@@ -674,6 +682,10 @@ drop policy if exists "saved posts own" on public.saved_posts;
 create policy "saved posts own" on public.saved_posts
   for all to authenticated using (auth.uid() = user_id) with check (auth.uid() = user_id);
 
+drop policy if exists "saved collections own" on public.saved_collections;
+create policy "saved collections own" on public.saved_collections
+  for all to authenticated using (auth.uid() = user_id) with check (auth.uid() = user_id);
+
 drop policy if exists "stories read" on public.stories;
 create policy "stories read" on public.stories
   for select to authenticated using (
@@ -767,6 +779,7 @@ grant select, insert, update, delete on
   public.user_blocks,
   public.reports,
   public.saved_posts,
+  public.saved_collections,
   public.stories,
   public.messages
 to authenticated;

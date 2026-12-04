@@ -47,3 +47,7 @@ Lint, TypeScript and the production webpack build passed after adding synced sav
 ## Combined safety and bookmarks production rollout
 
 The Supabase SQL editor returned “Success. No rows returned” after the transaction created `user_blocks`, `reports`, and `saved_posts`, replaced account/profile and content visibility policies, installed the block cleanup trigger, and added the block table to Realtime. Vercel deployment `dpl_8UsqNBYyNJ1ZDnScGiDfm3imRH5Q` is Ready. Production `/auth/login` returned 200; anonymous `/saved` and `/settings` returned 307 to `/auth/login`.
+
+## Bookmark collections update
+
+Lint, TypeScript, and the production webpack build pass. Added disposable-database coverage for collection creation, saved-post assignment, and owner-only reads. The local Supabase CLI is not installed, so this integration case needs execution against the next disposable database run. Production migration and deployment are pending.

@@ -83,6 +83,16 @@ test('blocks remove relationships, hide accounts, and reports stay private', asy
   result(await bob.client.from('user_blocks').delete().eq('blocked_id', alice.id));
 });
 
+test('bookmark collections and saved posts are private to their owner', async () => {
+  const post = result(await alice.client.from('posts').insert({ user_id: alice.id, caption: 'Saved into collection' }).select('id').single());
+  result(await alice.client.from('saved_collections').insert({ user_id: alice.id, name: 'Weekend ideas' }));
+  result(await alice.client.from('saved_posts').insert({ user_id: alice.id, post_id: post.id, collection: 'Weekend ideas' }));
+  assert.deepEqual(result(await alice.client.from('saved_collections').select('name')), [{ name: 'Weekend ideas' }]);
+  assert.deepEqual(result(await alice.client.from('saved_posts').select('post_id,collection')), [{ post_id: post.id, collection: 'Weekend ideas' }]);
+  assert.deepEqual(result(await bob.client.from('saved_collections').select('name')), []);
+  assert.deepEqual(result(await bob.client.from('saved_posts').select('post_id')), []);
+});
+
 test('posts, follows, likes, comments, story storage and notifications', async () => {
   const post = result(await alice.client.from('posts').insert({
     user_id: alice.id, caption: 'Integration test post',
