@@ -203,3 +203,5 @@ Added a 24-hour, 60-character Notes feature to the server-rendered feed. The cli
 ESLint, optimized build, TypeScript and all 32 HTTP smoke tests passed against disposable local Supabase. The authenticated test verifies the dashboard's exact fixture totals, post ranking, account isolation, private cache headers and links from Settings. Anonymous requests receive a sign-in redirect.
 
 The disposable database suite passed 15 tests, including Notes visibility, broadcast membership, and private chat Realtime delivery. The first run timed out waiting for the local Realtime worker to deliver a chat event. The retry passed. The password recovery email test was skipped because SMTP is unavailable on this stack.
+
+Production deployment `dpl_Am2W2kSac5H4ZUriWzqVQEQG7irF` is Ready. The signed-in browser confirmed that Settings links to both Creator insights and Broadcast channels. The live dashboard rendered the account totals and an empty state for recent posts. Ranked post rendering was verified with the local fixture.

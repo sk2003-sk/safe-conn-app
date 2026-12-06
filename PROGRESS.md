@@ -269,3 +269,4 @@ Lint, TypeScript, and the production build pass. The additive `saved_collections
 - Added `/dashboard/professional` with totals for posts, likes and comments received, followers and following. Ranks up to six of the account's 20 latest posts and links to each post.
 - Added Creator insights and Broadcast channels links in Settings so both features are reachable on mobile.
 - All 32 smoke tests passed against disposable Supabase, including signed-in rendering, real engagement counts, ranked posts, account isolation, and anonymous redirects. The database integration suite now runs against the same isolated stack.
+- Pushed `1339c6e` to `codex/phase-2-direct-chat` and deployed it as `dpl_Am2W2kSac5H4ZUriWzqVQEQG7irF`. The signed-in production dashboard displayed account counts and the expected empty state for recent posts. The mobile Settings link opened the dashboard.

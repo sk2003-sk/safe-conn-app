@@ -1,6 +1,6 @@
 # Safe Conn audit
 
-Current audit: production deployment `dpl_8s3BatpzK3anpKcsafrrSmtd5EyN` plus the current implementation branch and post-deployment Supabase data changes. Scope: application routes, account and data services, SQL policies and triggers, storage, tests, deployment setup and the tracked feature roadmap.
+Current audit: production deployment `dpl_Am2W2kSac5H4ZUriWzqVQEQG7irF` plus the current implementation branch and post-deployment Supabase data changes. Scope: application routes, account and data services, SQL policies and triggers, storage, tests, deployment setup and the tracked feature roadmap.
 
 | Area | Evidence | Gap |
 | --- | --- | --- |
@@ -10,7 +10,7 @@ Current audit: production deployment `dpl_8s3BatpzK3anpKcsafrrSmtd5EyN` plus the
 | Stories and storage | 24-hour audience-scoped Stories, private delivery, owner history, Highlights, replies, server-moderated text/poll/manual-place/music-credit stickers, secure poll voting with aggregate results, RLS-checked media delivery, and migration of all remaining legacy Story images out of the public bucket. | Licensed audio playback; signed-in hosted Highlight/vote verification; archived video playback needs another hosted check. |
 | Notes | Moderated 60-character Notes, mutual-follower and block-aware RLS, 24-hour expiry, owner edit/remove, and realtime feed refresh. Production schema and privileges are installed. | Signed-in hosted interaction verification. |
 | Broadcast channels | Server-rendered directory and create form, RPC-based create/join/leave, owner-only moderated publishing, member-scoped message reads and Realtime. Production schema, RLS and write grants are installed; signed-in route and form render. | Signed-in create/join/publish interaction verification. |
-| Creator insights | Server-rendered account totals and engagement ranking for recent posts. The signed-in smoke test checks account isolation, totals, ranking and private cache headers. | Business and creator account types, time-series analytics, monetization and administration. |
+| Creator insights | Server-rendered account totals and engagement ranking for recent posts. The signed-in smoke test checks account isolation, totals, ranking and private cache headers. Verified the live dashboard and mobile Settings link in the signed-in browser. | Business and creator account types, time-series analytics, monetization and administration. |
 | Read state and bookmarks | Story history and watched/read progress sync through Supabase; saved posts and collections use database-backed RLS. | Hosted multi-device behavior and signed-in collection interactions remain unverified. |
 | Messaging | Participant RLS, RPC-only direct/group creation, named group conversations (3–32 members), sender-aware group messages, private media, realtime updates, server-generated notifications and persisted per-member delivery/read receipts. Production chat and receipt schema/grants are installed. | Signed-in messaging verification and calls. |
 | Moderation | Authenticated Next.js `/api/publish` rechecks post/story text and media before service-role writes. Production `anon` and `authenticated` INSERT grants and Post/Story insert policies are removed; `service_role` retains server writes. | Hosted signed-in media publish verification and a confirmed external moderation-provider health check. |
