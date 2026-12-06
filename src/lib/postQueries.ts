@@ -69,6 +69,16 @@ export async function fetchPosts(client: SupabaseClient, userId?: string): Promi
   return ((data ?? []) as unknown as PostRow[]).map(mapPost);
 }
 
+export async function fetchReels(client: SupabaseClient): Promise<Post[]> {
+  const { data, error } = await client.from('posts')
+    .select(POST_SELECT)
+    .eq('file_type', 'video')
+    .order('created_at', { ascending: false })
+    .limit(50);
+  if (error) throw new Error(error.message);
+  return ((data ?? []) as unknown as PostRow[]).map(mapPost);
+}
+
 export async function fetchPost(client: SupabaseClient, postId: string): Promise<Post | null> {
   const { data, error } = await client.from('posts')
     .select(POST_SELECT)

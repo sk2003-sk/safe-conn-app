@@ -51,7 +51,7 @@ const pages = {
 };
 
 const protectedPages = {
-  social: ['/posts', '/saved', '/explore', '/explore/people', '/stories', '/profile/smoke-user', '/p/00000000-0000-4000-8000-000000000001'],
+  social: ['/posts', '/saved', '/explore', '/explore/people', '/reels', '/stories', '/profile/smoke-user', '/p/00000000-0000-4000-8000-000000000001'],
   settings: ['/settings', '/settings/story-history'],
   messaging: ['/chat', '/chat/00000000-0000-4000-8000-000000000001', '/notifications'],
 };

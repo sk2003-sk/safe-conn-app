@@ -99,3 +99,10 @@ Lint, TypeScript, and the production build pass. The additive `saved_collections
 - The viewer receives only the audience-scoped Highlights already loaded by the profile's server-rendered Supabase query. No new database policy or migration was needed.
 - Lint, production webpack build, TypeScript, and all 24 runnable HTTP smoke checks pass. The signed-in viewer interaction still needs hosted browser verification.
 - Vercel deployment `dpl_Cqv2fSnsKWPnXSNEQ5B1NAp422Wk` is Ready on [sma-app-3.vercel.app](https://sma-app-3.vercel.app); production login returned 200 and an anonymous profile request redirected to sign-in (307).
+
+## Phase 5 — server-rendered Reels feed
+
+- Added `/reels`, which loads the newest 50 video posts on the server through the request-scoped Supabase client. Existing row-level profile visibility rules control which videos can appear.
+- Added viewport-based muted playback that pauses videos after they leave view, a useful empty state, and Reels links in desktop and mobile navigation.
+- Added the route to the anonymous redirect smoke checks and expanded the proxy matcher after the initial test exposed a missing route guard.
+- Lint, production webpack build, TypeScript, and 25 runnable HTTP smoke checks pass; one authenticated SSR smoke check is skipped without configured test credentials.

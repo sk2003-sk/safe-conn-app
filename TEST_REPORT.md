@@ -71,3 +71,7 @@ The production deployment `dpl_26GgruJk6rQUC6uWUnf7kZfeCVGj` is Ready on [sma-ap
 ESLint, production webpack build, TypeScript and 24 runnable HTTP smoke checks passed after replacing the profile Highlight grid with a Story-style player. The player supports timed photos, video end advance, progress segments, tap navigation and keyboard controls. The existing local database suite remains green from the preceding batch; this UI-only update adds no schema changes. One authenticated SSR smoke case remains skipped without credentials.
 
 Vercel production deployment `dpl_Cqv2fSnsKWPnXSNEQ5B1NAp422Wk` is Ready. Live login returned 200; an anonymous profile request correctly redirected to sign-in with 307.
+
+## Reels feed update
+
+The new server-rendered `/reels` page loads up to 50 video posts with the user's session-bound RLS and existing interaction controls. Muted videos play when at least 65% visible and pause when scrolled away. Lint, production webpack build, TypeScript and 25 runnable HTTP smoke checks passed, including a regression assertion that anonymous Reels requests redirect to sign-in. One signed-in SSR smoke check remains skipped without credentials.

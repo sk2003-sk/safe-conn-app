@@ -99,6 +99,10 @@ export function AppShell({ children, initialUser }: { children: ReactNode; initi
             <Icon name="search" size={22} />
             <span>Search</span>
           </Link>
+          <Link href="/reels" className={`tab${isActive('/reels') ? ' active' : ''}`}>
+            <Icon name="video" size={22} />
+            <span>Reels</span>
+          </Link>
           <button type="button" className="tab tab-create" onClick={() => openCreate('post')}>
             <Icon name="plus" size={22} />
             <span>Create</span>

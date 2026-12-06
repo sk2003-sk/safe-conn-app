@@ -1896,6 +1896,12 @@ select.input option {
   margin-top: 0;
 }
 
+.reels-column { width:min(560px,100%); }
+.reels-title { display:flex; align-items:center; justify-content:space-between; gap:16px; }
+.reels-stream { display:grid; gap:16px; }
+.reels-stream .post-media video { max-height:min(68dvh,760px); object-fit:contain; background:#090909; }
+.reels-empty { display:grid; justify-items:center; gap:12px; padding:28px; }
+
 .feed-title h1 {
   margin: 0;
   font-size: 23px;

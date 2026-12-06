@@ -14,6 +14,7 @@ import { Logo } from '@/components/ui/Logo';
 const NAV: Array<{ href: string; label: string; icon: IconName }> = [
   { href: '/posts', label: 'Home', icon: 'home' },
   { href: '/explore', label: 'Explore', icon: 'search' },
+  { href: '/reels', label: 'Reels', icon: 'video' },
   { href: '/explore/people', label: 'People', icon: 'users' },
   { href: '/stories', label: 'Stories', icon: 'image' },
   { href: '/saved', label: 'Saved', icon: 'bookmark' },
