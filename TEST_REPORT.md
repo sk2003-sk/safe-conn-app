@@ -197,3 +197,9 @@ Added a 24-hour, 60-character Notes feature to the server-rendered feed. The cli
 ## Authenticator security settings
 
 `npm test` passed ESLint, the optimized production build, TypeScript and 30 HTTP smoke tests; one credential-dependent signed-in SSR case was skipped. Settings now enrolls TOTP factors, verifies the authenticator code before activation, supports pending setup recovery and removes verified factors after confirmation. The hosted account was not enrolled or changed during implementation. Commit `b2e34cf` is pushed to `codex/phase-2-direct-chat`; deployment `dpl_8s3BatpzK3anpKcsafrrSmtd5EyN` is Ready. The signed-in production Settings route rendered the authenticator setup control.
+
+## Creator insights
+
+ESLint, optimized build, TypeScript and all 32 HTTP smoke tests passed against disposable local Supabase. The authenticated test verifies the dashboard's exact fixture totals, post ranking, account isolation, private cache headers and links from Settings. Anonymous requests receive a sign-in redirect.
+
+The disposable database suite passed 15 tests, including Notes visibility, broadcast membership, and private chat Realtime delivery. The first run timed out waiting for the local Realtime worker to deliver a chat event. The retry passed. The password recovery email test was skipped because SMTP is unavailable on this stack.

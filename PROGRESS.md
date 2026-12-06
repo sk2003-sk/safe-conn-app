@@ -263,3 +263,9 @@ Lint, TypeScript, and the production build pass. The additive `saved_collections
 - `npm test` passed ESLint, optimized production build, TypeScript and 30 HTTP smoke checks; one credential-dependent signed-in SSR case was skipped. The hosted factor flow was not exercised to avoid enrolling or changing the signed-in production account.
 - Pushed `b2e34cf` to `codex/phase-2-direct-chat`; production deployment `dpl_8s3BatpzK3anpKcsafrrSmtd5EyN` is READY at [sma-app-3.vercel.app](https://sma-app-3.vercel.app). Signed-in Settings rendered the authenticator setup control; no factor was enrolled or removed.
 - Remaining Phase 9 work includes recovery/account protection review and broader moderation/admin workflows.
+
+## Phase 10 — Creator insights
+
+- Added `/dashboard/professional` with totals for posts, likes and comments received, followers and following. Ranks up to six of the account's 20 latest posts and links to each post.
+- Added Creator insights and Broadcast channels links in Settings so both features are reachable on mobile.
+- All 32 smoke tests passed against disposable Supabase, including signed-in rendering, real engagement counts, ranked posts, account isolation, and anonymous redirects. The database integration suite now runs against the same isolated stack.

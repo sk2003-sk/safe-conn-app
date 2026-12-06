@@ -20,6 +20,7 @@ const NAV: Array<{ href: string; label: string; icon: IconName }> = [
   { href: '/saved', label: 'Saved', icon: 'bookmark' },
   { href: '/chat', label: 'Messages', icon: 'chat' },
   { href: '/channels', label: 'Channels', icon: 'broadcast' },
+  { href: '/dashboard/professional', label: 'Insights', icon: 'sparkle' },
   { href: '/notifications', label: 'Notifications', icon: 'bell' },
 ];
 

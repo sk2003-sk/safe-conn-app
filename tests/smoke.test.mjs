@@ -58,6 +58,7 @@ const protectedPages = {
   social: ['/posts', '/saved', '/explore', '/explore/people', '/reels', '/stories', '/profile/smoke-user', '/p/00000000-0000-4000-8000-000000000001'],
   settings: ['/settings', '/settings/story-history'],
   messaging: ['/chat', '/chat/00000000-0000-4000-8000-000000000001', '/channels', '/notifications'],
+  dashboard: ['/dashboard/professional'],
 };
 
 for (const [phase, routes] of Object.entries(pages)) {
@@ -257,7 +258,7 @@ test('moderation rejects anonymous requests before reading the payload', async (
   assert.equal(broadcast.status, 401);
 });
 
-test('signed-in SSR includes feed, Explore, permalink, fresh story, and people directory content', {
+test('signed-in SSR renders social routes and keeps creator insights scoped to the current account', {
   skip: !process.env.SMA_TEST_SUPABASE_URL || !process.env.SMA_TEST_SUPABASE_SERVICE_ROLE_KEY,
 }, async () => {
   const { randomUUID } = await import('node:crypto');
@@ -385,6 +386,16 @@ test('signed-in SSR includes feed, Explore, permalink, fresh story, and people d
     chat_id: chatId, sender_id: unrelated.userId, content: 'Server rendered chat fixture',
   })).error);
 
+  const recentPost = await admin.from('posts').insert({
+    user_id: member.userId, caption: 'Recent post without engagement',
+  }).select('id').single();
+  assert.ifError(recentPost.error);
+  assert.ifError((await admin.from('posts').update({ created_at: '2020-01-01T00:00:00Z' }).eq('id', member.postId)).error);
+  assert.ifError((await unrelated.client.from('post_likes').insert({ post_id: member.postId, user_id: unrelated.userId })).error);
+  assert.ifError((await unrelated.client.from('post_comments').insert({
+    post_id: member.postId, user_id: unrelated.userId, body: 'Creator insights fixture',
+  })).error);
+
   async function render(path) {
     const response = await fetch(origin + path, {
       redirect: 'manual',
@@ -396,13 +407,13 @@ test('signed-in SSR includes feed, Explore, permalink, fresh story, and people d
     return response.text();
   }
 
-  const [feed, explore, post, stories, missing, directory, saved, settings, history, profile, conversation, notifications] = await Promise.all([
+  const [feed, explore, post, stories, missing, directory, saved, settings, history, profile, conversation, notifications, insights] = await Promise.all([
     render('/posts'), render('/explore'), render(`/p/${unrelated.postId}`),
     render('/stories'), render('/p/00000000-0000-4000-8000-000000000001'), render('/explore/people'), render('/saved'), render('/settings'), render('/settings/story-history'), render(`/profile/${unrelated.caption}`),
-    render(`/chat/${chatId}`), render('/notifications'),
+    render(`/chat/${chatId}`), render('/notifications'), render('/dashboard/professional'),
   ]);
   assert.ok(feed.includes(`>${member.caption}</`));
-  assert.ok(!feed.includes(unrelated.caption));
+  assert.ok(!feed.includes(`id="post-${unrelated.postId}"`), 'following feed must exclude unrelated posts');
   assert.ok(explore.includes(`>${member.caption}</`));
   assert.ok(explore.includes(`>${unrelated.caption}</`));
   assert.ok(post.includes(`>${unrelated.caption}</`));
@@ -429,6 +440,16 @@ test('signed-in SSR includes feed, Explore, permalink, fresh story, and people d
   }
   assert.ok(settings.includes('>Bookmarks</strong>') && settings.includes('href="/saved"'));
   assert.ok(settings.includes('>Story history</strong>') && settings.includes('>Sign out</button>'));
+  assert.ok(settings.includes('>Creator insights</strong>') && settings.includes('href="/dashboard/professional"'));
+  assert.ok(settings.includes('>Broadcast channels</strong>') && settings.includes('href="/channels"'));
+  assert.match(insights, /<h1>Creator insights<\/h1>/);
+  assert.match(insights, /<span>Posts<\/span><strong>2<\/strong>/);
+  assert.match(insights, /<span>Likes received<\/span><strong>1<\/strong>/);
+  assert.match(insights, /<span>Comments received<\/span><strong>1<\/strong>/);
+  const rankedPosts = insights.split('<section class="feed-card professional-top-posts">')[1]?.split('</section>')[0];
+  assert.ok(rankedPosts?.includes(member.caption) && rankedPosts.includes('Recent post without engagement'));
+  assert.ok(rankedPosts.indexOf(member.caption) < rankedPosts.indexOf('Recent post without engagement'));
+  assert.ok(!rankedPosts.includes(unrelated.caption) && !rankedPosts.includes(unrelated.postId));
   assert.ok(history.includes('/api/story-media/'));
   for (const rawPath of [fresh, expired]) assert.ok(!history.includes(rawPath));
   assert.ok(history.includes('>Active</span>') && history.includes('>Expired</span>'));

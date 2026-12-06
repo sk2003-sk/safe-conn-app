@@ -21,7 +21,15 @@ export default async function SettingsPage() {
           </Link>
           <Link href="/saved" className="settings-option">
             <Icon name="bookmark" size={20} />
-            <span><strong>Bookmarks</strong><small>Open posts you saved in this browser.</small></span>
+            <span><strong>Bookmarks</strong><small>Open your saved posts and collections.</small></span>
+          </Link>
+          <Link href="/channels" className="settings-option">
+            <Icon name="broadcast" size={20} />
+            <span><strong>Broadcast channels</strong><small>Find channels and manage your own.</small></span>
+          </Link>
+          <Link href="/dashboard/professional" className="settings-option">
+            <Icon name="sparkle" size={20} />
+            <span><strong>Creator insights</strong><small>See your posts, engagement and audience counts.</small></span>
           </Link>
         </section>
         <FollowRequests uid={uid} />
