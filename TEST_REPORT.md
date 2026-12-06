@@ -135,3 +135,5 @@ Production deployment `dpl_zx9sGSYZ7CJTjNN72Avrz8itg5eF` is Ready. Live `/auth/l
 Added a moderated Story music-credit sticker with track title and artist, persisted in the existing JSONB sticker list and rendered in Story playback. The sticker is attribution text only; it does not play or embed audio. No schema change was required.
 
 `npm test` passed with 28 HTTP smoke checks and one credential-dependent signed-in SSR skip. The local Supabase suite passed 12 cases with one SMTP-dependent skip; its Realtime chat assertion timed out once while the local service started, then passed on rerun. Licensed audio playback and production signed-in verification remain untested.
+
+Production deployment `dpl_4x55rf31qYuAyjjfJuJjJZvdkBFq` is Ready. Live `/auth/login` returned 200; anonymous `/stories` returned the expected 307 sign-in redirect.
