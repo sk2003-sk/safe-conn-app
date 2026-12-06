@@ -23,3 +23,13 @@ export function filterExplorePosts(posts = [], mediaType = 'all') {
   return posts.filter((post) => mediaType === 'all'
     || (mediaType === 'text' ? !post.fileType : post.fileType === mediaType));
 }
+
+export function rankExplorePosts(posts = [], now = Date.now()) {
+  return posts.map((post, index) => {
+    const ageHours = Math.max(0, (now - Date.parse(post.createdAt ?? '')) / 3_600_000);
+    const engagement = (post.likesCount ?? 0) * 2 + (post.commentsCount ?? 0) * 3;
+    return { post, index, score: engagement / (1 + ageHours / 24) };
+  }).sort((a, b) => b.score - a.score
+    || String(b.post.createdAt ?? '').localeCompare(String(a.post.createdAt ?? ''))
+    || a.index - b.index).map(({ post }) => post);
+}

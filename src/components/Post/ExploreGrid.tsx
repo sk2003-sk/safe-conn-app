@@ -11,12 +11,13 @@ import type { UserProfile } from '@/types';
 import { Avatar } from '@/components/ui/Avatar';
 import { Icon } from '@/components/ui/Icon';
 import { FollowButton } from '@/components/User/FollowButton';
-import { filterExplorePosts, matchesHashtag, rankHashtags } from '@/lib/trendingHashtags.mjs';
+import { filterExplorePosts, matchesHashtag, rankExplorePosts, rankHashtags } from '@/lib/trendingHashtags.mjs';
 
 export default function ExploreGrid({ initialPosts }: { initialPosts: ExplorePost[] | null }) {
   const user = useAuthStore((state) => state.user);
   const [term, setTerm] = useState('');
   const [mediaType, setMediaType] = useState<'all' | 'image' | 'video' | 'text'>('all');
+  const [sort, setSort] = useState<'newest' | 'popular'>('newest');
   const [people, setPeople] = useState<UserProfile[]>([]);
   const [searching, setSearching] = useState(false);
   const [posts, setPosts] = useState<ExplorePost[] | null>(initialPosts);
@@ -82,6 +83,7 @@ export default function ExploreGrid({ initialPosts }: { initialPosts: ExplorePos
   const trends = rankHashtags(posts?.map(({ caption }) => caption) ?? []);
   const topicPosts = topicSearch ? posts?.filter(({ caption }) => matchesHashtag(caption, topicSearch)) ?? [] : posts ?? [];
   const visiblePosts = filterExplorePosts(topicPosts, mediaType);
+  const displayedPosts = sort === 'popular' ? rankExplorePosts(visiblePosts) : visiblePosts;
 
   return (
     <div className="page explore-page">
@@ -124,6 +126,11 @@ export default function ExploreGrid({ initialPosts }: { initialPosts: ExplorePos
               <option value="video">Videos</option><option value="text">Text posts</option>
             </select>
           </label>
+          <label>Sort
+            <select value={sort} onChange={(event) => setSort(event.target.value as typeof sort)}>
+              <option value="newest">Newest</option><option value="popular">Popular</option>
+            </select>
+          </label>
         </div> : null}
 
         {showPeople ? (
@@ -159,7 +166,7 @@ export default function ExploreGrid({ initialPosts }: { initialPosts: ExplorePos
           </div>
         ) : (
           <div className="explore-grid">
-            {visiblePosts?.map((post) => (
+            {displayedPosts?.map((post) => (
               <Link key={post.id} href={`/p/${post.id}`} className="explore-tile" title={post.caption || 'Open post'}>
                 {post.fileType === 'image' && post.fileUrl ? (
                   <img src={post.fileUrl} alt={post.caption || 'Post image'} loading="lazy" />

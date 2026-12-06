@@ -5,7 +5,7 @@ Statuses describe the current code and test evidence. Hosted acceptance is a sep
 | Area | Available in the existing application | Pending |
 | --- | --- | --- |
 | Home feed | Server-rendered following feed, suggested people, photo and video posts, likes and comments | Ranked recommendations, pagination and performance baselines |
-| Explore | Server-rendered discovery grid, people search and all-user directory, visible-post hashtag trends, exact topic filtering, and photo/video/text media filters | Richer search facets and recommendation ranking |
+| Explore | Server-rendered discovery grid, people search and all-user directory, visible-post hashtag trends, exact topic filtering, photo/video/text filters, and engagement ranking with recency decay | Richer search facets and personalized recommendation ranking |
 | Reels | Dedicated server-rendered video feed, visibility-scoped queries, viewport-triggered muted playback, and existing post engagement controls | Editing, original audio tools and licensing |
 | Stories | Media uploads, 24-hour viewer, owner history, read indicators, private replies, full-screen Highlight playback, and profile Highlights for archived Stories. Mutual-follow and public story audiences, private delivery and share links verified locally; Highlight create/edit/remove has owner-only RLS coverage. | Legacy asset migration and stickers; signed-in hosted verification of Highlight interactions |
 | Messaging | One-to-one chat, private attachments, SSR and realtime. Atomic thread creation verified locally. | Hosted rollout, groups, calls and richer delivery state |

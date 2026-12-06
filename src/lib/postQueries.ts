@@ -95,15 +95,24 @@ export async function fetchPostsByIds(client: SupabaseClient, ids: string[]): Pr
   return ((data ?? []) as unknown as PostRow[]).map(mapPost);
 }
 
-export type ExplorePost = Pick<Post, 'id' | 'caption' | 'fileUrl' | 'fileType'>;
+export interface ExplorePost {
+  id: string;
+  caption: string;
+  fileUrl: string | null;
+  fileType: string | null;
+  createdAt: string;
+  likesCount: number;
+  commentsCount: number;
+}
 
 export async function fetchExplorePosts(client: SupabaseClient): Promise<ExplorePost[]> {
   const { data, error } = await client.from('posts')
-    .select('id,caption,file_url,file_type')
+    .select('id,caption,file_url,file_type,created_at,likes:post_likes(count),comments:post_comments(count)')
     .order('created_at', { ascending: false })
     .limit(200);
   if (error) throw new Error(error.message);
-  return (data ?? []).map(({ id, caption, file_url, file_type }) => ({
-    id, caption, fileUrl: file_url, fileType: file_type,
+  return (data ?? []).map(({ id, caption, file_url, file_type, created_at, likes, comments }) => ({
+    id, caption, fileUrl: file_url, fileType: file_type, createdAt: created_at,
+    likesCount: likes?.[0]?.count ?? 0, commentsCount: comments?.[0]?.count ?? 0,
   }));
 }

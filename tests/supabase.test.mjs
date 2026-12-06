@@ -119,6 +119,9 @@ test('posts, follows, likes, comments, story storage and notifications', async (
   result(await outsider.client.from('follows').insert({ follower_id: outsider.id, following_id: alice.id }));
   result(await outsider.client.from('post_likes').insert({ user_id: outsider.id, post_id: post.id }));
   result(await outsider.client.from('post_comments').insert({ user_id: outsider.id, post_id: post.id, body: 'Hello' }));
+  const metrics = result(await alice.client.from('posts').select('likes:post_likes(count),comments:post_comments(count)').eq('id', post.id).single());
+  assert.equal(metrics.likes[0].count, 1);
+  assert.equal(metrics.comments[0].count, 1);
   const notifications = result(await alice.client.from('notifications').select('type,post_id').eq('actor_id', outsider.id));
   assert.deepEqual(notifications.map(({ type }) => type).sort(), ['comment', 'follow', 'like']);
   assert.ok(notifications.filter(({ type }) => type !== 'follow').every(({ post_id }) => post_id === post.id));
@@ -273,6 +276,9 @@ test('private chat membership, realtime message, and chat media', async () => {
     AbortSignal.timeout(12_000).addEventListener('abort', () => resolve('TIMED_OUT'));
   })]);
   assert.equal(status, 'SUBSCRIBED');
+  // The local Realtime service reports the channel join before its replication
+  // worker has fully attached; give that worker a short startup window.
+  await new Promise((resolve) => setTimeout(resolve, 250));
   result(await alice.client.from('messages').insert({ chat_id: chat.id, sender_id: alice.id, content: 'Hello from Alice' }));
   const message = await Promise.race([messageReceived, new Promise((resolve) => {
     AbortSignal.timeout(12_000).addEventListener('abort', () => resolve(null));

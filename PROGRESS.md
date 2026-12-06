@@ -121,3 +121,9 @@ Lint, TypeScript, and the production build pass. The additive `saved_collections
 - Added combined Explore media filters for all posts, photos, videos, and text posts alongside topic search.
 - Added pure tests for media filter results. Lint, production webpack build, TypeScript, and 26 runnable HTTP smoke checks pass. Richer facets and recommendation ranking remain open.
 - Vercel deployment `dpl_EktdECrfweb3CzhqMrUxW44V1xxm` is Ready on [sma-app-3.vercel.app](https://sma-app-3.vercel.app); production login returned 200 and anonymous `/explore` redirected with 307.
+
+## Phase 6 — Explore popularity ranking
+
+- Added an optional Popular sort using aggregated like/comment counts and a transparent recency decay; Newest remains the default.
+- The Supabase integration test verifies embedded interaction aggregates without loading liker/commenter identities. The suite passes 11 cases, with only the local SMTP recovery test skipped.
+- Lint, production webpack build, TypeScript, and all 26 runnable HTTP smoke checks pass. Personalized recommendations and richer search facets remain open.

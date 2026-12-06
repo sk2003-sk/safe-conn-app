@@ -7,7 +7,7 @@
 | 3 | Complete account, profile and relationship flows. | In progress — private accounts, approvals, blocking and reporting rolled out; richer customization remains. |
 | 4 | Complete feed, posts, engagement and saved content. | In progress — synced bookmarks and private collections implemented; hosted collection schema rollout remains. |
 | 5 | Complete Stories, highlights, Reels and media workflows. | In progress — Highlights creation, audience-aware archive reads, full-screen playback, owner edit/removal, and a server-rendered Reels feed are implemented; Story stickers, video editing, audio tools, and licensing remain. |
-| 6 | Complete Explore, search, trends and recommendations. | In progress — server-rendered hashtag trends, exact topic filtering, and media-type filters are implemented; richer facets and recommendation ranking remain. |
+| 6 | Complete Explore, search, trends and recommendations. | In progress — server-rendered hashtag trends, exact topic and media-type filters, and engagement ranking with recency decay are implemented; richer facets and personalized ranking remain. |
 | 7 | Complete messaging and notifications. | Pending |
 | 8 | Build Notes, broadcast channels, calls and Live. | Pending |
 | 9 | Complete privacy, safety and moderation workflows. | Pending |

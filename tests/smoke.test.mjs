@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import assert from 'node:assert/strict';
 import { mergeStoryViews, newestActivityTime } from '../src/lib/activityProgress.mjs';
-import { filterExplorePosts, rankHashtags, matchesHashtag } from '../src/lib/trendingHashtags.mjs';
+import { filterExplorePosts, rankExplorePosts, rankHashtags, matchesHashtag } from '../src/lib/trendingHashtags.mjs';
 import { groupActiveStories, storyReplyBody, STORY_LIFETIME_MS } from '../src/lib/storyTimeline.mjs';
 import { parseSavedPosts, sharedContentFromSearch, toggleSavedPost } from '../src/lib/postNavigation.mjs';
 import { spawn } from 'node:child_process';
@@ -149,6 +149,11 @@ test('Explore trends count each hashtag once per post and filter exact topics', 
   assert.deepEqual(filterExplorePosts(sample, 'video'), [sample[1]]);
   assert.deepEqual(filterExplorePosts(sample, 'text'), [sample[2]]);
   assert.deepEqual(filterExplorePosts(sample, 'all'), sample);
+  const ranking = rankExplorePosts([
+    { id: 'older-viral', likesCount: 10, commentsCount: 0, createdAt: new Date(0).toISOString() },
+    { id: 'newer', likesCount: 10, commentsCount: 0, createdAt: new Date(82_800_000).toISOString() },
+  ], 86_400_000);
+  assert.deepEqual(ranking.map(({ id }) => id), ['newer', 'older-viral']);
 });
 
 test('unknown routes return 404', async () => {

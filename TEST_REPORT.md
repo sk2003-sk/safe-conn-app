@@ -89,3 +89,7 @@ Vercel deployment `dpl_CQLXNPXSi9tb8smyuzSaE2ftHPVt` is Ready. Live login return
 Added client-side filters for all media, photos, videos, and text posts that combine with exact hashtag search. Pure helper assertions cover each filter. ESLint, webpack build, TypeScript and 26 runnable smoke tests pass; one credential-dependent SSR smoke test remains skipped.
 
 Vercel production deployment `dpl_EktdECrfweb3CzhqMrUxW44V1xxm` is Ready. Live login returned 200 and anonymous `/explore` returned the expected 307 sign-in redirect.
+
+## Explore popularity ranking update
+
+Added a Popular sort that combines aggregate likes/comments and recency decay, with newest-first retained as the default. A disposable Supabase integration assertion verifies the embedded aggregate shape and values. The database suite passes 11 cases with one local SMTP-dependent skip; the frontend suite passes 26 runnable checks with one credential-dependent SSR skip.
