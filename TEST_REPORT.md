@@ -93,3 +93,5 @@ Vercel production deployment `dpl_EktdECrfweb3CzhqMrUxW44V1xxm` is Ready. Live l
 ## Explore popularity ranking update
 
 Added a Popular sort that combines aggregate likes/comments and recency decay, with newest-first retained as the default. A disposable Supabase integration assertion verifies the embedded aggregate shape and values. The database suite passes 11 cases with one local SMTP-dependent skip; the frontend suite passes 26 runnable checks with one credential-dependent SSR skip.
+
+Vercel deployment `dpl_yRRZn74YRpuH5nSsX65tRwVXnHGZ` is Ready. Live login returned 200 and anonymous `/explore` returned the expected 307 sign-in redirect.

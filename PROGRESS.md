@@ -127,3 +127,4 @@ Lint, TypeScript, and the production build pass. The additive `saved_collections
 - Added an optional Popular sort using aggregated like/comment counts and a transparent recency decay; Newest remains the default.
 - The Supabase integration test verifies embedded interaction aggregates without loading liker/commenter identities. The suite passes 11 cases, with only the local SMTP recovery test skipped.
 - Lint, production webpack build, TypeScript, and all 26 runnable HTTP smoke checks pass. Personalized recommendations and richer search facets remain open.
+- Vercel deployment `dpl_yRRZn74YRpuH5nSsX65tRwVXnHGZ` is Ready on [sma-app-3.vercel.app](https://sma-app-3.vercel.app); live login returned 200 and anonymous `/explore` redirected with 307.
