@@ -193,3 +193,7 @@ Added a 24-hour, 60-character Notes feature to the server-rendered feed. The cli
 ## Broadcast channels release
 
 `npm test` passed ESLint, the optimized production build, TypeScript and 30 HTTP smoke tests; one credential-dependent signed-in SSR test was skipped. The Supabase integration suite could not run because disposable local Supabase credentials are unavailable. Production SQL confirmed the channel, membership and message tables, Realtime publication, authenticated write denial, service-role publishing privilege and authenticated channel-create RPC. The signed-in production `/channels` route rendered its directory and create form; no production channel or update was created. Commit `0559d7d` is on `codex/phase-2-direct-chat`; deployment `dpl_2mcHzFd7gP7yjTEHVCZ5uD1JiW8X` is Ready at [sma-app-3.vercel.app](https://sma-app-3.vercel.app).
+
+## Authenticator security settings
+
+`npm test` passed ESLint, the optimized production build, TypeScript and 30 HTTP smoke tests; one credential-dependent signed-in SSR case was skipped. Settings now enrolls TOTP factors, verifies the authenticator code before activation, supports pending setup recovery and removes verified factors after confirmation. The hosted account was not enrolled or changed during implementation. Push and deployment verification are tracked in the Phase 9 rollout entry.

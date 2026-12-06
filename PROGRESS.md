@@ -255,3 +255,10 @@ Lint, TypeScript, and the production build pass. The additive `saved_collections
 - `npm test` passed lint, production build, typecheck and 30 smoke cases; one signed-in SSR test was skipped without credentials. The database integration suite could not run because disposable local Supabase keys are unavailable.
 - Pushed `0559d7d` to `codex/phase-2-direct-chat` and deployed as `dpl_2mcHzFd7gP7yjTEHVCZ5uD1JiW8X` (`READY`) at [sma-app-3.vercel.app](https://sma-app-3.vercel.app). The signed-in production `/channels` page and create form rendered; no production channel or message was created.
 - Calls remain dependent on a provisioned TURN/SFU service and credentials. Live video, licensed audio, richer AI ranking, creator/admin workflows, and comprehensive accessibility/performance/restore audits remain on the roadmap.
+
+## Phase 9 — authenticator-based account protection
+
+- Added Settings support for Supabase Auth TOTP factors: QR/manual-key enrollment, code verification before activation, pending enrollment recovery, verified factor status, and confirmed removal.
+- No database migration is required. Codes and setup secrets are kept in component memory only; the setup view does not persist them to the application database.
+- `npm test` passed ESLint, optimized production build, TypeScript and 30 HTTP smoke checks; one credential-dependent signed-in SSR case was skipped. The hosted factor flow was not exercised to avoid enrolling or changing the signed-in production account.
+- Remaining Phase 9 work includes recovery/account protection review and broader moderation/admin workflows.

@@ -3951,6 +3951,21 @@ h3,
   color: var(--muted);
 }
 
+.security-settings { padding: 18px; margin-bottom: 14px; }
+.security-settings h2 { margin: 0; font-size: 16px; }
+.security-settings-heading { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; margin-bottom: 14px; }
+.security-settings-heading p, .security-enrollment p, .security-pending p { margin: 5px 0 0; color: var(--muted); font-size: 13px; line-height: 1.5; }
+.security-status { border-radius: 999px; padding: 4px 9px; color: var(--muted); background: var(--surface); font-size: 11px; font-weight: 700; }
+.security-status.is-enabled { color: var(--accent-text); background: var(--accent-soft); }
+.security-factor { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 0; border-top: 1px solid var(--line); font-size: 14px; }
+.security-hint, .security-pending { color: var(--muted); font-size: 13px; }
+.security-enrollment { display: grid; justify-items: start; gap: 10px; margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--line); }
+.security-enrollment img { border: 1px solid var(--line); border-radius: 12px; background: #fff; padding: 8px; }
+.security-secret-label, .security-code-label { color: var(--muted); font-size: 12px; }
+.security-secret { user-select: all; max-width: 100%; overflow-wrap: anywhere; padding: 9px 11px; border-radius: 9px; background: var(--surface); font-size: 13px; }
+.security-code { max-width: 220px; letter-spacing: .2em; }
+.security-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+
 .story-history-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

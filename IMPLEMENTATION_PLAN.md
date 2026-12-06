@@ -10,7 +10,7 @@
 | 6 | Complete Explore, search, trends and recommendations. | In progress — server-rendered hashtag trends, exact topic/media filters, popularity ranking, and a privacy-scoped For you ranking are implemented; richer facets and AI ranking remain. |
 | 7 | Complete messaging and notifications. | In progress — atomic direct chat, named group chats and persistent realtime delivery/read receipts are implemented; calls remain. |
 | 8 | Build Notes, broadcast channels, calls and Live. | In progress — Notes and moderated broadcast channels are implemented and their production schemas are live; signed-in channel write interactions, calls and Live remain. |
-| 9 | Complete privacy, safety and moderation workflows. | Pending |
+| 9 | Complete privacy, safety and moderation workflows. | In progress — authenticator-app two-step verification can be enrolled and verified from Settings; broader account recovery and hosted verification remain. |
 | 10 | Build creator, business, analytics and administrative workflows. | Pending |
 | 11 | Add recommendation and content assistance features. | Pending |
 | 12 | Verify responsive UX, transitions and accessibility. | Pending |

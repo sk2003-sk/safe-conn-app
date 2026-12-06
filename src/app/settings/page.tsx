@@ -3,6 +3,7 @@ import { redirect } from 'next/navigation';
 import { getServerIdentity } from '@/lib/serverSession';
 import { SettingsSignOut } from '@/components/Settings/SettingsSignOut';
 import { FollowRequests } from '@/components/Settings/FollowRequests';
+import { SecuritySettings } from '@/components/Settings/SecuritySettings';
 import { Icon } from '@/components/ui/Icon';
 
 export default async function SettingsPage() {
@@ -24,6 +25,7 @@ export default async function SettingsPage() {
           </Link>
         </section>
         <FollowRequests uid={uid} />
+        <SecuritySettings />
         <section className="feed-card settings-options" aria-label="Session">
           <SettingsSignOut />
         </section>
