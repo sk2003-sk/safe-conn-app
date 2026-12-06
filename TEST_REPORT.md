@@ -75,3 +75,5 @@ Vercel production deployment `dpl_Cqv2fSnsKWPnXSNEQ5B1NAp422Wk` is Ready. Live l
 ## Reels feed update
 
 The new server-rendered `/reels` page loads up to 50 video posts with the user's session-bound RLS and existing interaction controls. Muted videos play when at least 65% visible and pause when scrolled away. Lint, production webpack build, TypeScript and 25 runnable HTTP smoke checks passed, including a regression assertion that anonymous Reels requests redirect to sign-in. One signed-in SSR smoke check remains skipped without credentials.
+
+Vercel deployment `dpl_65Hm5p3zX7Y6zW9JR8QCJdwUTSN4` is Ready. Live login returned 200; anonymous `/reels` returned the expected 307 sign-in redirect.

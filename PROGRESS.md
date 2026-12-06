@@ -106,3 +106,4 @@ Lint, TypeScript, and the production build pass. The additive `saved_collections
 - Added viewport-based muted playback that pauses videos after they leave view, a useful empty state, and Reels links in desktop and mobile navigation.
 - Added the route to the anonymous redirect smoke checks and expanded the proxy matcher after the initial test exposed a missing route guard.
 - Lint, production webpack build, TypeScript, and 25 runnable HTTP smoke checks pass; one authenticated SSR smoke check is skipped without configured test credentials.
+- Vercel deployment `dpl_65Hm5p3zX7Y6zW9JR8QCJdwUTSN4` is Ready on [sma-app-3.vercel.app](https://sma-app-3.vercel.app); production login returned 200 and anonymous `/reels` redirected to sign-in with 307.
