@@ -8,6 +8,9 @@ const url = new URL(process.env.API_URL ?? 'http://127.0.0.1:54321');
 assert.ok(['127.0.0.1', 'localhost', '[::1]'].includes(url.hostname), 'Use a disposable local Supabase project');
 const key = process.env.PUBLISHABLE_KEY || process.env.ANON_KEY;
 assert.ok(key, 'Supply the local Supabase PUBLISHABLE_KEY or ANON_KEY');
+const serviceKey = process.env.SERVICE_ROLE_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY;
+assert.ok(serviceKey, 'Supply the disposable local Supabase SERVICE_ROLE_KEY for moderator fixtures');
+const admin = createClient(url.href, serviceKey, { auth: { autoRefreshToken: false, persistSession: false } });
 const clients = [];
 const suffix = randomUUID().replaceAll('-', '').slice(0, 12);
 let alice;
@@ -54,6 +57,15 @@ test('signup, login, username lookup and profile privacy', async () => {
   result(await alice.client.auth.resetPasswordForEmail(alice.email));
 });
 
+test('authenticated clients cannot bypass server-side publishing moderation', async () => {
+  const post = await alice.client.from('posts').insert({ user_id: alice.id, caption: 'Unmoderated direct write' });
+  assert.equal(post.error?.code, '42501');
+  const story = await alice.client.from('stories').insert({
+    user_id: alice.id, file_url: `story-media:${alice.id}/stories/unmoderated.jpg`, file_type: 'image',
+  });
+  assert.equal(story.error?.code, '42501');
+});
+
 test('private accounts require a follow approval before posts are visible', async () => {
   result(await alice.client.from('profiles').update({ account_visibility: 'private' }).eq('id', alice.id));
   assert.equal(result(await bob.client.rpc('request_follow', { target_id_input: alice.id })), 'requested');
@@ -64,7 +76,7 @@ test('private accounts require a follow approval before posts are visible', asyn
   assert.equal(result(await alice.client.rpc('accept_follow_request', { requester_id_input: bob.id })), true);
   assert.deepEqual(result(await bob.client.from('follow_requests').select('requester_id').eq('target_id', alice.id)), []);
 
-  const post = result(await alice.client.from('posts').insert({ user_id: alice.id, caption: 'Private post' }).select('id').single());
+  const post = result(await admin.from('posts').insert({ user_id: alice.id, caption: 'Private post' }).select('id').single());
   assert.deepEqual(result(await outsider.client.from('posts').select('id').eq('id', post.id)), []);
   assert.deepEqual(result(await bob.client.from('posts').select('id').eq('id', post.id)), [{ id: post.id }]);
 
@@ -72,7 +84,7 @@ test('private accounts require a follow approval before posts are visible', asyn
 });
 
 test('blocks remove relationships, hide accounts, and reports stay private', async () => {
-  const post = result(await alice.client.from('posts').insert({ user_id: alice.id, caption: 'Block visibility post' }).select('id').single());
+  const post = result(await admin.from('posts').insert({ user_id: alice.id, caption: 'Block visibility post' }).select('id').single());
   result(await bob.client.from('user_blocks').insert({ blocker_id: bob.id, blocked_id: alice.id }));
   assert.deepEqual(result(await bob.client.from('profiles').select('id').eq('id', alice.id)), []);
   assert.deepEqual(result(await bob.client.from('posts').select('id').eq('id', post.id)), []);
@@ -84,7 +96,7 @@ test('blocks remove relationships, hide accounts, and reports stay private', asy
 });
 
 test('bookmark collections and saved posts are private to their owner', async () => {
-  const post = result(await alice.client.from('posts').insert({ user_id: alice.id, caption: 'Saved into collection' }).select('id').single());
+  const post = result(await admin.from('posts').insert({ user_id: alice.id, caption: 'Saved into collection' }).select('id').single());
   result(await alice.client.from('saved_collections').insert({ user_id: alice.id, name: 'Weekend ideas' }));
   result(await alice.client.from('saved_posts').insert({ user_id: alice.id, post_id: post.id, collection: 'Weekend ideas' }));
   assert.deepEqual(result(await alice.client.from('saved_collections').select('name')), [{ name: 'Weekend ideas' }]);
@@ -94,7 +106,7 @@ test('bookmark collections and saved posts are private to their owner', async ()
 });
 
 test('posts, follows, likes, comments, story storage and notifications', async () => {
-  const post = result(await alice.client.from('posts').insert({
+  const post = result(await admin.from('posts').insert({
     user_id: alice.id, caption: 'Integration test post',
   }).select('id').single());
   result(await bob.client.from('follows').insert({ follower_id: bob.id, following_id: alice.id }));
@@ -109,7 +121,7 @@ test('posts, follows, likes, comments, story storage and notifications', async (
   const path = `${alice.id}/stories/test.txt`;
   result(await bucket.upload(path, 'story fixture', { contentType: 'text/plain' }));
   const { data: { publicUrl } } = bucket.getPublicUrl(path);
-  const story = result(await alice.client.from('stories').insert({
+  const story = result(await admin.from('stories').insert({
     user_id: alice.id, file_url: publicUrl, file_type: 'image', visibility: 'public',
   }).select('id').single());
   const visible = result(await bob.client.from('stories').select('file_url').eq('id', story.id).single());
@@ -133,7 +145,7 @@ test('photo and video attachments are published and served for posts and stories
       const path = `${alice.id}/${folder}/${fixture.path.split('/').pop()}`;
       result(await bucket.upload(path, bytes, { contentType: fixture.mime }));
       const { data: { publicUrl } } = bucket.getPublicUrl(path);
-      const { id } = result(await alice.client.from(folder).insert({
+      const { id } = result(await admin.from(folder).insert({
         user_id: alice.id, file_url: publicUrl, file_type: fixture.type,
         ...(folder === 'stories' ? { visibility: 'public' } : {}),
       }).select('id').single());
@@ -151,7 +163,7 @@ test('private stories require both follows and keep the archive owner-only', asy
   const path = `${alice.id}/stories/private.png`;
   const bytes = await readFile('public/icons/icon-192.png');
   result(await alice.client.storage.from('story-media').upload(path, bytes, { contentType: 'image/png' }));
-  const { id } = result(await alice.client.from('stories').insert({
+  const { id } = result(await admin.from('stories').insert({
     user_id: alice.id, file_url: `story-media:${path}`, file_type: 'image',
   }).select('id').single());
   const storiesFor = (client, storyId) => client.from('stories').select('id').eq('id', storyId);
@@ -163,7 +175,7 @@ test('private stories require both follows and keep the archive owner-only', asy
   const bobUrl = result(await bob.client.storage.from('story-media').createSignedUrl(path, 60));
   assert.ok(bobUrl.signedUrl);
   assert.ok((await outsider.client.storage.from('story-media').download(path)).error);
-  const expired = result(await alice.client.from('stories').insert({
+  const expired = result(await admin.from('stories').insert({
     user_id: alice.id, file_url: `story-media:${path}`, file_type: 'image',
     created_at: '2000-01-01T00:00:00Z',
   }).select('id').single());
@@ -179,7 +191,7 @@ test('private stories require both follows and keep the archive owner-only', asy
 });
 
 test('highlighted archived stories are visible only to the profile audience', async () => {
-  const archived = result(await alice.client.from('stories').insert({
+  const archived = result(await admin.from('stories').insert({
     user_id: alice.id, file_url: 'https://example.com/highlight.jpg', file_type: 'image', visibility: 'public',
     created_at: '2000-01-01T00:00:00Z',
   }).select('id').single());

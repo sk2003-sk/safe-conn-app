@@ -3,7 +3,7 @@
 import { useRef, useState } from 'react';
 import { useAuthStore } from '@/store/useAuthStore';
 import { createStory } from '@/lib/storyService';
-import { moderateContent } from '@/lib/moderation';
+import { moderateContentWithEvidence } from '@/lib/moderation';
 import { fileKind, prepareSocialMedia, uploadFile, validateSocialMediaSize, withMediaType } from '@/lib/storage';
 import { SelectedMedia } from '@/components/media/SelectedMedia';
 import { toast } from '@/store/useToast';
@@ -44,7 +44,7 @@ export default function CreateStory({ onPublished }: { onPublished?: () => void 
     setReasons(null);
     try {
       const media = await prepareSocialMedia(file);
-      const verdict = await moderateContent({ file: media, checkVideo: true });
+      const { check: verdict, images } = await moderateContentWithEvidence({ file: media, checkVideo: true });
       if (verdict.flagged) {
         setReasons(verdict.reasons.length ? verdict.reasons : ['This story breaks the community rules.']);
         return;
@@ -52,16 +52,21 @@ export default function CreateStory({ onPublished }: { onPublished?: () => void 
 
       const uploaded = await uploadFile('stories', media);
       await createStory({
-        userId: user.uid,
         visibility,
         fileUrl: uploaded.url,
         fileType: uploaded.type,
+        moderationImages: media.type.startsWith('video/') ? images : [],
       });
       setFile(null);
       toast.success('Story published for 24 hours.');
       onPublished?.();
     } catch (storyError) {
       console.error(storyError);
+      const failure = storyError as Error & { flagged?: boolean; reasons?: string[] };
+      if (failure instanceof Error && failure.flagged) {
+        setReasons(failure.reasons?.length ? failure.reasons : ['This story breaks the community rules.']);
+        return;
+      }
       toast.error(storyError instanceof Error ? storyError.message : 'Could not publish that story.');
     } finally {
       setBusy(false);

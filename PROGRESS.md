@@ -73,3 +73,11 @@ Lint, TypeScript, and the production build pass. The additive `saved_collections
 - RLS limits each Highlight and its archived Story rows to the owner's current profile audience; inserts and updates verify all Story IDs belong to the owner.
 - The additive `story_highlights` table and policy migration succeeded in the production Supabase SQL Editor on December 4, 2026. Vercel deployment `dpl_7vNqha5N1aMHGSzGY34h664bKHXV` is Ready on [sma-app-3.vercel.app](https://sma-app-3.vercel.app); login returned 200 and anonymous Story History redirected to sign-in (307).
 - Highlights can be created from the current Story History page. Editing/removing Highlights and sticker support remain open. A signed-in production interaction test is still needed.
+
+## Phase 2 — server-enforced publishing moderation
+
+- Added `/api/publish`, which validates the Supabase bearer session, repeats the text/photo/video-frame moderation check server-side, derives the author ID from the authenticated user, and writes through the server-only service-role key.
+- Routed post and Story publishing through the endpoint; the client-side check remains as immediate feedback before uploading.
+- Updated the schema to remove authenticated direct-insert policies for posts and Stories. Existing owner read/update/delete, media upload and engagement rules remain.
+- Vercel Production already contains `SUPABASE_SERVICE_ROLE_KEY` and `OPENAI_API_KEY` as hidden server secrets. No secret values were read or exposed.
+- Local code checks and HTTP smoke pass. The disposable Supabase integration suite cannot run here because the local Supabase CLI and disposable service-role credentials are unavailable; production policy rollout is held until the app revision is deployed.

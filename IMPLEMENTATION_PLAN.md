@@ -3,7 +3,7 @@
 | Phase | Work and exit criteria | Status |
 | --- | --- | --- |
 | 1 | Inventory the code and schema, document architecture and establish the verified feature matrix. | Baseline completed |
-| 2 | Fix reproducible regressions, enforce existing security rules at data boundaries, verify migration compatibility, run local regression suites and verify fixes in a hosted environment. | In progress |
+| 2 | Fix reproducible regressions, enforce existing security rules at data boundaries, verify migration compatibility, run local regression suites and verify fixes in a hosted environment. | In progress — server-side post/Story moderation publishing and direct-write-denial policies implemented; hosted policy rollout and signed-in verification pending. |
 | 3 | Complete account, profile and relationship flows. | In progress — private accounts, approvals, blocking and reporting rolled out; richer customization remains. |
 | 4 | Complete feed, posts, engagement and saved content. | In progress — synced bookmarks and private collections implemented; hosted collection schema rollout remains. |
 | 5 | Complete Stories, highlights, Reels and media workflows. | In progress — Highlights creation, audience-aware archive reads and profile viewing rolled out; stickers, editing and Reels remain. |
@@ -17,6 +17,6 @@
 | 13 | Expand automated security, accessibility, performance and browser coverage. | Pending |
 | 14 | Verify production release, rollback, backups and monitoring. | Pending |
 
-Phase 2 starts with atomic direct-chat creation. Its local acceptance checks are simultaneous reciprocal creation, reuse of existing threads, participant authorization and message delivery, including the authenticated rendered route. Story audience and authenticated storage have local integration coverage. Next, enforce the publish-time moderation boundary and verify hosted read state. Hosted acceptance requires a staged schema rehearsal and authenticated verification of media, chat, notification and story flows.
+Phase 2 starts with atomic direct-chat creation. Its local acceptance checks are simultaneous reciprocal creation, reuse of existing threads, participant authorization and message delivery, including the authenticated rendered route. Story audience and authenticated storage have local integration coverage. Post and Story publishing now authenticates users, repeats moderation on the server, and writes with the Vercel server-only Supabase service role; authenticated clients have no direct insert policy in the schema. Hosted acceptance requires the additive policy migration and signed-in verification of moderated media publishing alongside media, chat, notification and story flows.
 
 Phase 5 Highlights acceptance: users can select archived Stories from Story History, group them under a unique title, and view them from a profile; only the profile audience can read the highlight and its expired Story rows. Remaining Stories work is legacy asset migration and sticker support, followed by Reels.

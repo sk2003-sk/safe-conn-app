@@ -15,5 +15,5 @@ Statuses describe the current code and test evidence. Hosted acceptance is a sep
 | Saved and Settings | Synced saved posts, private collections, story history, highlight creation and sign-out | Collection and Highlights interactions need signed-in browser verification |
 | Professional dashboard | No creator dashboard | Analytics, business accounts and monetization |
 | AI | Text fallback and provider-backed safety checks | Ranking, content assistance and hosted media moderation verification |
-| Security and privacy | Auth, row ownership, private chat media, guarded routes, database-enforced private-account audiences, blocking and private reports | Enforced publishing moderation, hosted story migration and account protection controls |
+| Security and privacy | Auth, row ownership, private chat media, guarded routes, database-enforced private-account audiences, blocking and private reports. Post and Story publishing now rechecks moderation server-side; the schema denies direct client inserts. | Hosted policy rollout and authenticated publish verification, legacy media migration, account protection controls |
 | Administration | No admin dashboard | Reporting queues, audit logs, platform and moderation tools |

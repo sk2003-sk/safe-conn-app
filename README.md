@@ -27,14 +27,14 @@ A private, AI-protected social app built with Next.js 16 (App Router), React 19,
 1. Go to https://supabase.com/dashboard and sign in (or sign up free).
 2. Click **New project**. Pick a name, a region close to you, and the **Free** plan.
 3. Save the **Database Password** in your password manager — you will not need it in the app, but keep it.
-4. When the project finishes provisioning, click **Connect → App Frameworks → Next.js** and copy the **Project URL** and **Publishable key** (`sb_publishable_...`). They are also under **Project Settings → API Keys**. Never use the secret key in this app.
+4. When the project finishes provisioning, click **Connect → App Frameworks → Next.js** and copy the **Project URL** and **Publishable key** (`sb_publishable_...`). They are also under **Project Settings → API Keys**. Authenticated publishing also needs the Supabase **Secret key** in the server-only `SUPABASE_SERVICE_ROLE_KEY` variable. Never expose it with a `NEXT_PUBLIC_` prefix or in browser code.
 
 ## 2. Run the database schema
 
 1. In the dashboard open **SQL Editor → New query**.
 2. Copy everything from [db/schema.sql](./db/schema.sql) and click **Run** (or press Cmd/Ctrl + Enter).
 
-This creates the tables (`profiles`, `posts`, `post_likes`, `post_comments`, `follows`, `stories`, `chats`, `messages`, `notifications`), enables Row Level Security, publishes realtime changes for social and chat tables, and creates public media, private chat and private story storage buckets with a 50 MB file limit. Apply the current schema to enforce story expiration for database reads. The legacy public `media` bucket serves profile, post, and story assets; previously shared direct media URLs do not expire with the viewer. The private `chat-media` bucket restricts downloads to chat participants. Story media playback uses the signed-in viewer's database policy, so it does not require a server storage credential. Story videos have a 50 MB limit.
+This creates the tables (`profiles`, `posts`, `post_likes`, `post_comments`, `follows`, `stories`, `chats`, `messages`, `notifications`), enables Row Level Security, publishes realtime changes for social and chat tables, and creates public media, private chat and private story storage buckets with a 50 MB file limit. Post and Story rows can only be published through the authenticated server route, which rechecks the content before writing with the server-only Supabase key. Apply the current schema to enforce story expiration for database reads. The legacy public `media` bucket serves profile, post, and story assets; previously shared direct media URLs do not expire with the viewer. The private `chat-media` bucket restricts downloads to chat participants. Story media playback uses the signed-in viewer's database policy, so it does not require a server storage credential. Story videos have a 50 MB limit.
 
 ## 3. Turn off email confirmation
 
@@ -81,7 +81,7 @@ Open http://localhost:3000, create an account through the signup wizard, and kee
 
 1. Push this repository to GitHub.
 2. On https://vercel.com, **Add New → Project** and import the repo.
-3. Add the same environment variables from `.env.local` in **Settings → Environment Variables** (Production, Preview, and Development).
+3. Add the public Supabase values and moderation settings in **Settings → Environment Variables** (Production, Preview, and Development). Add `SUPABASE_SERVICE_ROLE_KEY` as a server-only secret for publishing; do not expose it to client code.
 4. Click **Deploy**. Vercel detects Next.js automatically.
 
 In Supabase, set **Authentication → URL Configuration → Site URL** to your Vercel domain and add it under **Redirect URLs** so password-reset emails return to your app.

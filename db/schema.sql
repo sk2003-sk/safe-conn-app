@@ -598,8 +598,9 @@ create policy "posts read" on public.posts
   for select to authenticated using (public.can_view_profile(user_id));
 
 drop policy if exists "posts insert own" on public.posts;
-create policy "posts insert own" on public.posts
-  for insert to authenticated with check (auth.uid() = user_id);
+-- Publish through /api/publish, which authenticates the author, runs server-side
+-- moderation and writes with the server-only service role. Authenticated clients
+-- intentionally have no direct insert policy.
 
 drop policy if exists "posts update own" on public.posts;
 create policy "posts update own" on public.posts
@@ -744,15 +745,8 @@ create policy "story highlights delete own" on public.story_highlights
   for delete to authenticated using (auth.uid() = user_id);
 
 drop policy if exists "stories insert own" on public.stories;
-create policy "stories insert own" on public.stories
-  for insert to authenticated with check (
-    auth.uid() = user_id
-    and created_at <= now() + interval '1 minute'
-    and (
-      file_url not like 'story-media:%'
-      or file_url ~ ('^story-media:' || user_id::text || '/stories/[A-Za-z0-9_.-]+$')
-    )
-  );
+-- Stories also publish through /api/publish after server-side moderation.
+-- Authenticated clients intentionally have no direct insert policy.
 
 drop policy if exists "stories delete own" on public.stories;
 create policy "stories delete own" on public.stories

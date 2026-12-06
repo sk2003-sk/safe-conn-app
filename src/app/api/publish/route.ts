@@ -1,0 +1,46 @@
+import { NextRequest, NextResponse } from 'next/server';
+import {
+  authenticatePublisher, moderateForPublish, publishContent, PublishError, storedImageForModeration, validatePublishMedia,
+} from '@/lib/serverPublish';
+
+export const runtime = 'nodejs';
+
+export async function POST(request: NextRequest) {
+  try {
+    const token = request.headers.get('authorization')?.match(/^Bearer\s+(.+)$/i)?.[1]?.trim() ?? null;
+    const user = await authenticatePublisher(token);
+    let payload: unknown;
+    try { payload = await request.json(); } catch { throw new PublishError('Invalid request body.', 400); }
+    if (!payload || typeof payload !== 'object' || Array.isArray(payload)) throw new PublishError('Invalid request body.', 400);
+
+    const body = payload as Record<string, unknown>;
+    if (body.kind !== 'post' && body.kind !== 'story') throw new PublishError('Unsupported publication type.', 400);
+    const kind = body.kind;
+    const caption = typeof body.caption === 'string' ? body.caption.trim() : '';
+    if (caption.length > 2000) throw new PublishError('Use 2,000 characters or fewer.', 413);
+    if (kind === 'post' && !caption && !body.fileUrl) throw new PublishError('Write a caption or attach media first.', 400);
+    const images = Array.isArray(body.moderationImages) && body.moderationImages.every((item) => typeof item === 'string')
+      ? body.moderationImages as string[] : [];
+    const media = validatePublishMedia({ kind, userId: user.id, fileUrl: body.fileUrl, fileType: body.fileType, images });
+    if (kind === 'post' && media.fileType && !['image', 'video'].includes(media.fileType) && !caption) {
+      throw new PublishError('Add a caption so the attachment can be checked.', 400);
+    }
+    const verifiedImages = media.fileType === 'image' && media.fileUrl
+      ? [await storedImageForModeration({ kind, userId: user.id, fileUrl: media.fileUrl })]
+      : images;
+    const verdict = await moderateForPublish(kind === 'post' ? caption : '', verifiedImages);
+    if (verdict.flagged) {
+      return NextResponse.json({ message: 'This content may break the community rules.', flagged: true, reasons: verdict.reasons }, { status: 422 });
+    }
+
+    const result = await publishContent({ kind, userId: user.id, caption: kind === 'post' ? caption : '',
+      fileUrl: media.fileUrl, fileType: media.fileType,
+      visibility: body.visibility === 'public' ? 'public' : 'private' });
+    return NextResponse.json({ id: result.id }, { status: 201, headers: { 'Cache-Control': 'no-store' } });
+  } catch (error) {
+    const failure = error instanceof PublishError ? error : new PublishError('Could not publish right now. Try again.', 500);
+    return NextResponse.json({ message: failure.message, flagged: failure.flagged, reasons: failure.reasons }, {
+      status: failure.status, headers: { 'Cache-Control': 'no-store' },
+    });
+  }
+}

@@ -3,7 +3,7 @@
 import { useRef, useState } from 'react';
 import { useAuthStore } from '@/store/useAuthStore';
 import { createPost } from '@/lib/postService';
-import { moderateContent } from '@/lib/moderation';
+import { moderateContentWithEvidence } from '@/lib/moderation';
 import { fileKind, prepareSocialMedia, uploadFile, validateSocialMediaSize, withMediaType } from '@/lib/storage';
 import { SelectedMedia } from '@/components/media/SelectedMedia';
 import { toast } from '@/store/useToast';
@@ -50,7 +50,7 @@ export default function CreatePost({ onPublished }: { onPublished?: () => void }
     setReasons(null);
     try {
       const media = file ? await prepareSocialMedia(file) : null;
-      const verdict = await moderateContent({ text, file: media, checkVideo: true });
+      const { check: verdict, images } = await moderateContentWithEvidence({ text, file: media, checkVideo: true });
       if (verdict.flagged) {
         setReasons(verdict.reasons.length ? verdict.reasons : ['This content breaks the community rules.']);
         return;
@@ -64,13 +64,19 @@ export default function CreatePost({ onPublished }: { onPublished?: () => void }
         fileType = uploaded.type;
       }
 
-      await createPost({ user, caption: text, fileUrl, fileType });
+      await createPost({ caption: text, fileUrl, fileType,
+        moderationImages: media?.type.startsWith('video/') ? images : [] });
       setCaption('');
       setFile(null);
       toast.success('Post published.');
       onPublished?.();
     } catch (publishError) {
       console.error(publishError);
+      const failure = publishError as Error & { flagged?: boolean; reasons?: string[] };
+      if (failure instanceof Error && failure.flagged) {
+        setReasons(failure.reasons?.length ? failure.reasons : ['This content breaks the community rules.']);
+        return;
+      }
       toast.error(publishError instanceof Error ? publishError.message : 'Could not publish that post.');
     } finally {
       setBusy(false);

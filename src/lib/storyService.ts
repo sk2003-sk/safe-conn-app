@@ -32,16 +32,23 @@ export function listenToStories(
 }
 
 export async function createStory(payload: {
-  userId: string;
   visibility: 'private' | 'public';
   fileUrl: string;
   fileType: string;
+  moderationImages: string[];
 }) {
-  const { error } = await supabase.from('stories').insert({
-    user_id: payload.userId,
-    file_url: payload.fileUrl,
-    visibility: payload.visibility,
-    file_type: payload.fileType,
+  const { data: { session } } = await supabase.auth.getSession();
+  if (!session?.access_token) throw new Error('Sign in again to publish.');
+  const response = await fetch('/api/publish', {
+    method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session.access_token}` },
+    body: JSON.stringify({ kind: 'story', visibility: payload.visibility, fileUrl: payload.fileUrl,
+      fileType: payload.fileType, moderationImages: payload.moderationImages }),
   });
-  if (error) throw new Error(error.message);
+  const data = await response.json().catch(() => null);
+  if (!response.ok) {
+    const error = new Error(data?.message || 'Could not publish that story.') as Error & { flagged?: boolean; reasons?: string[] };
+    error.flagged = Boolean(data?.flagged);
+    error.reasons = Array.isArray(data?.reasons) ? data.reasons : [];
+    throw error;
+  }
 }

@@ -70,18 +70,25 @@ export async function deletePost(postId: string) {
 }
 
 export async function createPost(payload: {
-  user: UserProfile;
   caption: string;
   fileUrl?: string | null;
   fileType?: string | null;
+  moderationImages: string[];
 }) {
-  const { error } = await supabase.from('posts').insert({
-    user_id: payload.user.uid,
-    caption: payload.caption,
-    file_url: payload.fileUrl ?? null,
-    file_type: payload.fileType ?? null,
+  const { data: { session } } = await supabase.auth.getSession();
+  if (!session?.access_token) throw new Error('Sign in again to publish.');
+  const response = await fetch('/api/publish', {
+    method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session.access_token}` },
+    body: JSON.stringify({ kind: 'post', caption: payload.caption, fileUrl: payload.fileUrl ?? null,
+      fileType: payload.fileType ?? null, moderationImages: payload.moderationImages }),
   });
-  if (error) throw new Error(error.message);
+  const data = await response.json().catch(() => null);
+  if (!response.ok) {
+    const error = new Error(data?.message || 'Could not publish that post.') as Error & { flagged?: boolean; reasons?: string[] };
+    error.flagged = Boolean(data?.flagged);
+    error.reasons = Array.isArray(data?.reasons) ? data.reasons : [];
+    throw error;
+  }
 }
 
 export async function toggleLike(post: Post, user: UserProfile, liked: boolean) {

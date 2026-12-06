@@ -195,6 +195,10 @@ export async function uploadFile(folder: string, file: File) {
   }
 
   const prepared = await shrinkImage(file);
+  if ((folder === 'posts' || folder === 'stories') && fileKind(prepared.type) === 'image'
+    && prepared.size > 6 * 1024 * 1024) {
+    throw new Error('Photos must be 6 MB or smaller after compression so the server can safety check them.');
+  }
   if (prepared.size > MAX_FILE_BYTES) {
     if (isPhoto(prepared)) {
       throw new Error('That photo is too large to compress. Try a smaller version.');

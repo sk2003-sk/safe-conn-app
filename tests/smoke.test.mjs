@@ -171,16 +171,20 @@ test('moderation rejects anonymous requests before reading the payload', async (
   assert.equal(response.status, 401);
   assert.equal(response.headers.get('www-authenticate'), 'Bearer');
   assert.deepEqual(await response.json(), { message: 'Sign in to use the safety check.' });
+  const publish = await fetch(origin + '/api/publish', { method: 'POST', body: 'not json', signal: AbortSignal.timeout(10_000) });
+  assert.equal(publish.status, 401);
 });
 
 test('signed-in SSR includes feed, Explore, permalink, fresh story, and people directory content', {
-  skip: !process.env.SMA_TEST_SUPABASE_URL,
+  skip: !process.env.SMA_TEST_SUPABASE_URL || !process.env.SMA_TEST_SUPABASE_SERVICE_ROLE_KEY,
 }, async () => {
   const { randomUUID } = await import('node:crypto');
   const { createServerClient } = await import('@supabase/ssr');
+  const { createClient } = await import('@supabase/supabase-js');
   const url = new URL(process.env.SMA_TEST_SUPABASE_URL);
   assert.ok(['127.0.0.1', 'localhost', '[::1]'].includes(url.hostname));
   assert.ok(process.env.SMA_TEST_SUPABASE_KEY);
+  const admin = createClient(url.href, process.env.SMA_TEST_SUPABASE_SERVICE_ROLE_KEY);
 
   async function createMember() {
     const cookies = new Map();
@@ -198,7 +202,7 @@ test('signed-in SSR includes feed, Explore, permalink, fresh story, and people d
     assert.ok(data.session);
     assert.ifError((await client.rpc('reserve_username', { candidate: username })).error);
     assert.ifError((await client.from('profiles').update({ name: 'Story test member' }).eq('id', data.user.id)).error);
-    const post = await client.from('posts').insert({ user_id: data.user.id, caption: username })
+    const post = await admin.from('posts').insert({ user_id: data.user.id, caption: username })
       .select('id').single();
     assert.ifError(post.error);
     return {
@@ -226,12 +230,12 @@ test('signed-in SSR includes feed, Explore, permalink, fresh story, and people d
   const expired = `${member.userId}/stories/smoke-expired.png`;
   const otherFresh = `${unrelated.userId}/stories/smoke-other-fresh.png`;
   const otherExpired = `${unrelated.userId}/stories/smoke-other-expired.png`;
-  assert.ifError((await member.client.from('stories').insert([
+  assert.ifError((await admin.from('stories').insert([
     { user_id: member.userId, file_url: fresh, file_type: 'image', created_at: new Date().toISOString() },
     { user_id: member.userId, file_url: expired, file_type: 'image', created_at: '2000-01-01T00:00:00Z' },
   ])).error);
 
-  assert.ifError((await unrelated.client.from('stories').insert([
+  assert.ifError((await admin.from('stories').insert([
     { user_id: unrelated.userId, file_url: otherFresh, file_type: 'image', visibility: 'public', created_at: new Date().toISOString() },
     { user_id: unrelated.userId, file_url: otherExpired, file_type: 'image', visibility: 'public', created_at: '2000-01-01T00:00:00Z' },
   ])).error);
@@ -241,7 +245,7 @@ test('signed-in SSR includes feed, Explore, permalink, fresh story, and people d
   assert.ifError((await unrelated.client.storage.from('story-media').upload(path, video, {
     contentType: 'video/mp4',
   })).error);
-  const { data: privateStory, error: privateStoryError } = await unrelated.client.from('stories').insert({
+  const { data: privateStory, error: privateStoryError } = await admin.from('stories').insert({
     user_id: unrelated.userId, file_type: 'video', file_url: `story-media:${path}`,
   }).select('id').single();
   assert.ifError(privateStoryError);
