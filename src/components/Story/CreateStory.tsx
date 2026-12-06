@@ -16,6 +16,7 @@ export default function CreateStory({ onPublished }: { onPublished?: () => void 
   const [stickerTexts, setStickerTexts] = useState<string[]>([]);
   const [poll, setPoll] = useState<{ question: string; options: [string, string] } | null>(null);
   const [location, setLocation] = useState<string | null>(null);
+  const [music, setMusic] = useState<{ title: string; artist: string } | null>(null);
   const [visibility, setVisibility] = useState<'private' | 'public'>('private');
   const [busy, setBusy] = useState(false);
   const [reasons, setReasons] = useState<string[] | null>(null);
@@ -67,12 +68,16 @@ export default function CreateStory({ onPublished }: { onPublished?: () => void 
             ? [{ type: 'poll' as const, question: poll.question.trim(), options: poll.options.map((option) => option.trim()), x: 50, y: 76 }]
             : []),
           ...(location?.trim() ? [{ type: 'location' as const, location: location.trim(), x: 50, y: 26 }] : []),
+          ...(music?.title.trim() && music.artist.trim()
+            ? [{ type: 'music' as const, title: music.title.trim(), artist: music.artist.trim(), x: 50, y: 58 }]
+            : []),
         ],
       });
       setFile(null);
       setStickerTexts([]);
       setPoll(null);
       setLocation(null);
+      setMusic(null);
       toast.success('Story published for 24 hours.');
       onPublished?.();
     } catch (storyError) {
@@ -117,6 +122,11 @@ export default function CreateStory({ onPublished }: { onPublished?: () => void 
             </div>
           ) : null}
           {location?.trim() ? <span className="story-location-sticker" style={{ top: '26%' }}><Icon name="pin" size={14} />{location}</span> : null}
+          {music?.title.trim() && music.artist.trim() ? (
+            <span className="story-music-sticker" style={{ top: '58%' }}><Icon name="audio" size={15} />
+              <span><strong>{music.title}</strong><small>{music.artist}</small></span>
+            </span>
+          ) : null}
         </div>
       ) : null}
 
@@ -136,15 +146,15 @@ export default function CreateStory({ onPublished }: { onPublished?: () => void 
             </button>
           </div>
         ))}
-        {stickerTexts.length + Number(Boolean(poll)) + Number(Boolean(location)) < 8 ? (
+        {stickerTexts.length + Number(Boolean(poll)) + Number(Boolean(location)) + Number(Boolean(music)) < 8 ? (
           <button type="button" className="btn btn-ghost" disabled={busy}
             onClick={() => setStickerTexts((items) => [...items, ''])}>+ Add text sticker</button>
         ) : null}
-        {!poll && stickerTexts.length + Number(Boolean(location)) < 8 ? (
+        {!poll && stickerTexts.length + Number(Boolean(location)) + Number(Boolean(music)) < 8 ? (
           <button type="button" className="btn btn-ghost" disabled={busy}
             onClick={() => setPoll({ question: '', options: ['', ''] })}>+ Add poll sticker</button>
         ) : null}
-        {!location && stickerTexts.length + Number(Boolean(poll)) < 8 ? (
+        {!location && stickerTexts.length + Number(Boolean(poll)) + Number(Boolean(music)) < 8 ? (
           <button type="button" className="btn btn-ghost" disabled={busy}
             onClick={() => setLocation('')}>+ Add place sticker</button>
         ) : null}
@@ -173,6 +183,24 @@ export default function CreateStory({ onPublished }: { onPublished?: () => void 
             </label>
             <span className="hint">Enter the place label yourself; Safe Conn does not request your device location.</span>
             <button type="button" className="btn btn-ghost" disabled={busy} onClick={() => setLocation(null)}>Remove place</button>
+          </div>
+        ) : null}
+        {!music && stickerTexts.length + Number(Boolean(poll)) + Number(Boolean(location)) < 8 ? (
+          <button type="button" className="btn btn-ghost" disabled={busy}
+            onClick={() => setMusic({ title: '', artist: '' })}>+ Add music credit</button>
+        ) : null}
+        {music ? (
+          <div className="story-music-editor">
+            <label>Track title
+              <input className="input" aria-label="Music track title" placeholder="Song title" maxLength={120} disabled={busy}
+                value={music.title} onChange={(event) => setMusic((current) => current ? { ...current, title: event.target.value } : current)} />
+            </label>
+            <label>Artist
+              <input className="input" aria-label="Music artist" placeholder="Artist name" maxLength={120} disabled={busy}
+                value={music.artist} onChange={(event) => setMusic((current) => current ? { ...current, artist: event.target.value } : current)} />
+            </label>
+            <span className="hint">Displays a music credit only; it does not play or embed audio.</span>
+            <button type="button" className="btn btn-ghost" disabled={busy} onClick={() => setMusic(null)}>Remove music credit</button>
           </div>
         ) : null}
       </div>

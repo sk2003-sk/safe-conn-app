@@ -28,6 +28,14 @@ export function normalizeStoryStickers(value) {
       stickers.push({ type: 'location', location, x, y });
       continue;
     }
+    if (item.type === 'music') {
+      if (typeof item.title !== 'string' || typeof item.artist !== 'string') return null;
+      const title = item.title.trim();
+      const artist = item.artist.trim();
+      if (!title || !artist || title.length > 120 || artist.length > 120) return null;
+      stickers.push({ type: 'music', title, artist, x, y });
+      continue;
+    }
     if (item.type != null && item.type !== 'text') return null;
     if (typeof item.text !== 'string') return null;
     const text = item.text.trim();
@@ -41,6 +49,7 @@ export function storyStickersModerationText(stickers) {
   return stickers.flatMap((sticker) => {
     if (sticker.type === 'poll') return [sticker.question, ...sticker.options];
     if (sticker.type === 'location') return [sticker.location];
+    if (sticker.type === 'music') return [sticker.title, sticker.artist];
     return [sticker.text];
   }).join('\n');
 }

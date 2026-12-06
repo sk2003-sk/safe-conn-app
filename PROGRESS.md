@@ -154,6 +154,13 @@ Lint, TypeScript, and the production build pass. The additive `saved_collections
 - Licensed audio and hosted browser-specific trim verification remain open.
 - Pushed as commit `1e51f63` to `codex/phase-2-direct-chat`. Production deployment `dpl_zx9sGSYZ7CJTjNN72Avrz8itg5eF` is Ready at [sma-app-3.vercel.app](https://sma-app-3.vercel.app); login returned 200 and anonymous `/reels` redirected to sign-in with 307.
 
+## Phase 5 — Story music-credit stickers
+
+- Added a positioned music-credit sticker with track title and artist. Both fields use the existing Story sticker moderation and JSONB persistence flow; the composer and Story viewer render the saved credit.
+- The sticker displays attribution text only and does not embed or play audio. This adds no database migration and does not resolve the separate licensed-audio playback requirement.
+- Frontend automated checks pass 28 smoke cases; the disposable Supabase suite passes 12 cases with one SMTP-dependent recovery case skipped. Story audience and sticker persistence assertions passed; the unrelated Realtime chat case failed once during startup and passed on rerun.
+- Licensed audio playback, legacy-media migration, and signed-in hosted interaction verification remain open.
+
 ## Phase 6 — Explore media filters
 
 - Added combined Explore media filters for all posts, photos, videos, and text posts alongside topic search.

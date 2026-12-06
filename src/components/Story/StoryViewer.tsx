@@ -161,6 +161,11 @@ export default function StoryViewer({
           ) : sticker.type === 'location' ? (
             <span key={`${story.id}-place-${stickerIndex}`} className="story-location-sticker story-viewer-location"
               style={{ left: `${sticker.x}%`, top: `${sticker.y}%` }}><Icon name="pin" size={15} />{sticker.location}</span>
+          ) : sticker.type === 'music' ? (
+            <span key={`${story.id}-music-${stickerIndex}`} className="story-music-sticker story-viewer-music"
+              style={{ left: `${sticker.x}%`, top: `${sticker.y}%` }}><Icon name="audio" size={16} />
+              <span><strong>{sticker.title}</strong><small>{sticker.artist}</small></span>
+            </span>
           ) : (
             <span key={`${story.id}-sticker-${stickerIndex}`} className="story-text-sticker story-viewer-sticker"
               style={{ left: `${sticker.x}%`, top: `${sticker.y}%` }}>{sticker.text}</span>

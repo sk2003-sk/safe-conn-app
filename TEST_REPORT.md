@@ -129,3 +129,9 @@ Added start/end selection and local video trim export to the post composer. When
 `npm test` passed: ESLint, optimized webpack build, TypeScript, and 28 HTTP smoke checks; the credential-dependent signed-in SSR check was skipped. New pure assertions cover trim bounds and export progress. Browser-specific capture/export and signed-in hosted interaction have not yet been verified.
 
 Production deployment `dpl_zx9sGSYZ7CJTjNN72Avrz8itg5eF` is Ready. Live `/auth/login` returned 200; anonymous `/reels` returned the expected 307 sign-in redirect.
+
+## Story music-credit sticker
+
+Added a moderated Story music-credit sticker with track title and artist, persisted in the existing JSONB sticker list and rendered in Story playback. The sticker is attribution text only; it does not play or embed audio. No schema change was required.
+
+`npm test` passed with 28 HTTP smoke checks and one credential-dependent signed-in SSR skip. The local Supabase suite passed 12 cases with one SMTP-dependent skip; its Realtime chat assertion timed out once while the local service started, then passed on rerun. Licensed audio playback and production signed-in verification remain untested.

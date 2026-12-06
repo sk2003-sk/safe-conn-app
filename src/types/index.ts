@@ -102,7 +102,15 @@ export interface StoryLocationSticker {
   y: number;
 }
 
-export type StorySticker = StoryTextSticker | StoryPollSticker | StoryLocationSticker;
+export interface StoryMusicSticker {
+  type: 'music';
+  title: string;
+  artist: string;
+  x: number;
+  y: number;
+}
+
+export type StorySticker = StoryTextSticker | StoryPollSticker | StoryLocationSticker | StoryMusicSticker;
 
 export interface StoryHighlight {
   id: string;

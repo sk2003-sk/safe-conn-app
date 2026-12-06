@@ -193,6 +193,7 @@ test('private stories require both follows and keep the archive owner-only', asy
       { type: 'text', text: 'Weekend', x: 50, y: 48 },
       { type: 'poll', question: 'Coffee or tea?', options: ['Coffee', 'Tea'], x: 50, y: 76 },
       { type: 'location', location: 'Wellington', x: 50, y: 26 },
+      { type: 'music', title: 'Midnight City', artist: 'M83', x: 50, y: 58 },
     ],
   }).select('id').single());
   const storiesFor = (client, storyId) => client.from('stories').select('id,stickers').eq('id', storyId);
@@ -204,6 +205,7 @@ test('private stories require both follows and keep the archive owner-only', asy
     { type: 'text', text: 'Weekend', x: 50, y: 48 },
     { type: 'poll', question: 'Coffee or tea?', options: ['Coffee', 'Tea'], x: 50, y: 76 },
     { type: 'location', location: 'Wellington', x: 50, y: 26 },
+    { type: 'music', title: 'Midnight City', artist: 'M83', x: 50, y: 58 },
   ] }]);
   const initialPoll = result(await bob.client.rpc('story_poll_results', { story_id_input: id, sticker_index_input: 1 }));
   assert.deepEqual(initialPoll, { counts: [0, 0], total: 0, myVote: null });

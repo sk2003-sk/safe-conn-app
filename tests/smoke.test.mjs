@@ -146,6 +146,11 @@ test('story text stickers are normalized and bounded before publication', () => 
   assert.deepEqual(place, [{ type: 'location', location: 'Wellington', x: 50, y: 26 }]);
   assert.equal(storyStickersModerationText(place), 'Wellington');
   assert.equal(normalizeStoryStickers([{ type: 'location', location: ' '.repeat(2), x: 50, y: 26 }]), null);
+  assert.deepEqual(normalizeStoryStickers([{ type: 'music', title: 'Song', artist: 'Artist', x: 50, y: 58 }]), [
+    { type: 'music', title: 'Song', artist: 'Artist', x: 50, y: 58 },
+  ]);
+  assert.equal(normalizeStoryStickers([{ type: 'music', title: 'Song', artist: ' ', x: 50, y: 58 }]), null);
+  assert.match(storyStickersModerationText([{ type: 'music', title: 'Song', artist: 'Artist', x: 50, y: 58 }]), /Song\nArtist/);
 });
 
 test('video trim ranges stay inside the source and progress stays bounded', () => {

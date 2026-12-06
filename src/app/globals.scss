@@ -2603,6 +2603,46 @@ select.input option {
   font-size: 15px;
 }
 
+.story-music-sticker {
+  position: absolute;
+  left: 50%;
+  z-index: 4;
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  max-width: min(88%, 330px);
+  padding: 9px 13px;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  border-radius: 14px;
+  color: #fff;
+  background: linear-gradient(125deg, rgba(115, 41, 180, 0.9), rgba(210, 54, 126, 0.9));
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
+  transform: translate(-50%, -50%);
+}
+
+.story-music-sticker > span {
+  display: grid;
+  min-width: 0;
+}
+
+.story-music-sticker strong,
+.story-music-sticker small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.story-music-sticker small {
+  opacity: 0.82;
+  font-size: 11px;
+}
+
+.story-viewer-music {
+  position: absolute;
+  z-index: 5;
+  pointer-events: none;
+}
+
 .video-trim-editor {
   display: grid;
   gap: 10px;
