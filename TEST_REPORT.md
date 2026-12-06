@@ -173,3 +173,5 @@ Production deployment `dpl_WAtgmtfikvd2WMuR6oaoy7j5VxcX` is Ready. Live `/auth/l
 `npm test` passed: lint, production webpack build, TypeScript and 28 HTTP smoke cases passed; one signed-in SSR case was skipped without test credentials. The Supabase integration suite could not run because the local stack and Docker were unavailable. New database assertions cover advancing a member's receipt, visibility to other participants, outsider rejection and direct-write denial.
 
 Production SQL checks all passed: `chat_read_states` and `mark_chat_read` exist; authenticated participants can read receipt rows but cannot insert directly; and Realtime publication is enabled. The RPC clamps the read timestamp to the latest incoming message. No production messages were created for verification.
+
+Commit `e7b9dff` was pushed to `codex/phase-2-direct-chat` and deployed as `dpl_BY5ZmnwXvFQNtHjBnVfMW1XRtmTB`. Live login returned 200 and anonymous `/chat` redirected with 307. The local app returned 200 at `/auth/login`.

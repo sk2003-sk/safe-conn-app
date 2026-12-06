@@ -225,3 +225,4 @@ Lint, TypeScript, and the production build pass. The additive `saved_collections
 - The chat view syncs read progress on visible/focused conversation updates and displays who saw the latest message. Read markers persist across devices.
 - Production migration succeeded. SQL checks confirmed the table and RPC exist, participants have SELECT, direct INSERT is denied, and the table is in `supabase_realtime`.
 - `npm test` passed: lint, production build, typecheck and 28 HTTP smoke cases; one authenticated SSR case was skipped without credentials. Database integration assertions were added for member-only receipts and direct-write denial but could not run because Docker/local Supabase was unavailable.
+- Commit `e7b9dff` was pushed to `codex/phase-2-direct-chat`; Vercel production deployment `dpl_BY5ZmnwXvFQNtHjBnVfMW1XRtmTB` is Ready. Live login returned 200, anonymous `/chat` redirected with 307, and local `/auth/login` returned 200.
