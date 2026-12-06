@@ -125,6 +125,12 @@ Lint, TypeScript, and the production build pass. The additive `saved_collections
 ## Phase 6 — Explore popularity ranking
 
 - Added an optional Popular sort using aggregated like/comment counts and a transparent recency decay; Newest remains the default.
-- The Supabase integration test verifies embedded interaction aggregates without loading liker/commenter identities. The suite passes 11 cases, with only the local SMTP recovery test skipped.
+- The Supabase integration test verifies embedded interaction aggregates without loading liker/commenter identities. The suite passes 12 cases, with only the local SMTP recovery test skipped.
 - Lint, production webpack build, TypeScript, and all 26 runnable HTTP smoke checks pass. Personalized recommendations and richer search facets remain open.
 - Vercel deployment `dpl_yRRZn74YRpuH5nSsX65tRwVXnHGZ` is Ready on [sma-app-3.vercel.app](https://sma-app-3.vercel.app); live login returned 200 and anonymous `/explore` redirected with 307.
+
+## Phase 6 — personalized For you ranking
+
+- Added a For you sort that extracts up to five hashtag preferences from the signed-in viewer's 100 most recent likes, then ranks visible Explore posts using matching topics, engagement, and recency decay. Newest remains the default.
+- The preferences query runs with the viewer's request-scoped Supabase client and only reads their own like rows; candidate content remains subject to RLS. The local database suite verifies the own-like topic source. No database migration was needed.
+- Frontend checks pass 26 runnable assertions; database integration passes 12 assertions. One signed-in SSR check and one SMTP-dependent password recovery test are skipped due missing test environment credentials/service.

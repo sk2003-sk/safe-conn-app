@@ -13,11 +13,11 @@ import { Icon } from '@/components/ui/Icon';
 import { FollowButton } from '@/components/User/FollowButton';
 import { filterExplorePosts, matchesHashtag, rankExplorePosts, rankHashtags } from '@/lib/trendingHashtags.mjs';
 
-export default function ExploreGrid({ initialPosts }: { initialPosts: ExplorePost[] | null }) {
+export default function ExploreGrid({ initialPosts, preferredTopics }: { initialPosts: ExplorePost[] | null; preferredTopics: string[] }) {
   const user = useAuthStore((state) => state.user);
   const [term, setTerm] = useState('');
   const [mediaType, setMediaType] = useState<'all' | 'image' | 'video' | 'text'>('all');
-  const [sort, setSort] = useState<'newest' | 'popular'>('newest');
+  const [sort, setSort] = useState<'newest' | 'popular' | 'for-you'>('newest');
   const [people, setPeople] = useState<UserProfile[]>([]);
   const [searching, setSearching] = useState(false);
   const [posts, setPosts] = useState<ExplorePost[] | null>(initialPosts);
@@ -83,7 +83,8 @@ export default function ExploreGrid({ initialPosts }: { initialPosts: ExplorePos
   const trends = rankHashtags(posts?.map(({ caption }) => caption) ?? []);
   const topicPosts = topicSearch ? posts?.filter(({ caption }) => matchesHashtag(caption, topicSearch)) ?? [] : posts ?? [];
   const visiblePosts = filterExplorePosts(topicPosts, mediaType);
-  const displayedPosts = sort === 'popular' ? rankExplorePosts(visiblePosts) : visiblePosts;
+  const displayedPosts = sort === 'newest' ? visiblePosts
+    : rankExplorePosts(visiblePosts, Date.now(), sort === 'for-you' ? preferredTopics : []);
 
   return (
     <div className="page explore-page">
@@ -128,7 +129,7 @@ export default function ExploreGrid({ initialPosts }: { initialPosts: ExplorePos
           </label>
           <label>Sort
             <select value={sort} onChange={(event) => setSort(event.target.value as typeof sort)}>
-              <option value="newest">Newest</option><option value="popular">Popular</option>
+              <option value="newest">Newest</option><option value="popular">Popular</option><option value="for-you">For you</option>
             </select>
           </label>
         </div> : null}

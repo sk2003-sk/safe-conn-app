@@ -1,5 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Post, PostComment } from '@/types';
+import { rankHashtags } from './trendingHashtags.mjs';
 
 export const POST_SELECT = `
   id, user_id, caption, file_url, file_type, created_at,
@@ -115,4 +116,15 @@ export async function fetchExplorePosts(client: SupabaseClient): Promise<Explore
     id, caption, fileUrl: file_url, fileType: file_type, createdAt: created_at,
     likesCount: likes?.[0]?.count ?? 0, commentsCount: comments?.[0]?.count ?? 0,
   }));
+}
+
+export async function fetchLikedPostTopics(client: SupabaseClient, userId: string): Promise<string[]> {
+  const { data: likes, error: likeError } = await client.from('post_likes').select('post_id')
+    .eq('user_id', userId).order('created_at', { ascending: false }).limit(100);
+  if (likeError) throw new Error(likeError.message);
+  const ids = [...new Set((likes ?? []).map(({ post_id }) => post_id))];
+  if (!ids.length) return [];
+  const { data: posts, error: postError } = await client.from('posts').select('caption').in('id', ids);
+  if (postError) throw new Error(postError.message);
+  return rankHashtags((posts ?? []).map(({ caption }) => caption)).slice(0, 5).map(({ tag }) => tag);
 }

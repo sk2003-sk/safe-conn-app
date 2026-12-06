@@ -144,6 +144,17 @@ test('posts, follows, likes, comments, story storage and notifications', async (
   assert.deepEqual(result(await bob.client.from('posts').select('id').eq('id', post.id)), []);
 });
 
+test('Explore can derive topic preferences from the signed-in viewer own likes', async () => {
+  const post = result(await admin.from('posts').insert({
+    user_id: alice.id, caption: 'A caption about #Travel and #Books',
+  }).select('id').single());
+  result(await alice.client.from('post_likes').insert({ user_id: alice.id, post_id: post.id }));
+  const liked = result(await alice.client.from('post_likes').select('post_id').eq('user_id', alice.id));
+  assert.ok(liked.some(({ post_id }) => post_id === post.id));
+  const captions = result(await alice.client.from('posts').select('caption').in('id', liked.map(({ post_id }) => post_id)));
+  assert.ok(captions.some(({ caption }) => caption.includes('#Travel')));
+});
+
 test('photo and video attachments are published and served for posts and stories', async () => {
   const bucket = alice.client.storage.from('media');
   const fixtures = [

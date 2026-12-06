@@ -24,11 +24,14 @@ export function filterExplorePosts(posts = [], mediaType = 'all') {
     || (mediaType === 'text' ? !post.fileType : post.fileType === mediaType));
 }
 
-export function rankExplorePosts(posts = [], now = Date.now()) {
+export function rankExplorePosts(posts = [], now = Date.now(), preferredTags = []) {
+  const preferences = new Set(preferredTags.map((tag) => String(tag).toLocaleLowerCase()));
   return posts.map((post, index) => {
     const ageHours = Math.max(0, (now - Date.parse(post.createdAt ?? '')) / 3_600_000);
     const engagement = (post.likesCount ?? 0) * 2 + (post.commentsCount ?? 0) * 3;
-    return { post, index, score: engagement / (1 + ageHours / 24) };
+    const topicBoost = [...(String(post.caption ?? '').match(HASHTAG) ?? [])]
+      .reduce((sum, tag) => sum + Number(preferences.has(tag.toLocaleLowerCase())) * 20, 0);
+    return { post, index, score: (engagement + topicBoost) / (1 + ageHours / 24) };
   }).sort((a, b) => b.score - a.score
     || String(b.post.createdAt ?? '').localeCompare(String(a.post.createdAt ?? ''))
     || a.index - b.index).map(({ post }) => post);

@@ -150,10 +150,15 @@ test('Explore trends count each hashtag once per post and filter exact topics', 
   assert.deepEqual(filterExplorePosts(sample, 'text'), [sample[2]]);
   assert.deepEqual(filterExplorePosts(sample, 'all'), sample);
   const ranking = rankExplorePosts([
-    { id: 'older-viral', likesCount: 10, commentsCount: 0, createdAt: new Date(0).toISOString() },
-    { id: 'newer', likesCount: 10, commentsCount: 0, createdAt: new Date(82_800_000).toISOString() },
+    { id: 'older-viral', likesCount: 10, commentsCount: 0, caption: '#Sports', createdAt: new Date(0).toISOString() },
+    { id: 'newer', likesCount: 10, commentsCount: 0, caption: '#Travel', createdAt: new Date(82_800_000).toISOString() },
   ], 86_400_000);
   assert.deepEqual(ranking.map(({ id }) => id), ['newer', 'older-viral']);
+  const personalized = rankExplorePosts([
+    { id: 'popular-other', likesCount: 10, caption: '#Sports', createdAt: new Date(86_400_000).toISOString() },
+    { id: 'interest-match', likesCount: 5, caption: '#Travel', createdAt: new Date(86_400_000).toISOString() },
+  ], 86_400_000, ['#travel']);
+  assert.equal(personalized[0].id, 'interest-match');
 });
 
 test('unknown routes return 404', async () => {
