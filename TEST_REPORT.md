@@ -151,3 +151,5 @@ Production deployment `dpl_ARrUJ8rKGWQBsen5iXSEfbTtdLXd` is Ready. Live login re
 Added and applied `db/migrations/20261206_lock_post_story_inserts.sql`. Production verification returned true for all three assertions: `anon` and `authenticated` cannot insert posts or Stories, `service_role` retains both insert privileges, and no INSERT/ALL policies remain on either table. `/api/publish` continues to perform the validated server-side writes.
 
 `npm test` passed all 29 checks, including signed-in SSR against the disposable local Supabase stack. `npm run test:integration` passed 12 checks; the local SMTP-dependent password-recovery case was skipped. The first integration attempt hit a Realtime startup timeout; rerunning passed. The separate migration of the two remaining public Story objects has not been run because this checkout has no production Supabase service credential.
+
+Commit `6d5e8c4` was pushed to `codex/phase-2-direct-chat` and deployed to Vercel production as `dpl_49zr9Ci4GhnAfY1VTxeePt6PPKqs`. Live HTTP checks returned `/auth/login` `200`, anonymous `/stories` `307`, and anonymous `/api/story-media/{id}` `401`.
