@@ -108,6 +108,6 @@ Vercel deployment `dpl_HGRaHEv1D9KiY5S2Zh5JDvQapiAs` is Ready. Live login return
 
 ESLint, production webpack build, TypeScript, and 27 runnable smoke checks passed; one signed-in SSR smoke check was skipped without credentials. The disposable local Supabase suite passed 12 cases with one SMTP-dependent password-recovery test skipped. Integration coverage verifies that text sticker metadata persists for an eligible Story viewer and defaults to an empty array. A local Realtime assertion initially timed out once and passed on rerun.
 
-The production Supabase migration was applied and verified: `stories.stickers` is JSONB, non-null, and defaults to `[]`. This is an additive metadata change; existing Story rows are retained. The production code deployment ID will be recorded after Vercel finishes.
+The production Supabase migration was applied and verified: `stories.stickers` is JSONB, non-null, and defaults to `[]`. This is an additive metadata change; existing Story rows are retained. Deployment `dpl_BUS4Pj9L8ZTMYBZENQ2YrqwUmpM8` is Ready; production login returned 200 and anonymous `/stories` correctly redirected to sign-in with 307.
 
 Vercel deployment `dpl_yRRZn74YRpuH5nSsX65tRwVXnHGZ` is Ready. Live login returned 200 and anonymous `/explore` returned the expected 307 sign-in redirect.

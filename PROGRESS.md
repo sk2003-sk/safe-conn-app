@@ -128,6 +128,7 @@ Lint, TypeScript, and the production build pass. The additive `saved_collections
 - Applied the additive production migration `db/migrations/20261206_story_text_stickers.sql`; verified the `stories.stickers` JSONB column, default `[]`, and non-null constraint in Supabase.
 - `npm test` passed: lint, production webpack build, typecheck, and 27 runnable smoke checks (one signed-in SSR check skipped without test credentials). Supabase integration passed 12 cases, with one SMTP-dependent recovery case skipped. Coverage verifies sticker persistence for an approved viewer and default empty sticker arrays. One initial local Realtime delivery timeout passed on rerun.
 - More Story sticker types (polls, location, music), legacy asset migration, and signed-in hosted UI verification remain pending.
+- Pushed as commit `97a4c55` to `codex/phase-2-direct-chat`. Production Vercel deployment `dpl_BUS4Pj9L8ZTMYBZENQ2YrqwUmpM8` is Ready at [sma-app-3.vercel.app](https://sma-app-3.vercel.app); `/auth/login` returned 200 and anonymous `/stories` redirected to sign-in with 307.
 
 ## Phase 6 — Explore media filters
 
