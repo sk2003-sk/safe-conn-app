@@ -209,3 +209,5 @@ Production deployment `dpl_Am2W2kSac5H4ZUriWzqVQEQG7irF` is Ready. The signed-in
 ## Notes in Messages
 
 Lint, optimized build and TypeScript passed. All 32 HTTP smoke tests passed with disposable local Supabase. The signed-in test confirms Home does not render or serialize Notes, both Messages routes render the viewer's note, and neither Messages route includes a note outside the viewer's audience. All 15 runnable database tests passed. The SMTP-dependent password recovery test was skipped.
+
+Production deployment `dpl_9KH4CSrWpdLXbKVhdsXKLCoztdCf` is Ready. The signed-in browser verified that Home still showed Stories, that Notes appeared above search in Messages, and that the composer opened and closed.

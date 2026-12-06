@@ -276,3 +276,4 @@ Lint, TypeScript, and the production build pass. The additive `saved_collections
 - Moved Notes above the conversation list in Messages. Removed its query, UI and realtime subscription from Home.
 - The Messages list and conversation sidebar use the existing note permissions, composer and storage.
 - Signed-in HTTP coverage checks the new placement, Home exclusion and note audience rules.
+- Pushed `24a7261` and deployed it as `dpl_9KH4CSrWpdLXbKVhdsXKLCoztdCf`. The signed-in production browser confirmed Notes is absent from Home, appears above search in Messages and opens the composer.
