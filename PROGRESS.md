@@ -168,6 +168,7 @@ Lint, TypeScript, and the production build pass. The additive `saved_collections
 - External origins and non-image/video Story rows are rejected. Authenticated smoke coverage verifies legacy byte/range delivery, external URL rejection, private audience rejection, and server-rendered Story URLs that do not expose the source URL.
 - The source objects remain in the public bucket and can still be fetched if their raw URLs are known. Copying them into the private Story bucket and deleting public originals remains the outstanding data migration.
 - `npm test` passed with all 29 checks, including the signed-in SSR test against the disposable Supabase stack.
+- Pushed as commit `a9b0030` to `codex/phase-2-direct-chat`. Production deployment `dpl_ARrUJ8rKGWQBsen5iXSEfbTtdLXd` is Ready at [sma-app-3.vercel.app](https://sma-app-3.vercel.app); login returned 200, anonymous `/stories` redirected with 307, and anonymous Story media returned 401.
 
 ## Phase 6 — Explore media filters
 
