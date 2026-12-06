@@ -2603,6 +2603,57 @@ select.input option {
   font-size: 15px;
 }
 
+.video-trim-editor {
+  display: grid;
+  gap: 10px;
+  margin: 8px 0 14px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--panel-soft);
+}
+
+.video-trim-heading,
+.video-trim-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.video-trim-preview {
+  width: 100%;
+  max-height: 360px;
+  border-radius: 10px;
+  background: #111;
+}
+
+.video-trim-controls {
+  display: grid;
+  gap: 10px;
+}
+
+.video-trim-controls label {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: 4px 10px;
+  font-size: 13px;
+}
+
+.video-trim-controls input[type='range'] {
+  grid-column: 1 / -1;
+  width: 100%;
+  accent-color: var(--accent);
+}
+
+.video-trim-error {
+  margin: 0;
+  color: var(--danger, #b42318);
+  font-size: 12px;
+}
+
 .story-poll-preview,
 .story-poll-sticker {
   position: absolute;

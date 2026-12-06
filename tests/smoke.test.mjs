@@ -5,6 +5,7 @@ import { filterExplorePosts, rankExplorePosts, rankHashtags, matchesHashtag } fr
 import { groupActiveStories, storyReplyBody, STORY_LIFETIME_MS } from '../src/lib/storyTimeline.mjs';
 import { parseSavedPosts, sharedContentFromSearch, toggleSavedPost } from '../src/lib/postNavigation.mjs';
 import { normalizeStoryStickers, storyStickersModerationText } from '../src/lib/storyStickers.mjs';
+import { normalizeVideoTrim, videoTrimProgress } from '../src/lib/videoTrim.mjs';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { createRequire } from 'node:module';
@@ -145,6 +146,17 @@ test('story text stickers are normalized and bounded before publication', () => 
   assert.deepEqual(place, [{ type: 'location', location: 'Wellington', x: 50, y: 26 }]);
   assert.equal(storyStickersModerationText(place), 'Wellington');
   assert.equal(normalizeStoryStickers([{ type: 'location', location: ' '.repeat(2), x: 50, y: 26 }]), null);
+});
+
+test('video trim ranges stay inside the source and progress stays bounded', () => {
+  assert.deepEqual(normalizeVideoTrim(2.25, 9.5, 20), { start: 2.25, end: 9.5 });
+  assert.deepEqual(normalizeVideoTrim(-10, 30, 20), { start: 0, end: 20 });
+  assert.deepEqual(normalizeVideoTrim(19.5, 18, 20), { start: 19, end: 20 });
+  assert.equal(normalizeVideoTrim(0, 0, 0.5), null);
+  assert.equal(normalizeVideoTrim(0, 2, Number.NaN), null);
+  assert.equal(videoTrimProgress(5, 2, 8), 0.5);
+  assert.equal(videoTrimProgress(-1, 2, 8), 0);
+  assert.equal(videoTrimProgress(12, 2, 8), 1);
 });
 
 test('read and watched account progress merges without reopening older items', () => {

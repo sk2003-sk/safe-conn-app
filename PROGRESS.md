@@ -146,6 +146,13 @@ Lint, TypeScript, and the production build pass. The additive `saved_collections
 - `npm test` passes with 27 smoke assertions (one signed-in SSR skip); Supabase integration passes 12 cases (one SMTP recovery skip). Signed-in production composer shows the place label field and confirms no device location request; no Story was published during verification.
 - Pushed as commit `85f52a2` to `codex/phase-2-direct-chat`. Production deployment `dpl_3hA8dDy2ioCcRjvjatEumJhd1ne1` is Ready at [sma-app-3.vercel.app](https://sma-app-3.vercel.app); login returned 200 and anonymous `/stories` redirected with 307.
 
+## Phase 5 — Reels video trim editor
+
+- Added a video editor to the post composer with start/end controls and a local preview. Applying a trim exports a new clip with the selected range and captured original audio on browsers that support `captureStream` and `MediaRecorder`; progress is shown and publish/attachment controls are disabled during export.
+- Trimmed clips continue through the existing client and server moderation checks and `/api/publish` flow. Browsers without capture/export support retain the original clip for publishing. No schema change was required.
+- `npm test` passes: lint, production webpack build, TypeScript and 28 runnable HTTP smoke checks; one signed-in SSR check is skipped without test credentials. Pure tests cover trim normalization and bounded progress.
+- Licensed audio and hosted browser-specific trim verification remain open.
+
 ## Phase 6 — Explore media filters
 
 - Added combined Explore media filters for all posts, photos, videos, and text posts alongside topic search.

@@ -1,15 +1,15 @@
 # Safe Conn audit
 
-Current audit: production deployment `dpl_BUS4Pj9L8ZTMYBZENQ2YrqwUmpM8` plus the current pushed branch. Scope: application routes, account and data services, SQL policies and triggers, storage, tests, deployment setup and the tracked feature roadmap.
+Current audit: production deployment `dpl_3hA8dDy2ioCcRjvjatEumJhd1ne1` plus the current implementation branch. Scope: application routes, account and data services, SQL policies and triggers, storage, tests, deployment setup and the tracked feature roadmap.
 
 | Area | Evidence | Gap |
 | --- | --- | --- |
-| Rendering and navigation | Authenticated request rendering for feed, Explore, stories, profile, chat and notifications. Layout and sidebar provide shared navigation and Settings. | No production Web Vitals, accessibility audit or browser performance budget. |
+| Rendering and navigation | Authenticated request rendering for feed, Explore, Reels, stories, profile, chat and notifications. Reels supports local video trim export before the existing moderated publish flow. Layout and sidebar provide shared navigation and Settings. | No production Web Vitals, accessibility audit or browser performance budget; browser-specific trim support needs hosted interaction verification. |
 | Identity and social | Supabase Auth, username reservation, field grants, people directory, private accounts, follow requests/approvals, blocks and reports. Local Supabase integration covers the privacy boundaries. | Richer profile customization and production account-protection controls. |
 | Stories and storage | 24-hour audience-scoped Stories, private delivery, owner history, Highlights, replies, server-moderated text/poll/manual-place stickers, and secure poll voting with aggregated results. Production has the sticker and poll schema; local integration covers vote authorization and sticker persistence. | Music stickers, legacy-media migration, and signed-in hosted Highlight/vote verification. |
 | Read state and bookmarks | Story history and watched/read progress sync through Supabase; saved posts and collections use database-backed RLS. | Hosted multi-device behavior and signed-in collection interactions remain unverified. |
 | Direct chat | Participant RLS, private media, atomic thread creation, realtime updates and server-generated notifications. | Group conversations, calls and richer delivery state. |
 | Moderation | Authenticated Next.js publish API rechecks post/story text and media before service-role writes. Production direct authenticated post/story insert policies are removed. | Hosted signed-in media publish verification and a confirmed external moderation-provider health check. |
-| Operations | Local build, lint, typecheck, smoke and Supabase integration suites; production deployments and guarded-route checks. | No tracked CI, full accessibility/performance audit, restore rehearsal, or complete observability runbook. |
+| Operations | Local build, lint, typecheck and HTTP smoke suites; production deployments and guarded-route checks. Latest run: 28 smoke checks passed, one credential-dependent SSR check skipped. | No tracked CI, full accessibility/performance audit, restore rehearsal, or complete observability runbook. |
 
 Current Stories poll schema is additive. It keeps votes private to the voter and Story owner at the table level; audience-scoped RPCs expose only aggregate counts and the viewer's own choice. Continue the open roadmap in `FEATURE_MATRIX.md` and `IMPLEMENTATION_PLAN.md`.

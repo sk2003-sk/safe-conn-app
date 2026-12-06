@@ -121,3 +121,9 @@ Production schema and RPC deployment is verified in Supabase: the vote table exi
 ESLint, production webpack build, TypeScript, and 27 runnable HTTP smoke checks pass; one authenticated SSR check is skipped without credentials. Local Supabase integration passes 12 cases with one SMTP-dependent recovery test skipped. A new place label is normalized, included in server moderation, persisted in the existing sticker JSONB payload, and rendered as a map-pin badge. The signed-in production composer exposes the place field and privacy note; no Story was published during verification. Deployment `dpl_3hA8dDy2ioCcRjvjatEumJhd1ne1` is Ready; login returned 200 and anonymous `/stories` returned the expected 307 redirect.
 
 Vercel deployment `dpl_yRRZn74YRpuH5nSsX65tRwVXnHGZ` is Ready. Live login returned 200 and anonymous `/explore` returned the expected 307 sign-in redirect.
+
+## Reels video trim editor
+
+Added start/end selection and local video trim export to the post composer. When browser `captureStream` and `MediaRecorder` are available, the resulting clip includes the selected video segment and original audio; otherwise the unmodified source remains publishable. The edited file follows the existing moderation and `/api/publish` checks. No database migration was needed.
+
+`npm test` passed: ESLint, optimized webpack build, TypeScript, and 28 HTTP smoke checks; the credential-dependent signed-in SSR check was skipped. New pure assertions cover trim bounds and export progress. Browser-specific capture/export and signed-in hosted interaction have not yet been verified.

@@ -10,12 +10,14 @@ import { toast } from '@/store/useToast';
 import { Avatar } from '@/components/ui/Avatar';
 import { Icon } from '@/components/ui/Icon';
 import { SafetyDialog } from '@/components/ui/Dialog';
+import VideoTrimEditor from '@/components/Post/VideoTrimEditor';
 
 export default function CreatePost({ onPublished }: { onPublished?: () => void }) {
   const user = useAuthStore((state) => state.user);
   const [caption, setCaption] = useState('');
   const [file, setFile] = useState<File | null>(null);
   const [busy, setBusy] = useState(false);
+  const [editingVideo, setEditingVideo] = useState(false);
   const [reasons, setReasons] = useState<string[] | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -35,7 +37,7 @@ export default function CreatePost({ onPublished }: { onPublished?: () => void }
   };
 
   const publish = async () => {
-    if (busy) return;
+    if (busy || editingVideo) return;
     const text = caption.trim();
     if (!text && !file) {
       toast.error('Write a caption or attach something first.');
@@ -92,12 +94,15 @@ export default function CreatePost({ onPublished }: { onPublished?: () => void }
           onChange={(event) => setCaption(event.target.value)}
           placeholder="Write a caption…"
           aria-label="Post caption"
-          disabled={busy}
+          disabled={busy || editingVideo}
         />
       </div>
 
-      {file && ['image', 'video'].includes(fileKind(file.type)) ? (
+      {file && fileKind(file.type) === 'image' ? (
         <SelectedMedia file={file} className="compose-preview" />
+      ) : null}
+      {file && fileKind(file.type) === 'video' ? (
+        <VideoTrimEditor file={file} disabled={busy} onFileChange={setFile} onWorkingChange={setEditingVideo} />
       ) : null}
 
       {file ? (
@@ -109,7 +114,7 @@ export default function CreatePost({ onPublished }: { onPublished?: () => void }
             className="icon-btn"
             style={{ width: 24, height: 24 }}
             onClick={() => setFile(null)}
-            disabled={busy}
+            disabled={busy || editingVideo}
             aria-label="Remove attachment"
           >
             <Icon name="x" size={13} />
@@ -123,16 +128,16 @@ export default function CreatePost({ onPublished }: { onPublished?: () => void }
           className="icon-btn"
           onClick={() => fileInputRef.current?.click()}
           aria-label="Attach a photo, video, or file"
-          disabled={busy}
+          disabled={busy || editingVideo}
         >
           <Icon name="paperclip" size={18} />
         </button>
         <span className="hint">{caption.length}/2000</span>
         <span className="spacer" />
-        <button type="button" className="btn btn-primary" onClick={publish} disabled={busy}>
-          {busy ? (
+        <button type="button" className="btn btn-primary" onClick={publish} disabled={busy || editingVideo}>
+          {busy || editingVideo ? (
             <>
-              <span className="spinner" /> Checking…
+              <span className="spinner" /> {editingVideo ? 'Trimming video…' : 'Checking…'}
             </>
           ) : (
             'Publish'
@@ -146,6 +151,7 @@ export default function CreatePost({ onPublished }: { onPublished?: () => void }
         hidden
         accept="image/*,video/*,audio/*,.heic,.heif,.mp4,.mov,.webm,.m4v,.pdf,.doc,.docx,.txt"
         onChange={pickFile}
+        disabled={busy || editingVideo}
       />
 
       {reasons ? (
