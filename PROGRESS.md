@@ -261,4 +261,5 @@ Lint, TypeScript, and the production build pass. The additive `saved_collections
 - Added Settings support for Supabase Auth TOTP factors: QR/manual-key enrollment, code verification before activation, pending enrollment recovery, verified factor status, and confirmed removal.
 - No database migration is required. Codes and setup secrets are kept in component memory only; the setup view does not persist them to the application database.
 - `npm test` passed ESLint, optimized production build, TypeScript and 30 HTTP smoke checks; one credential-dependent signed-in SSR case was skipped. The hosted factor flow was not exercised to avoid enrolling or changing the signed-in production account.
+- Pushed `b2e34cf` to `codex/phase-2-direct-chat`; production deployment `dpl_8s3BatpzK3anpKcsafrrSmtd5EyN` is READY at [sma-app-3.vercel.app](https://sma-app-3.vercel.app). Signed-in Settings rendered the authenticator setup control; no factor was enrolled or removed.
 - Remaining Phase 9 work includes recovery/account protection review and broader moderation/admin workflows.

@@ -196,4 +196,4 @@ Added a 24-hour, 60-character Notes feature to the server-rendered feed. The cli
 
 ## Authenticator security settings
 
-`npm test` passed ESLint, the optimized production build, TypeScript and 30 HTTP smoke tests; one credential-dependent signed-in SSR case was skipped. Settings now enrolls TOTP factors, verifies the authenticator code before activation, supports pending setup recovery and removes verified factors after confirmation. The hosted account was not enrolled or changed during implementation. Push and deployment verification are tracked in the Phase 9 rollout entry.
+`npm test` passed ESLint, the optimized production build, TypeScript and 30 HTTP smoke tests; one credential-dependent signed-in SSR case was skipped. Settings now enrolls TOTP factors, verifies the authenticator code before activation, supports pending setup recovery and removes verified factors after confirmation. The hosted account was not enrolled or changed during implementation. Commit `b2e34cf` is pushed to `codex/phase-2-direct-chat`; deployment `dpl_8s3BatpzK3anpKcsafrrSmtd5EyN` is Ready. The signed-in production Settings route rendered the authenticator setup control.
