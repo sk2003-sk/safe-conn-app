@@ -17,3 +17,9 @@ export function matchesHashtag(caption, tag) {
   return [...(String(caption ?? '').match(HASHTAG) ?? [])]
     .some((candidate) => candidate.toLocaleLowerCase() === normalized);
 }
+
+export function filterExplorePosts(posts = [], mediaType = 'all') {
+  if (!['all', 'image', 'video', 'text'].includes(mediaType)) return [];
+  return posts.filter((post) => mediaType === 'all'
+    || (mediaType === 'text' ? !post.fileType : post.fileType === mediaType));
+}

@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import assert from 'node:assert/strict';
 import { mergeStoryViews, newestActivityTime } from '../src/lib/activityProgress.mjs';
-import { rankHashtags, matchesHashtag } from '../src/lib/trendingHashtags.mjs';
+import { filterExplorePosts, rankHashtags, matchesHashtag } from '../src/lib/trendingHashtags.mjs';
 import { groupActiveStories, storyReplyBody, STORY_LIFETIME_MS } from '../src/lib/storyTimeline.mjs';
 import { parseSavedPosts, sharedContentFromSearch, toggleSavedPost } from '../src/lib/postNavigation.mjs';
 import { spawn } from 'node:child_process';
@@ -145,6 +145,10 @@ test('Explore trends count each hashtag once per post and filter exact topics', 
   assert.equal(matchesHashtag('We love #SafeConn!', '#safeconn'), true);
   assert.equal(matchesHashtag('A #safeconnections post', '#safeconn'), false);
   assert.equal(matchesHashtag('No topic', '#x'), false);
+  const sample = [{ fileType: 'image' }, { fileType: 'video' }, { fileType: null }];
+  assert.deepEqual(filterExplorePosts(sample, 'video'), [sample[1]]);
+  assert.deepEqual(filterExplorePosts(sample, 'text'), [sample[2]]);
+  assert.deepEqual(filterExplorePosts(sample, 'all'), sample);
 });
 
 test('unknown routes return 404', async () => {

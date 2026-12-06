@@ -115,3 +115,8 @@ Lint, TypeScript, and the production build pass. The additive `saved_collections
 - Pure tests cover case normalization, duplicate tags within a post, and exact matching. Lint, production webpack build, TypeScript, and 26 runnable HTTP smoke checks pass; one credential-dependent SSR check remains skipped.
 - Advanced search controls and recommendation ranking remain open.
 - Vercel deployment `dpl_CQLXNPXSi9tb8smyuzSaE2ftHPVt` is Ready on [sma-app-3.vercel.app](https://sma-app-3.vercel.app); live login returned 200 and anonymous `/explore` redirected to sign-in with 307.
+
+## Phase 6 — Explore media filters
+
+- Added combined Explore media filters for all posts, photos, videos, and text posts alongside topic search.
+- Added pure tests for media filter results. Lint, production webpack build, TypeScript, and 26 runnable HTTP smoke checks pass. Richer facets and recommendation ranking remain open.

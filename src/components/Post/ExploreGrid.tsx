@@ -11,11 +11,12 @@ import type { UserProfile } from '@/types';
 import { Avatar } from '@/components/ui/Avatar';
 import { Icon } from '@/components/ui/Icon';
 import { FollowButton } from '@/components/User/FollowButton';
-import { matchesHashtag, rankHashtags } from '@/lib/trendingHashtags.mjs';
+import { filterExplorePosts, matchesHashtag, rankHashtags } from '@/lib/trendingHashtags.mjs';
 
 export default function ExploreGrid({ initialPosts }: { initialPosts: ExplorePost[] | null }) {
   const user = useAuthStore((state) => state.user);
   const [term, setTerm] = useState('');
+  const [mediaType, setMediaType] = useState<'all' | 'image' | 'video' | 'text'>('all');
   const [people, setPeople] = useState<UserProfile[]>([]);
   const [searching, setSearching] = useState(false);
   const [posts, setPosts] = useState<ExplorePost[] | null>(initialPosts);
@@ -79,7 +80,8 @@ export default function ExploreGrid({ initialPosts }: { initialPosts: ExplorePos
   const topicSearch = normalizedTerm.startsWith('#') ? normalizedTerm.toLocaleLowerCase() : '';
   const showPeople = normalizedTerm.length >= 2 && !topicSearch;
   const trends = rankHashtags(posts?.map(({ caption }) => caption) ?? []);
-  const visiblePosts = topicSearch ? posts?.filter(({ caption }) => matchesHashtag(caption, topicSearch)) ?? [] : posts;
+  const topicPosts = topicSearch ? posts?.filter(({ caption }) => matchesHashtag(caption, topicSearch)) ?? [] : posts ?? [];
+  const visiblePosts = filterExplorePosts(topicPosts, mediaType);
 
   return (
     <div className="page explore-page">
@@ -114,6 +116,15 @@ export default function ExploreGrid({ initialPosts }: { initialPosts: ExplorePos
             <strong>{tag}</strong><span>{count} {count === 1 ? 'post' : 'posts'}</span>
           </button>)}</div>
         </section> : null}
+
+        {!showPeople ? <div className="explore-filters" aria-label="Filter Explore posts">
+          <label>Media
+            <select value={mediaType} onChange={(event) => setMediaType(event.target.value as typeof mediaType)}>
+              <option value="all">All media</option><option value="image">Photos</option>
+              <option value="video">Videos</option><option value="text">Text posts</option>
+            </select>
+          </label>
+        </div> : null}
 
         {showPeople ? (
           <section className="feed-card explore-people">
