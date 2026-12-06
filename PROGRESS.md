@@ -127,7 +127,7 @@ Lint, TypeScript, and the production build pass. The additive `saved_collections
 - Added up to eight positioned text stickers per Story, each limited to 120 characters. The client previews stickers before publishing; the server validates bounds and sends sticker text through the publish moderation check before inserting it. Story viewers and archived Highlights render the saved stickers.
 - Applied the additive production migration `db/migrations/20261206_story_text_stickers.sql`; verified the `stories.stickers` JSONB column, default `[]`, and non-null constraint in Supabase.
 - `npm test` passed: lint, production webpack build, typecheck, and 27 runnable smoke checks (one signed-in SSR check skipped without test credentials). Supabase integration passed 12 cases, with one SMTP-dependent recovery case skipped. Coverage verifies sticker persistence for an approved viewer and default empty sticker arrays. One initial local Realtime delivery timeout passed on rerun.
-- More Story sticker types (polls, location, music), legacy asset migration, and signed-in hosted UI verification remain pending.
+- More Story sticker types (polls, location, music), legacy asset migration, and signed-in hosted UI verification were still pending at this checkpoint; later entries record those follow-up changes.
 - Pushed as commit `97a4c55` to `codex/phase-2-direct-chat`. Production Vercel deployment `dpl_BUS4Pj9L8ZTMYBZENQ2YrqwUmpM8` is Ready at [sma-app-3.vercel.app](https://sma-app-3.vercel.app); `/auth/login` returned 200 and anonymous `/stories` redirected to sign-in with 307.
 
 ## Phase 5 — Story poll stickers
@@ -159,15 +159,16 @@ Lint, TypeScript, and the production build pass. The additive `saved_collections
 - Added a positioned music-credit sticker with track title and artist. Both fields use the existing Story sticker moderation and JSONB persistence flow; the composer and Story viewer render the saved credit.
 - The sticker displays attribution text only and does not embed or play audio. This adds no database migration and does not resolve the separate licensed-audio playback requirement.
 - Frontend automated checks pass 28 smoke cases; the disposable Supabase suite passes 12 cases with one SMTP-dependent recovery case skipped. Story audience and sticker persistence assertions passed; the unrelated Realtime chat case failed once during startup and passed on rerun.
-- Licensed audio playback, legacy-media migration, and signed-in hosted interaction verification remain open.
+- Licensed audio playback and signed-in hosted interaction verification remain open.
 - Pushed as commit `d4d781f` to `codex/phase-2-direct-chat`. Production deployment `dpl_4x55rf31qYuAyjjfJuJjJZvdkBFq` is Ready at [sma-app-3.vercel.app](https://sma-app-3.vercel.app); login returned 200 and anonymous `/stories` redirected to sign-in with 307.
 
 ## Phase 5 — Legacy Story media access gating
 
 - All Story playback surfaces now use `/api/story-media/{id}`. The route first resolves the Story with the signed-in viewer's RLS context, then serves private-bucket media through a short-lived signed URL or legacy public-bucket media only from the same Supabase project and the owner's `stories`/`posts` path.
 - External origins and non-image/video Story rows are rejected. Authenticated smoke coverage verifies legacy byte/range delivery, external URL rejection, private audience rejection, and server-rendered Story URLs that do not expose the source URL.
-- The source objects remain in the public bucket and can still be fetched if their raw URLs are known. Copying them into the private Story bucket and deleting public originals remains the outstanding data migration.
-- Added `scripts/migrate-legacy-story-media.mjs` as a guarded, idempotent migration utility. It checks the expected Supabase project, verifies content hashes after copying, updates Story references, and only removes an unshared public source after checking post/story references. Local apply was exercised on disposable fixtures earlier; the current local dry run also completed successfully. Production execution remains pending because no production service credential is available in this checkout.
+- Added `scripts/migrate-legacy-story-media.mjs` as a guarded, idempotent migration utility. It checks the expected Supabase project, verifies content hashes after copying, updates Story references, and only removes an unshared public source after checking post/story references. Local apply was exercised on disposable fixtures earlier; its current local dry run also completed successfully.
+- Completed the production data migration through the signed-in Supabase dashboard: copied the two remaining public Story images to owner-specific paths in `story-media`, updated both Story rows, then removed the two public originals after confirming there were no post references. Production SQL verification returned zero legacy Story URLs, zero original storage objects, zero post references, and two private replacement objects with matching byte sizes and MIME types. This manual dashboard copy did not provide a cryptographic checksum comparison.
+- The old public object URL now returns an object-not-found response. Login returns `200`, anonymous `/stories` redirects with `307`, and anonymous Story media returns `401`. Story History loaded for the signed-in account; one archived video playback check showed “Unable to play media” and remains under investigation.
 - `npm test` passed with all 29 checks, including the signed-in SSR test against the disposable Supabase stack.
 - Pushed as commit `a9b0030` to `codex/phase-2-direct-chat`. Production deployment `dpl_ARrUJ8rKGWQBsen5iXSEfbTtdLXd` is Ready at [sma-app-3.vercel.app](https://sma-app-3.vercel.app); login returned 200, anonymous `/stories` redirected with 307, and anonymous Story media returned 401.
 
@@ -197,3 +198,10 @@ Lint, TypeScript, and the production build pass. The additive `saved_collections
 - Applied the migration to production after explicit user approval. SQL verification passed: client roles cannot INSERT either table, `service_role` can INSERT both, and no matching INSERT/ALL policies remain.
 - `npm test` passed all 29 checks, including authenticated SSR. Supabase integration passed 12 checks; the SMTP-dependent password-recovery test was skipped. One preceding integration run hit the known Realtime startup timing failure; the immediate rerun passed.
 - No application runtime logic changed. The tracked batch was pushed as commit `6d5e8c4` and deployed to Vercel production as `dpl_49zr9Ci4GhnAfY1VTxeePt6PPKqs`. Live checks returned login `200`, anonymous `/stories` `307`, and anonymous Story media `401`. Signed-in hosted publishing still needs an end-to-end browser verification.
+
+## Phase 8 — Move legacy Story images into private storage
+
+- Migrated the two remaining public Story images into the private `story-media` bucket, preserving owner-scoped paths. Updated both production Story rows and removed their public objects only after confirming no Post rows referenced either object.
+- Production SQL checks: legacy Story rows `0`, legacy public objects `0`, Post references to old objects `0`, migrated Story references `2`, private replacement objects `2`. Original and replacement object sizes and MIME types matched. The dashboard workflow did not expose an independent cryptographic checksum check.
+- Production verified the old raw object URL is no longer accessible (object-not-found response). Anonymous Story API access remains `401`; login remains `200`; anonymous `/stories` redirects `307`.
+- Story History loaded for the signed-in account, but a direct check of one archived video showed “Unable to play media.” The migrated rows were images; that video issue is a separate hosted verification gap.
