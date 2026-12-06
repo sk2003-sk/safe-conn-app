@@ -16,7 +16,7 @@ export function StoryReplyPreview({ storyId, authorId }: { storyId?: string; aut
     if (!storyId || !authorId) return;
     let active = true;
     let expiration: ReturnType<typeof setTimeout> | undefined;
-    void supabase.from('stories').select('file_url,file_type,created_at')
+    void supabase.from('stories').select('file_type,created_at')
       .eq('id', storyId).eq('user_id', authorId)
       .gt('created_at', new Date(Date.now() - STORY_LIFETIME_MS).toISOString())
       .in('file_type', ['image', 'video']).maybeSingle()
@@ -26,7 +26,7 @@ export function StoryReplyPreview({ storyId, authorId }: { storyId?: string; aut
         if (!data) return;
         const remaining = storyExpiresAt({ createdAt: data.created_at }) - Date.now();
         if (remaining <= 0) return;
-        setPreview({ url: storyMediaUrl(storyId, data.file_url), type: data.file_type });
+        setPreview({ url: storyMediaUrl(storyId), type: data.file_type });
         expiration = setTimeout(() => setPreview(null), remaining);
       });
     return () => {

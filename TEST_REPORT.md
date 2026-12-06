@@ -137,3 +137,9 @@ Added a moderated Story music-credit sticker with track title and artist, persis
 `npm test` passed with 28 HTTP smoke checks and one credential-dependent signed-in SSR skip. The local Supabase suite passed 12 cases with one SMTP-dependent skip; its Realtime chat assertion timed out once while the local service started, then passed on rerun. Licensed audio playback and production signed-in verification remain untested.
 
 Production deployment `dpl_4x55rf31qYuAyjjfJuJjJZvdkBFq` is Ready. Live `/auth/login` returned 200; anonymous `/stories` returned the expected 307 sign-in redirect.
+
+## Legacy Story media access gating
+
+Story media references now resolve through `/api/story-media/{id}`. The route checks the Story under the viewer's session/RLS policies, supports private-bucket signed delivery and validates legacy public-bucket URLs against this Supabase project's origin plus the owner's Story/Post path. It rejects external origins and non-image/video rows. The public source objects have not yet been copied or deleted, so a known raw source URL remains public until that storage migration is run.
+
+`npm test` passed with lint, optimized build, TypeScript, and all 29 HTTP checks, including authenticated SSR against the disposable Supabase project. Coverage verifies legacy byte delivery through the route, no raw source URL in Story HTML, and rejection of invalid origins/types.

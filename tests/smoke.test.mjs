@@ -297,10 +297,12 @@ test('signed-in SSR includes feed, Explore, permalink, fresh story, and people d
     { user_id: member.userId, file_url: expired, file_type: 'image', created_at: '2000-01-01T00:00:00Z' },
   ])).error);
 
-  assert.ifError((await admin.from('stories').insert([
+  const otherStoryRows = await admin.from('stories').insert([
     { user_id: unrelated.userId, file_url: otherFresh, file_type: 'image', visibility: 'public', created_at: new Date().toISOString() },
     { user_id: unrelated.userId, file_url: otherExpired, file_type: 'image', visibility: 'public', created_at: '2000-01-01T00:00:00Z' },
-  ])).error);
+  ]).select('id,file_url');
+  assert.ifError(otherStoryRows.error);
+  const otherExpiredId = otherStoryRows.data.find((story) => story.file_url === otherExpired).id;
 
   const path = `${unrelated.userId}/stories/private-video.mp4`;
   const video = await readFile('public/assets/video/hero-video.mp4');
@@ -320,11 +322,40 @@ test('signed-in SSR includes feed, Explore, permalink, fresh story, and people d
   assert.equal(range.headers.get('content-range'), `bytes 0-63/${video.length}`);
   assert.ok(Buffer.from(await range.arrayBuffer()).equals(video.subarray(0, 64)));
 
+  const legacyPath = `${unrelated.userId}/stories/legacy.png`;
+  const legacyBytes = await readFile('public/icons/icon-192.png');
+  assert.ifError((await unrelated.client.storage.from('media').upload(legacyPath, legacyBytes, { contentType: 'image/png' })).error);
+  const { data: { publicUrl: legacyPublicUrl } } = unrelated.client.storage.from('media').getPublicUrl(legacyPath);
+  const { data: legacyStory, error: legacyStoryError } = await admin.from('stories').insert({
+    user_id: unrelated.userId, file_type: 'image', file_url: legacyPublicUrl, visibility: 'public',
+  }).select('id').single();
+  assert.ifError(legacyStoryError);
+  const legacyMedia = await fetch(`${origin}/api/story-media/${legacyStory.id}`, { headers: { cookie: member.cookie } });
+  assert.equal(legacyMedia.status, 200);
+  assert.ok(Buffer.from(await legacyMedia.arrayBuffer()).equals(legacyBytes));
+  const { data: unsafeStory, error: unsafeStoryError } = await admin.from('stories').insert({
+    user_id: unrelated.userId, file_type: 'image', file_url: 'https://example.com/untrusted-image.png', visibility: 'public',
+  }).select('id').single();
+  assert.ifError(unsafeStoryError);
+  const unsafeMedia = await fetch(`${origin}/api/story-media/${unsafeStory.id}`, { headers: { cookie: member.cookie } });
+  assert.equal(unsafeMedia.status, 404, 'legacy media proxy must reject external origins');
+  const { data: nonMediaStory, error: nonMediaStoryError } = await admin.from('stories').insert({
+    user_id: unrelated.userId, file_type: 'audio', file_url: legacyPublicUrl, visibility: 'public',
+  }).select('id').single();
+  assert.ifError(nonMediaStoryError);
+  const nonMediaResponse = await fetch(`${origin}/api/story-media/${nonMediaStory.id}`, { headers: { cookie: member.cookie } });
+  assert.equal(nonMediaResponse.status, 404, 'Story media route only serves photo and video rows');
+
   const shared = `${origin}/stories/${privateStory.id}`;
   const hiddenShare = await fetch(shared, { headers: { cookie: member.cookie } });
   assert.match(await hiddenShare.text(), /expired or is unavailable/);
   const ownerShare = await fetch(shared, { headers: { cookie: unrelated.cookie } });
   assert.ok((await ownerShare.text()).includes(`src="/api/story-media/${privateStory.id}"`));
+  const legacyPage = await fetch(`${origin}/stories/${legacyStory.id}`, { headers: { cookie: member.cookie } });
+  assert.equal(legacyPage.status, 200);
+  const legacyHtml = await legacyPage.text();
+  assert.ok(legacyHtml.includes(`/api/story-media/${legacyStory.id}`));
+  assert.ok(!legacyHtml.includes(legacyPublicUrl), 'Story HTML must not expose the legacy public storage URL');
 
   const { data: chatId, error: chatError } = await unrelated.client.rpc('get_or_create_direct_chat', {
     other_id: member.userId,
@@ -373,16 +404,16 @@ test('signed-in SSR includes feed, Explore, permalink, fresh story, and people d
   assert.ok(!directory.includes(`${unrelated.caption}@example.com`));
   for (const page of [feed, stories]) {
     assert.ok(page.includes('aria-label="View your story"'));
-    assert.ok(page.includes(`src="${otherFresh}"`));
-    assert.ok(!page.includes(`src="${fresh}"`), 'own story should only appear in Your story');
-    assert.ok(!page.includes(expired) && !page.includes(otherExpired));
+    assert.ok(page.includes('/api/story-media/'));
+    for (const rawPath of [fresh, expired, otherFresh, otherExpired]) assert.ok(!page.includes(rawPath));
   }
   assert.ok(settings.includes('>Bookmarks</strong>') && settings.includes('href="/saved"'));
   assert.ok(settings.includes('>Story history</strong>') && settings.includes('>Sign out</button>'));
-  assert.ok(history.includes(`src="${expired}"`));
-  assert.ok(history.includes(`src="${fresh}"`));
+  assert.ok(history.includes('/api/story-media/'));
+  for (const rawPath of [fresh, expired]) assert.ok(!history.includes(rawPath));
   assert.ok(history.includes('>Active</span>') && history.includes('>Expired</span>'));
-  for (const excluded of [otherFresh, otherExpired]) assert.ok(!history.includes(excluded));
+  assert.ok(!history.includes(`/api/story-media/${otherExpiredId}`));
+  assert.ok(!history.includes(otherFresh) && !history.includes(otherExpired));
   const primaryNav = settings.split('<nav class="tabbar"')[1]?.split('</nav>')[0];
   const sidebar = settings.split('<aside class="side"')[1]?.split('</aside>')[0];
   assert.ok(primaryNav?.includes('href="/settings"') && sidebar?.includes('href="/settings"'));

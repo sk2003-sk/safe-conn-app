@@ -162,6 +162,13 @@ Lint, TypeScript, and the production build pass. The additive `saved_collections
 - Licensed audio playback, legacy-media migration, and signed-in hosted interaction verification remain open.
 - Pushed as commit `d4d781f` to `codex/phase-2-direct-chat`. Production deployment `dpl_4x55rf31qYuAyjjfJuJjJZvdkBFq` is Ready at [sma-app-3.vercel.app](https://sma-app-3.vercel.app); login returned 200 and anonymous `/stories` redirected to sign-in with 307.
 
+## Phase 5 — Legacy Story media access gating
+
+- All Story playback surfaces now use `/api/story-media/{id}`. The route first resolves the Story with the signed-in viewer's RLS context, then serves private-bucket media through a short-lived signed URL or legacy public-bucket media only from the same Supabase project and the owner's `stories`/`posts` path.
+- External origins and non-image/video Story rows are rejected. Authenticated smoke coverage verifies legacy byte/range delivery, external URL rejection, private audience rejection, and server-rendered Story URLs that do not expose the source URL.
+- The source objects remain in the public bucket and can still be fetched if their raw URLs are known. Copying them into the private Story bucket and deleting public originals remains the outstanding data migration.
+- `npm test` passed with all 29 checks, including the signed-in SSR test against the disposable Supabase stack.
+
 ## Phase 6 — Explore media filters
 
 - Added combined Explore media filters for all posts, photos, videos, and text posts alongside topic search.

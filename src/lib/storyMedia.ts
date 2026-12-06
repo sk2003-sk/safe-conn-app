@@ -10,6 +10,27 @@ export function storyMediaPath(userId: string, value: string) {
     && filename !== '.' && filename !== '..' && extra === undefined ? path : null;
 }
 
-export function storyMediaUrl(id: string, value: string) {
-  return value.startsWith(STORY_MEDIA_PREFIX) ? `/api/story-media/${encodeURIComponent(id)}` : value;
+export function legacyStoryMediaPath(userId: string, value: string, supabaseUrl: string) {
+  let mediaUrl: URL;
+  let projectOrigin: string;
+  try {
+    mediaUrl = new URL(value);
+    projectOrigin = new URL(supabaseUrl).origin;
+  } catch {
+    return null;
+  }
+  if (mediaUrl.origin !== projectOrigin || mediaUrl.username || mediaUrl.password || mediaUrl.search || mediaUrl.hash) return null;
+  const publicPrefix = '/storage/v1/object/public/media/';
+  if (!mediaUrl.pathname.startsWith(publicPrefix)) return null;
+  let objectPath: string;
+  try { objectPath = decodeURIComponent(mediaUrl.pathname.slice(publicPrefix.length)); }
+  catch { return null; }
+  const [owner, folder, filename, extra] = objectPath.split('/');
+  return owner === userId && ['stories', 'posts'].includes(folder ?? '')
+    && /^[\w.-]+$/.test(filename ?? '') && filename !== '.' && filename !== '..' && extra === undefined
+    ? objectPath : null;
+}
+
+export function storyMediaUrl(id: string) {
+  return `/api/story-media/${encodeURIComponent(id)}`;
 }

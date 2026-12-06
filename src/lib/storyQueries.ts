@@ -19,7 +19,7 @@ function mapStory(row: StoryRow): Story {
     id: row.id,
     userId: row.user_id,
     userName: row.author?.name,
-    fileUrl: storyMediaUrl(row.id, row.file_url),
+    fileUrl: storyMediaUrl(row.id),
     fileType: row.file_type,
     createdAt: row.created_at,
     stickers: Array.isArray(row.stickers) ? row.stickers : [],
