@@ -112,6 +112,7 @@ Lint, TypeScript, and the production build pass. The additive `saved_collections
 
 - Added a sound toggle to Reels playback. Videos remain muted during autoplay until the viewer turns sound on; leaving the viewport still pauses playback.
 - Lint, production webpack build, TypeScript, and all 26 runnable HTTP smoke checks pass. Licensed audio-library and editing workflows remain open.
+- Vercel deployment `dpl_3ftnbrNtHJy4do8hS8ejNaQURAxp` is Ready on [sma-app-3.vercel.app](https://sma-app-3.vercel.app); live login returned 200 and anonymous `/reels` redirected with 307.
 
 ## Phase 6 — Explore trends and hashtag search
 
