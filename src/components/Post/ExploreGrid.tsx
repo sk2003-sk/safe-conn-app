@@ -11,6 +11,7 @@ import type { UserProfile } from '@/types';
 import { Avatar } from '@/components/ui/Avatar';
 import { Icon } from '@/components/ui/Icon';
 import { FollowButton } from '@/components/User/FollowButton';
+import { matchesHashtag, rankHashtags } from '@/lib/trendingHashtags.mjs';
 
 export default function ExploreGrid({ initialPosts }: { initialPosts: ExplorePost[] | null }) {
   const user = useAuthStore((state) => state.user);
@@ -48,7 +49,7 @@ export default function ExploreGrid({ initialPosts }: { initialPosts: ExplorePos
   useEffect(() => {
     if (!user) return;
     const needle = term.trim();
-    if (needle.length < 2) {
+    if (needle.length < 2 || needle.startsWith('#')) {
       setPeople([]);
       setSearching(false);
       return;
@@ -74,7 +75,11 @@ export default function ExploreGrid({ initialPosts }: { initialPosts: ExplorePos
     };
   }, [term, user]);
 
-  const showPeople = term.trim().length >= 2;
+  const normalizedTerm = term.trim();
+  const topicSearch = normalizedTerm.startsWith('#') ? normalizedTerm.toLocaleLowerCase() : '';
+  const showPeople = normalizedTerm.length >= 2 && !topicSearch;
+  const trends = rankHashtags(posts?.map(({ caption }) => caption) ?? []);
+  const visiblePosts = topicSearch ? posts?.filter(({ caption }) => matchesHashtag(caption, topicSearch)) ?? [] : posts;
 
   return (
     <div className="page explore-page">
@@ -86,8 +91,8 @@ export default function ExploreGrid({ initialPosts }: { initialPosts: ExplorePos
             <input
               value={term}
               onChange={(event) => setTerm(event.target.value)}
-              placeholder="Search people by name or username"
-              aria-label="Search people"
+              placeholder="Search people or #topics"
+              aria-label="Search people or topics"
               autoComplete="off"
             />
             {term ? (
@@ -101,6 +106,14 @@ export default function ExploreGrid({ initialPosts }: { initialPosts: ExplorePos
             All people
           </Link>
         </header>
+
+        {posts !== null && trends.length > 0 && !showPeople ? <section className="feed-card explore-trends" aria-label="Trending topics">
+          <div className="explore-trends-head"><h2>Trending topics</h2><span className="hint">From recent visible posts</span></div>
+          <div className="explore-trend-list">{trends.map(({ tag, count }) => <button key={tag} type="button"
+            className={`explore-trend${topicSearch === tag ? ' active' : ''}`} onClick={() => setTerm(tag)}>
+            <strong>{tag}</strong><span>{count} {count === 1 ? 'post' : 'posts'}</span>
+          </button>)}</div>
+        </section> : null}
 
         {showPeople ? (
           <section className="feed-card explore-people">
@@ -129,16 +142,18 @@ export default function ExploreGrid({ initialPosts }: { initialPosts: ExplorePos
           </section>
         ) : posts === null ? (
           <div className="rail-empty" role="status">Loading Explore…</div>
-        ) : posts.length === 0 ? (
+        ) : visiblePosts?.length === 0 ? (
           <div className="feed-card">
-            <div className="rail-empty">No posts to explore yet. Be the first to share something.</div>
+            <div className="rail-empty">{topicSearch ? `No recent posts for ${topicSearch}.` : 'No posts to explore yet. Be the first to share something.'}</div>
           </div>
         ) : (
           <div className="explore-grid">
-            {posts.map((post) => (
+            {visiblePosts?.map((post) => (
               <Link key={post.id} href={`/p/${post.id}`} className="explore-tile" title={post.caption || 'Open post'}>
                 {post.fileType === 'image' && post.fileUrl ? (
                   <img src={post.fileUrl} alt={post.caption || 'Post image'} loading="lazy" />
+                ) : post.fileType === 'video' && post.fileUrl ? (
+                  <video src={post.fileUrl} muted playsInline preload="none" aria-label={post.caption || 'Video post'} />
                 ) : (
                   <span className="profile-grid-fallback">
                     <Icon name="image" size={20} />

@@ -107,3 +107,10 @@ Lint, TypeScript, and the production build pass. The additive `saved_collections
 - Added the route to the anonymous redirect smoke checks and expanded the proxy matcher after the initial test exposed a missing route guard.
 - Lint, production webpack build, TypeScript, and 25 runnable HTTP smoke checks pass; one authenticated SSR smoke check is skipped without configured test credentials.
 - Vercel deployment `dpl_65Hm5p3zX7Y6zW9JR8QCJdwUTSN4` is Ready on [sma-app-3.vercel.app](https://sma-app-3.vercel.app); production login returned 200 and anonymous `/reels` redirected to sign-in with 307.
+
+## Phase 6 — Explore trends and hashtag search
+
+- Ranked up to eight hashtags by post frequency across the latest 200 posts visible to the signed-in viewer, counting each tag once per post.
+- Added exact hashtag filtering to Explore search, retained the existing debounced people search, and added video thumbnails to the discovery grid.
+- Pure tests cover case normalization, duplicate tags within a post, and exact matching. Lint, production webpack build, TypeScript, and 26 runnable HTTP smoke checks pass; one credential-dependent SSR check remains skipped.
+- Advanced search controls and recommendation ranking remain open.

@@ -1,6 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import assert from 'node:assert/strict';
 import { mergeStoryViews, newestActivityTime } from '../src/lib/activityProgress.mjs';
+import { rankHashtags, matchesHashtag } from '../src/lib/trendingHashtags.mjs';
 import { groupActiveStories, storyReplyBody, STORY_LIFETIME_MS } from '../src/lib/storyTimeline.mjs';
 import { parseSavedPosts, sharedContentFromSearch, toggleSavedPost } from '../src/lib/postNavigation.mjs';
 import { spawn } from 'node:child_process';
@@ -135,6 +136,15 @@ test('read and watched account progress merges without reopening older items', (
   const newer = '2026-12-01T10:00:00Z';
   assert.equal(newestActivityTime(newer, older), newer);
   assert.equal(newestActivityTime(older, newer), newer);
+});
+
+test('Explore trends count each hashtag once per post and filter exact topics', () => {
+  assert.deepEqual(rankHashtags(['New #SafeConn #safety', '#safeconn and #safeconn', 'Nothing trending']), [
+    { tag: '#safeconn', count: 2 }, { tag: '#safety', count: 1 },
+  ]);
+  assert.equal(matchesHashtag('We love #SafeConn!', '#safeconn'), true);
+  assert.equal(matchesHashtag('A #safeconnections post', '#safeconn'), false);
+  assert.equal(matchesHashtag('No topic', '#x'), false);
 });
 
 test('unknown routes return 404', async () => {

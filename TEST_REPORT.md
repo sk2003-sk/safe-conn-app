@@ -77,3 +77,7 @@ Vercel production deployment `dpl_Cqv2fSnsKWPnXSNEQ5B1NAp422Wk` is Ready. Live l
 The new server-rendered `/reels` page loads up to 50 video posts with the user's session-bound RLS and existing interaction controls. Muted videos play when at least 65% visible and pause when scrolled away. Lint, production webpack build, TypeScript and 25 runnable HTTP smoke checks passed, including a regression assertion that anonymous Reels requests redirect to sign-in. One signed-in SSR smoke check remains skipped without credentials.
 
 Vercel deployment `dpl_65Hm5p3zX7Y6zW9JR8QCJdwUTSN4` is Ready. Live login returned 200; anonymous `/reels` returned the expected 307 sign-in redirect.
+
+## Explore trends update
+
+The Explore page now derives popular hashtags from the latest 200 server-fetched posts visible under the viewer's Supabase RLS, supports exact topic filtering, and previews video tiles. Pure helper tests cover duplicate counting, case normalization and exact matching. Lint, webpack build, TypeScript and 26 runnable HTTP smoke checks pass; one authenticated SSR smoke check is skipped without credentials. Advanced search and ranking recommendations remain out of scope for this batch.
