@@ -56,7 +56,7 @@ export default function LoginPage() {
           <Login />
 
           <p className="auth-alt">
-            Sign-in is for individuals. Group chats and broadcasts are not enabled.
+            Sign in to chat with people and create groups.
           </p>
         </div>
       </section>
