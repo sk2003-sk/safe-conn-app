@@ -13,6 +13,7 @@ import { SafetyDialog } from '@/components/ui/Dialog';
 export default function CreateStory({ onPublished }: { onPublished?: () => void }) {
   const user = useAuthStore((state) => state.user);
   const [file, setFile] = useState<File | null>(null);
+  const [stickerTexts, setStickerTexts] = useState<string[]>([]);
   const [visibility, setVisibility] = useState<'private' | 'public'>('private');
   const [busy, setBusy] = useState(false);
   const [reasons, setReasons] = useState<string[] | null>(null);
@@ -56,8 +57,12 @@ export default function CreateStory({ onPublished }: { onPublished?: () => void 
         fileUrl: uploaded.url,
         fileType: uploaded.type,
         moderationImages: media.type.startsWith('video/') ? images : [],
+        stickers: stickerTexts.map((text, index) => ({
+          text: text.trim(), x: 50, y: 48 + (index - (stickerTexts.length - 1) / 2) * 11,
+        })).filter(({ text }) => text.length > 0),
       });
       setFile(null);
+      setStickerTexts([]);
       toast.success('Story published for 24 hours.');
       onPublished?.();
     } catch (storyError) {
@@ -89,7 +94,36 @@ export default function CreateStory({ onPublished }: { onPublished?: () => void 
         </select>
       </label>
 
-      {file ? <SelectedMedia file={file} className="story-preview" /> : null}
+      {file ? (
+        <div className="story-preview-wrap">
+          <SelectedMedia file={file} className="story-preview" />
+          {stickerTexts.map((text, index) => text.trim() ? (
+            <span key={index} className="story-text-sticker" style={{ top: `${48 + (index - (stickerTexts.length - 1) / 2) * 11}%` }}>{text}</span>
+          ) : null)}
+        </div>
+      ) : null}
+
+      <div className="story-sticker-editor">
+        <div className="story-sticker-heading">
+          <strong>Text stickers</strong>
+          <span className="hint">Add up to 8; stickers are checked for safety before publishing.</span>
+        </div>
+        {stickerTexts.map((text, index) => (
+          <div className="story-sticker-row" key={index}>
+            <input className="input" aria-label={`Story text sticker ${index + 1}`} placeholder="Add text to your story"
+              value={text} maxLength={120} disabled={busy}
+              onChange={(event) => setStickerTexts((items) => items.map((item, itemIndex) => itemIndex === index ? event.target.value : item))} />
+            <button type="button" className="icon-btn" aria-label={`Remove text sticker ${index + 1}`} disabled={busy}
+              onClick={() => setStickerTexts((items) => items.filter((_, itemIndex) => itemIndex !== index))}>
+              <Icon name="x" size={15} />
+            </button>
+          </div>
+        ))}
+        {stickerTexts.length < 8 ? (
+          <button type="button" className="btn btn-ghost" disabled={busy}
+            onClick={() => setStickerTexts((items) => [...items, ''])}>+ Add text sticker</button>
+        ) : null}
+      </div>
 
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
         <button

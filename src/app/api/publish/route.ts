@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import {
   authenticatePublisher, moderateForPublish, publishContent, PublishError, storedImageForModeration, validatePublishMedia,
 } from '@/lib/serverPublish';
+import { normalizeStoryStickers } from '@/lib/storyStickers.mjs';
 
 export const runtime = 'nodejs';
 
@@ -16,6 +17,9 @@ export async function POST(request: NextRequest) {
     const body = payload as Record<string, unknown>;
     if (body.kind !== 'post' && body.kind !== 'story') throw new PublishError('Unsupported publication type.', 400);
     const kind = body.kind;
+    const stickers = kind === 'story' ? normalizeStoryStickers(body.stickers) : [];
+    if (!stickers) throw new PublishError('Story text stickers are invalid. Use up to 8 stickers with 120 characters each.', 400);
+    if (kind === 'post' && body.stickers != null) throw new PublishError('Text stickers can only be added to stories.', 400);
     const caption = typeof body.caption === 'string' ? body.caption.trim() : '';
     if (caption.length > 2000) throw new PublishError('Use 2,000 characters or fewer.', 413);
     if (kind === 'post' && !caption && !body.fileUrl) throw new PublishError('Write a caption or attach media first.', 400);
@@ -28,14 +32,15 @@ export async function POST(request: NextRequest) {
     const verifiedImages = media.fileType === 'image' && media.fileUrl
       ? [await storedImageForModeration({ kind, userId: user.id, fileUrl: media.fileUrl })]
       : images;
-    const verdict = await moderateForPublish(kind === 'post' ? caption : '', verifiedImages);
+    const stickerText = stickers.map(({ text }) => text).join('\n');
+    const verdict = await moderateForPublish(kind === 'post' ? caption : stickerText, verifiedImages);
     if (verdict.flagged) {
       return NextResponse.json({ message: 'This content may break the community rules.', flagged: true, reasons: verdict.reasons }, { status: 422 });
     }
 
     const result = await publishContent({ kind, userId: user.id, caption: kind === 'post' ? caption : '',
       fileUrl: media.fileUrl, fileType: media.fileType,
-      visibility: body.visibility === 'public' ? 'public' : 'private' });
+      visibility: body.visibility === 'public' ? 'public' : 'private', stickers });
     return NextResponse.json({ id: result.id }, { status: 201, headers: { 'Cache-Control': 'no-store' } });
   } catch (error) {
     const failure = error instanceof PublishError ? error : new PublishError('Could not publish right now. Try again.', 500);

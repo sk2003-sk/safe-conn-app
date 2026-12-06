@@ -1,5 +1,5 @@
 import { supabase, uniqueChannel } from './supabase';
-import type { Story } from '@/types';
+import type { Story, StorySticker } from '@/types';
 
 import { fetchStories } from './storyQueries';
 
@@ -36,13 +36,14 @@ export async function createStory(payload: {
   fileUrl: string;
   fileType: string;
   moderationImages: string[];
+  stickers?: StorySticker[];
 }) {
   const { data: { session } } = await supabase.auth.getSession();
   if (!session?.access_token) throw new Error('Sign in again to publish.');
   const response = await fetch('/api/publish', {
     method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session.access_token}` },
     body: JSON.stringify({ kind: 'story', visibility: payload.visibility, fileUrl: payload.fileUrl,
-      fileType: payload.fileType, moderationImages: payload.moderationImages }),
+      fileType: payload.fileType, moderationImages: payload.moderationImages, stickers: payload.stickers ?? [] }),
   });
   const data = await response.json().catch(() => null);
   if (!response.ok) {

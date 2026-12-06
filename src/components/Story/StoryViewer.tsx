@@ -152,6 +152,10 @@ export default function StoryViewer({
           ) : (
             <img key={story.id} className="story-stage-media" src={story.fileUrl} alt="Story" onLoad={() => onViewed(story)} />
           )}
+          {story.stickers?.map((sticker, stickerIndex) => (
+            <span key={`${story.id}-sticker-${stickerIndex}`} className="story-text-sticker story-viewer-sticker"
+              style={{ left: `${sticker.x}%`, top: `${sticker.y}%` }}>{sticker.text}</span>
+          ))}
           <button type="button" className="story-nav story-nav-next" onClick={next} disabled={replyOpen} aria-label="Next story" />
         </div>
 

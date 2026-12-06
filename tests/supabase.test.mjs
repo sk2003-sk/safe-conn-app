@@ -189,13 +189,14 @@ test('private stories require both follows and keep the archive owner-only', asy
   result(await alice.client.storage.from('story-media').upload(path, bytes, { contentType: 'image/png' }));
   const { id } = result(await admin.from('stories').insert({
     user_id: alice.id, file_url: `story-media:${path}`, file_type: 'image',
+    stickers: [{ text: 'Weekend', x: 50, y: 48 }],
   }).select('id').single());
-  const storiesFor = (client, storyId) => client.from('stories').select('id').eq('id', storyId);
+  const storiesFor = (client, storyId) => client.from('stories').select('id,stickers').eq('id', storyId);
   assert.deepEqual(result(await storiesFor(bob.client, id)), []);
   assert.deepEqual(result(await storiesFor(outsider.client, id)), []);
 
   result(await alice.client.from('follows').insert({ follower_id: alice.id, following_id: bob.id }));
-  assert.deepEqual(result(await storiesFor(bob.client, id)), [{ id }]);
+  assert.deepEqual(result(await storiesFor(bob.client, id)), [{ id, stickers: [{ text: 'Weekend', x: 50, y: 48 }] }]);
   const bobUrl = result(await bob.client.storage.from('story-media').createSignedUrl(path, 60));
   assert.ok(bobUrl.signedUrl);
   assert.ok((await outsider.client.storage.from('story-media').download(path)).error);
@@ -204,7 +205,7 @@ test('private stories require both follows and keep the archive owner-only', asy
     created_at: '2000-01-01T00:00:00Z',
   }).select('id').single());
   assert.deepEqual(result(await storiesFor(bob.client, expired.id)), []);
-  assert.deepEqual(result(await storiesFor(alice.client, expired.id)), [expired]);
+  assert.deepEqual(result(await storiesFor(alice.client, expired.id)), [{ id: expired.id, stickers: [] }]);
 
   result(await alice.client.from('follows').delete().eq('follower_id', alice.id).eq('following_id', bob.id));
   assert.deepEqual(result(await storiesFor(bob.client, id)), []);

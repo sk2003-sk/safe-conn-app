@@ -4,6 +4,7 @@ import { mergeStoryViews, newestActivityTime } from '../src/lib/activityProgress
 import { filterExplorePosts, rankExplorePosts, rankHashtags, matchesHashtag } from '../src/lib/trendingHashtags.mjs';
 import { groupActiveStories, storyReplyBody, STORY_LIFETIME_MS } from '../src/lib/storyTimeline.mjs';
 import { parseSavedPosts, sharedContentFromSearch, toggleSavedPost } from '../src/lib/postNavigation.mjs';
+import { normalizeStoryStickers } from '../src/lib/storyStickers.mjs';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { createRequire } from 'node:module';
@@ -124,6 +125,17 @@ test('story reply labels stay separate from new and legacy message text', () => 
   assert.deepEqual(storyReplyBody('Nice photo!', 'story-id'), { text: 'Nice photo!', isStoryReply: true });
   assert.deepEqual(storyReplyBody('Story reply:\nNice photo!'), { text: 'Nice photo!', isStoryReply: true });
   assert.deepEqual(storyReplyBody('Hello'), { text: 'Hello', isStoryReply: false });
+});
+
+test('story text stickers are normalized and bounded before publication', () => {
+  assert.deepEqual(normalizeStoryStickers([{ text: '  Hello  ', x: 50, y: 48 }]), [
+    { text: 'Hello', x: 50, y: 48 },
+  ]);
+  assert.deepEqual(normalizeStoryStickers(undefined), []);
+  assert.equal(normalizeStoryStickers([{ text: ' ', x: 50, y: 50 }]), null);
+  assert.equal(normalizeStoryStickers([{ text: 'x'.repeat(121), x: 50, y: 50 }]), null);
+  assert.equal(normalizeStoryStickers([{ text: 'unsafe position', x: 101, y: 50 }]), null);
+  assert.equal(normalizeStoryStickers(Array.from({ length: 9 }, () => ({ text: 'x', x: 50, y: 50 }))), null);
 });
 
 test('read and watched account progress merges without reopening older items', () => {

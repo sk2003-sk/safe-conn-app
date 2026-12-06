@@ -2,6 +2,7 @@ import { createClient } from '@supabase/supabase-js';
 import OpenAI from 'openai';
 import { localModeration } from '@/lib/moderationFallback';
 import { key, url } from '@/lib/supabaseConfig';
+import type { StorySticker } from '@/types';
 
 const MAX_TEXT = 4000;
 const MAX_IMAGE_CHARS = 9 * 1024 * 1024;
@@ -144,6 +145,7 @@ export async function storedImageForModeration(input: { kind: 'post' | 'story'; 
 export async function publishContent(input: {
   kind: 'post' | 'story'; userId: string; caption: string; fileUrl: string | null; fileType: string | null;
   visibility?: 'public' | 'private';
+  stickers?: StorySticker[];
 }) {
   const admin = serviceClient();
   if (input.kind === 'post') {
@@ -153,7 +155,8 @@ export async function publishContent(input: {
     return data;
   }
   const { data, error } = await admin.from('stories').insert({ user_id: input.userId,
-    file_url: input.fileUrl, file_type: input.fileType, visibility: input.visibility ?? 'private' }).select('id').single();
+    file_url: input.fileUrl, file_type: input.fileType, visibility: input.visibility ?? 'private',
+    stickers: input.stickers ?? [] }).select('id').single();
   if (error) throw new PublishError('Could not publish that story.', 400);
   return data;
 }

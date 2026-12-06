@@ -1,5 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
-import type { Story, StoryHighlight } from '@/types';
+import type { Story, StoryHighlight, StorySticker } from '@/types';
 import { storyMediaUrl } from './storyMedia';
 
 import { STORY_LIFETIME_MS } from './storyTimeline.mjs';
@@ -10,6 +10,7 @@ interface StoryRow {
   file_url: string;
   file_type: string;
   created_at: string;
+  stickers?: StorySticker[] | null;
   author: { name: string } | null;
 }
 
@@ -21,6 +22,7 @@ function mapStory(row: StoryRow): Story {
     fileUrl: storyMediaUrl(row.id, row.file_url),
     fileType: row.file_type,
     createdAt: row.created_at,
+    stickers: Array.isArray(row.stickers) ? row.stickers : [],
   };
 }
 
@@ -28,7 +30,7 @@ export async function fetchStories(client: SupabaseClient, storyId?: string): Pr
   const threshold = new Date(Date.now() - STORY_LIFETIME_MS).toISOString();
   const query = client
     .from('stories')
-    .select('id, user_id, file_url, file_type, created_at, author:profiles!stories_user_id_fkey(name)')
+    .select('id, user_id, file_url, file_type, created_at, stickers, author:profiles!stories_user_id_fkey(name)')
     .gt('created_at', threshold)
     .in('file_type', ['image', 'video'])
     .order('created_at', { ascending: false })
@@ -42,7 +44,7 @@ export async function fetchStories(client: SupabaseClient, storyId?: string): Pr
 
 export async function fetchStoryHistory(client: SupabaseClient, userId: string, offset: number, limit: number) {
   const { data, error } = await client.from('stories')
-    .select('id,user_id,file_url,file_type,created_at')
+    .select('id,user_id,file_url,file_type,created_at,stickers')
     .eq('user_id', userId)
     .in('file_type', ['image', 'video'])
     .order('created_at', { ascending: false }).order('id')
@@ -60,7 +62,7 @@ export async function fetchStoryHighlights(client: SupabaseClient, userId: strin
   const allIds = [...new Set(rows.flatMap(({ story_ids }) => story_ids))];
   if (!allIds.length) return [];
   const { data: storyData, error: storyError } = await client.from('stories')
-    .select('id,user_id,file_url,file_type,created_at').in('id', allIds);
+    .select('id,user_id,file_url,file_type,created_at,stickers').in('id', allIds);
   if (storyError) throw new Error(storyError.message);
   const byId = new Map(((storyData ?? []) as unknown as StoryRow[]).map((row) => [row.id, mapStory(row)]));
   return rows.map(({ id, title, story_ids }) => ({ id, title, stories: story_ids.map((storyId) => byId.get(storyId)).filter((story): story is Story => Boolean(story)) }))

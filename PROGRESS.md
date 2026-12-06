@@ -122,6 +122,13 @@ Lint, TypeScript, and the production build pass. The additive `saved_collections
 - Advanced search controls and recommendation ranking remain open.
 - Vercel deployment `dpl_CQLXNPXSi9tb8smyuzSaE2ftHPVt` is Ready on [sma-app-3.vercel.app](https://sma-app-3.vercel.app); live login returned 200 and anonymous `/explore` redirected to sign-in with 307.
 
+## Phase 5 — Moderated Story text stickers
+
+- Added up to eight positioned text stickers per Story, each limited to 120 characters. The client previews stickers before publishing; the server validates bounds and sends sticker text through the publish moderation check before inserting it. Story viewers and archived Highlights render the saved stickers.
+- Applied the additive production migration `db/migrations/20261206_story_text_stickers.sql`; verified the `stories.stickers` JSONB column, default `[]`, and non-null constraint in Supabase.
+- `npm test` passed: lint, production webpack build, typecheck, and 27 runnable smoke checks (one signed-in SSR check skipped without test credentials). Supabase integration passed 12 cases, with one SMTP-dependent recovery case skipped. Coverage verifies sticker persistence for an approved viewer and default empty sticker arrays. One initial local Realtime delivery timeout passed on rerun.
+- More Story sticker types (polls, location, music), legacy asset migration, and signed-in hosted UI verification remain pending.
+
 ## Phase 6 — Explore media filters
 
 - Added combined Explore media filters for all posts, photos, videos, and text posts alongside topic search.

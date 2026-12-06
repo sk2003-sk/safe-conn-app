@@ -108,6 +108,7 @@ create table if not exists public.stories (
   user_id uuid not null references public.profiles (id) on delete cascade,
   file_url text not null,
   file_type text not null,
+  stickers jsonb not null default '[]'::jsonb,
   created_at timestamptz not null default now()
 );
 
@@ -123,6 +124,20 @@ create table if not exists public.story_highlights (
 alter table public.stories
   add column if not exists visibility text not null default 'private'
   check (visibility in ('private', 'public'));
+
+alter table public.stories add column if not exists stickers jsonb not null default '[]'::jsonb;
+
+do $$
+begin
+  if not exists (
+    select 1 from pg_constraint
+    where conrelid = 'public.stories'::regclass and conname = 'stories_stickers_shape_check'
+  ) then
+    alter table public.stories add constraint stories_stickers_shape_check
+      check (jsonb_typeof(stickers) = 'array' and jsonb_array_length(stickers) <= 8);
+  end if;
+end
+$$;
 
 create index if not exists stories_created_idx on public.stories (created_at desc);
 

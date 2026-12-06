@@ -77,6 +77,13 @@ export interface Story {
   fileUrl: string;
   fileType: string;
   createdAt: string;
+  stickers?: StorySticker[];
+}
+
+export interface StorySticker {
+  text: string;
+  x: number;
+  y: number;
 }
 
 export interface StoryHighlight {
