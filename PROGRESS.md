@@ -72,7 +72,7 @@ Lint, TypeScript, and the production build pass. The additive `saved_collections
 - Profiles load Highlights through the server-rendered data path and open the included photo or video Stories in a viewer.
 - RLS limits each Highlight and its archived Story rows to the owner's current profile audience; inserts and updates verify all Story IDs belong to the owner.
 - The additive `story_highlights` table and policy migration succeeded in the production Supabase SQL Editor on December 4, 2026. Vercel deployment `dpl_7vNqha5N1aMHGSzGY34h664bKHXV` is Ready on [sma-app-3.vercel.app](https://sma-app-3.vercel.app); login returned 200 and anonymous Story History redirected to sign-in (307).
-- Highlights can be created from the current Story History page. Editing/removing Highlights and sticker support remain open. A signed-in production interaction test is still needed.
+- Highlights can be created from Story History. Editing/removing controls are implemented below; sticker support remains open. A signed-in production interaction test is still needed.
 
 ## Phase 2 — server-enforced publishing moderation
 
@@ -83,4 +83,12 @@ Lint, TypeScript, and the production build pass. The additive `saved_collections
 - Vercel deployment `dpl_GAi1RREdm3eqegQmKJdTeihmcNWh` is Ready; the production login page returned 200 and `/api/publish` rejected an invalid bearer token with 401.
 - With user confirmation, the production Supabase SQL Editor dropped the direct INSERT policies for `posts` and `stories`. The same query checked `pg_policies` and returned zero INSERT policies for either table.
 - The production app rendered the signed-in feed and account navigation successfully. No live test post was created, so the valid-token publish write remains unverified.
-- Local lint/typecheck/build and all 24 runnable HTTP smoke tests pass. The disposable Supabase suite could not run: the local Docker daemon is not running, and local Supabase test keys are not configured. Signed-in publishing verification remains pending.
+- Local lint/typecheck/build and all 24 runnable HTTP smoke tests pass. The disposable Supabase suite now passes its 11 runnable cases; valid-token hosted publishing verification remains pending.
+
+## Phase 5 — Highlight editing and removal
+
+- Added owner controls in Story History to rename a Highlight, change its archived Story selection, or remove it from the profile. Existing server-rendered Highlights remain audience-scoped by RLS; writes use the existing owner-only policies.
+- The manager receives archived Stories from the server-rendered history query so users can edit existing selections even when a Highlight contains Stories outside the currently displayed history page.
+- The isolated Supabase integration suite verifies owner updates/deletes and rejects outsider edits. All 11 database cases passed; one SMTP-dependent recovery-email case is skipped because the disposable stack has no local SMTP service.
+- ESLint, production webpack build, TypeScript, and 24 runnable HTTP smoke checks passed. One signed-in SSR smoke case remains skipped without test credentials.
+- Signed-in hosted create/edit/remove interaction verification remains open. No schema migration was needed.

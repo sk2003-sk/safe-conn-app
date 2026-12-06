@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { getServerIdentity } from '@/lib/serverSession';
 import { storyExpiresAt } from '@/lib/storyTimeline.mjs';
-import { fetchStoryHistory } from '@/lib/storyQueries';
+import { fetchStoryHighlights, fetchStoryHistory } from '@/lib/storyQueries';
 import { StoryHighlightManager } from '@/components/Story/StoryHighlightManager';
 
 const PAGE_SIZE = 18;
@@ -16,7 +16,11 @@ export default async function StoryHistoryPage({ searchParams }: {
 
   const number = typeof requested === 'string' && /^[1-9]\d*$/.test(requested) ? Number(requested) : 1;
   const page = Number.isSafeInteger(number * PAGE_SIZE) ? number : 1;
-  const { stories, hasMore } = await fetchStoryHistory(client, uid, (page - 1) * PAGE_SIZE, PAGE_SIZE);
+  const [{ stories, hasMore }, { stories: highlightStories }, highlights] = await Promise.all([
+    fetchStoryHistory(client, uid, (page - 1) * PAGE_SIZE, PAGE_SIZE),
+    fetchStoryHistory(client, uid, 0, 100),
+    fetchStoryHighlights(client, uid),
+  ]);
   if (!stories.length && page > 1) redirect('/settings/story-history');
 
   const now = Date.now();
@@ -29,9 +33,9 @@ export default async function StoryHistoryPage({ searchParams }: {
           <p>Stories you posted, from newest to oldest.</p>
           <Link href="/settings" className="link-btn">Back to Settings</Link>
         </header>
+        {highlightStories.length || highlights.length ? <StoryHighlightManager stories={highlightStories} highlights={highlights} /> : null}
         {stories.length === 0 ? <p className="feed-card rail-empty">You haven’t posted a story yet.</p> : (
           <>
-          <StoryHighlightManager stories={stories} />
           <div className="story-history-grid">
             {stories.map((story) => (
               <figure className="feed-card story-history-item" key={story.id}>

@@ -6,7 +6,7 @@
 | 2 | Fix reproducible regressions, enforce existing security rules at data boundaries, verify migration compatibility, run local regression suites and verify fixes in a hosted environment. | In progress — server-side moderation publisher deployed and production direct-write policies removed; signed-in publishing verification pending. |
 | 3 | Complete account, profile and relationship flows. | In progress — private accounts, approvals, blocking and reporting rolled out; richer customization remains. |
 | 4 | Complete feed, posts, engagement and saved content. | In progress — synced bookmarks and private collections implemented; hosted collection schema rollout remains. |
-| 5 | Complete Stories, highlights, Reels and media workflows. | In progress — Highlights creation, audience-aware archive reads and profile viewing rolled out; stickers, editing and Reels remain. |
+| 5 | Complete Stories, highlights, Reels and media workflows. | In progress — Highlights creation, audience-aware archive reads, profile viewing and owner edit/removal are implemented; stickers, polished playback and Reels remain. |
 | 6 | Complete Explore, search, trends and recommendations. | Pending |
 | 7 | Complete messaging and notifications. | Pending |
 | 8 | Build Notes, broadcast channels, calls and Live. | Pending |
@@ -19,4 +19,4 @@
 
 Phase 2 starts with atomic direct-chat creation. Its local acceptance checks are simultaneous reciprocal creation, reuse of existing threads, participant authorization and message delivery, including the authenticated rendered route. Story audience and authenticated storage have local integration coverage. Post and Story publishing now authenticates users, repeats moderation on the server, and writes with the Vercel server-only Supabase service role. The production migration removed authenticated direct-insert policies on December 6, 2026. Hosted acceptance still requires signed-in verification of moderated media publishing alongside media, chat, notification and story flows.
 
-Phase 5 Highlights acceptance: users can select archived Stories from Story History, group them under a unique title, and view them from a profile; only the profile audience can read the highlight and its expired Story rows. Remaining Stories work is legacy asset migration and sticker support, followed by Reels.
+Phase 5 Highlights acceptance: users can select archived Stories from Story History, group them under a unique title, edit a title and its Story selection, remove a Highlight, and view Highlights from a profile; only the profile audience can read a Highlight and its expired Story rows. Owner update/delete and outsider rejection now have local integration coverage. Signed-in hosted interaction verification remains open. Remaining Stories work is legacy asset migration and sticker support, followed by Reels.

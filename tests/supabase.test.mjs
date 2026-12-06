@@ -54,6 +54,11 @@ test('signup, login, username lookup and profile privacy', async () => {
   assert.equal(ownProfile.email, alice.email);
   const privateFields = await bob.client.from('profiles').select('email,birthday').eq('id', alice.id);
   assert.ok(privateFields.error);
+});
+
+test('password recovery email can be requested when local SMTP is configured', {
+  skip: process.env.SUPABASE_TEST_SMTP !== 'true',
+}, async () => {
   result(await alice.client.auth.resetPasswordForEmail(alice.email));
 });
 
@@ -109,12 +114,15 @@ test('posts, follows, likes, comments, story storage and notifications', async (
   const post = result(await admin.from('posts').insert({
     user_id: alice.id, caption: 'Integration test post',
   }).select('id').single());
-  result(await bob.client.from('follows').insert({ follower_id: bob.id, following_id: alice.id }));
-  result(await bob.client.from('post_likes').insert({ user_id: bob.id, post_id: post.id }));
-  result(await bob.client.from('post_comments').insert({ user_id: bob.id, post_id: post.id, body: 'Hello' }));
-  const notifications = result(await alice.client.from('notifications').select('type,post_id').eq('actor_id', bob.id));
+  // Use the guest account as actor so the prior private-account approval test's
+  // follow notification cannot leak into this test's event assertions.
+  result(await outsider.client.from('follows').insert({ follower_id: outsider.id, following_id: alice.id }));
+  result(await outsider.client.from('post_likes').insert({ user_id: outsider.id, post_id: post.id }));
+  result(await outsider.client.from('post_comments').insert({ user_id: outsider.id, post_id: post.id, body: 'Hello' }));
+  const notifications = result(await alice.client.from('notifications').select('type,post_id').eq('actor_id', outsider.id));
   assert.deepEqual(notifications.map(({ type }) => type).sort(), ['comment', 'follow', 'like']);
   assert.ok(notifications.filter(({ type }) => type !== 'follow').every(({ post_id }) => post_id === post.id));
+  result(await outsider.client.from('follows').delete().eq('following_id', alice.id));
   assert.deepEqual(result(await outsider.client.from('notifications').select('id').eq('user_id', alice.id)), []);
 
   const bucket = alice.client.storage.from('media');
@@ -160,6 +168,8 @@ test('photo and video attachments are published and served for posts and stories
 });
 
 test('private stories require both follows and keep the archive owner-only', async () => {
+  // The preceding block test correctly removes this relationship.
+  result(await bob.client.from('follows').insert({ follower_id: bob.id, following_id: alice.id }));
   const path = `${alice.id}/stories/private.png`;
   const bytes = await readFile('public/icons/icon-192.png');
   result(await alice.client.storage.from('story-media').upload(path, bytes, { contentType: 'image/png' }));
@@ -200,10 +210,16 @@ test('highlighted archived stories are visible only to the profile audience', as
   }).select('id').single());
   assert.deepEqual(result(await outsider.client.from('story_highlights').select('title').eq('id', highlight.id)), [{ title: 'Favorites' }]);
   assert.deepEqual(result(await outsider.client.from('stories').select('id').eq('id', archived.id)), [{ id: archived.id }]);
+  const unauthorizedUpdate = await outsider.client.from('story_highlights').update({ title: 'Tampered' }).eq('id', highlight.id).select('id');
+  assert.deepEqual(result(unauthorizedUpdate), []);
+  result(await alice.client.from('story_highlights').update({ title: 'Favorites edited' }).eq('id', highlight.id));
+  assert.deepEqual(result(await alice.client.from('story_highlights').select('title').eq('id', highlight.id)), [{ title: 'Favorites edited' }]);
   result(await alice.client.from('profiles').update({ account_visibility: 'private' }).eq('id', alice.id));
   assert.deepEqual(result(await outsider.client.from('story_highlights').select('id').eq('id', highlight.id)), []);
   assert.deepEqual(result(await outsider.client.from('stories').select('id').eq('id', archived.id)), []);
   result(await alice.client.from('profiles').update({ account_visibility: 'public' }).eq('id', alice.id));
+  result(await alice.client.from('story_highlights').delete().eq('id', highlight.id));
+  assert.deepEqual(result(await alice.client.from('story_highlights').select('id').eq('id', highlight.id)), []);
 });
 
 test('reciprocal chat starts share a thread and older clients cannot duplicate it', async () => {
