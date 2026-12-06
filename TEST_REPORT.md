@@ -165,3 +165,5 @@ The signed-in Story History page loaded. A direct playback check for one archive
 `npm test` passed: ESLint, production webpack build, TypeScript and 28 HTTP smoke cases passed; one signed-in SSR case was skipped because local test credentials were not configured. `npm run test:integration` could not start: the configured disposable Supabase stack was stopped and Docker was unavailable. Group-specific integration cases are present for RPC validation, participant privacy, message visibility and notification delivery, but remain unexecuted in this environment.
 
 Production SQL verification returned `true` for both group schema columns, the `create_group_chat` RPC, and denial of direct authenticated chat inserts. No live group was created in production. Browser interaction with a signed-in group chat remains unverified.
+
+Production deployment `dpl_WAtgmtfikvd2WMuR6oaoy7j5VxcX` is Ready. Live `/auth/login` returned 200, anonymous `/chat` redirected with 307, and the updated group-chat sign-in message was present in the response.
