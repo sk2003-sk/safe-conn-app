@@ -65,7 +65,7 @@ export default function NotesRail({ initialNotes, initialUser }: { initialNotes:
 
   return (
     <>
-      <div className="notes-rail" aria-label="Notes">
+      <section className="notes-rail" aria-label="Notes">
         <button type="button" className="note-person" onClick={openEditor} aria-label={myNote ? `Edit your note: ${myNote.text}` : 'Add a note'}>
           <span className="note-avatar-wrap">
             <Avatar name={user.name || 'You'} size={50} src={user.avatarUrl} />
@@ -83,7 +83,7 @@ export default function NotesRail({ initialNotes, initialUser }: { initialNotes:
             <span className="note-name">{note.userName || note.username || 'Member'}</span>
           </div>
         ))}
-      </div>
+      </section>
 
       {editorOpen ? (
         <div className="note-dialog-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setEditorOpen(false); }}>

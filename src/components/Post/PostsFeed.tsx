@@ -6,10 +6,9 @@ import { listenToPosts } from '@/lib/postService';
 import { listenToFollowing } from '@/lib/followService';
 import { useAuthStore } from '@/store/useAuthStore';
 import { useCreateUI } from '@/contexts/CreateContext';
-import type { Note, Post, Story, UserProfile } from '@/types';
+import type { Post, Story, UserProfile } from '@/types';
 import { toast } from '@/store/useToast';
 import StoryCarousel from '@/components/Story/StoryCarousel';
-import NotesRail from '@/components/Note/NotesRail';
 import PostCard from '@/components/Post/PostCard';
 import { PeopleSuggestions } from '@/components/User/PeopleSuggestions';
 import { Avatar } from '@/components/ui/Avatar';
@@ -21,14 +20,12 @@ export default function PostsFeed({
   initialPosts,
   initialFollowingIds,
   initialStories,
-  initialNotes,
   initialNow,
 }: {
   initialUser: UserProfile;
   initialPosts: Post[] | null;
   initialFollowingIds: string[] | null;
   initialStories: Story[] | null;
-  initialNotes: Note[] | null;
   initialNow: number;
 }) {
   const currentUser = useAuthStore((state) => state.user);
@@ -72,7 +69,6 @@ export default function PostsFeed({
     <div className="page feed-page">
       <div className="feed-column">
         <div className="feed-card feed-stories">
-          <NotesRail initialNotes={initialNotes} initialUser={initialUser} />
           <StoryCarousel initialStories={initialStories} initialUser={initialUser} initialNow={initialNow} />
         </div>
 

@@ -1,4 +1,5 @@
 import { redirect } from 'next/navigation';
+import { ChatNotes } from '@/components/Chat/ChatNotes';
 import { ChatWorkspace } from '@/components/Chat/ChatWorkspace';
 import { fetchChatMessages } from '@/lib/chatQueries';
 import { getServerIdentity } from '@/lib/serverSession';
@@ -19,6 +20,6 @@ export default async function ChatByIdPage({ params }: { params: Promise<{ chatI
     createdAt: chat.data.created_at, updatedAt: chat.data.updated_at,
   } : null;
 
-  return <ChatWorkspace initialChatId={chatId} initialChat={initialChat}
+  return <ChatWorkspace notes={<ChatNotes />} initialChatId={chatId} initialChat={initialChat}
     initialMessages={initialChat ? messages : null} viewerId={uid} />;
 }

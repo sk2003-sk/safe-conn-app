@@ -205,3 +205,7 @@ ESLint, optimized build, TypeScript and all 32 HTTP smoke tests passed against d
 The disposable database suite passed 15 tests, including Notes visibility, broadcast membership, and private chat Realtime delivery. The first run timed out waiting for the local Realtime worker to deliver a chat event. The retry passed. The password recovery email test was skipped because SMTP is unavailable on this stack.
 
 Production deployment `dpl_Am2W2kSac5H4ZUriWzqVQEQG7irF` is Ready. The signed-in browser confirmed that Settings links to both Creator insights and Broadcast channels. The live dashboard rendered the account totals and an empty state for recent posts. Ranked post rendering was verified with the local fixture.
+
+## Notes in Messages
+
+Lint, optimized build and TypeScript passed. All 32 HTTP smoke tests passed with disposable local Supabase. The signed-in test confirms Home does not render or serialize Notes, both Messages routes render the viewer's note, and neither Messages route includes a note outside the viewer's audience. All 15 runnable database tests passed. The SMTP-dependent password recovery test was skipped.

@@ -385,6 +385,12 @@ test('signed-in SSR renders social routes and keeps creator insights scoped to t
   assert.ifError((await unrelated.client.from('messages').insert({
     chat_id: chatId, sender_id: unrelated.userId, content: 'Server rendered chat fixture',
   })).error);
+  const ownNote = 'A note from the signed-in member';
+  const unrelatedNote = 'A note from an unrelated account';
+  assert.ifError((await admin.from('notes').insert([
+    { user_id: member.userId, text: ownNote },
+    { user_id: unrelated.userId, text: unrelatedNote },
+  ])).error);
 
   const recentPost = await admin.from('posts').insert({
     user_id: member.userId, caption: 'Recent post without engagement',
@@ -407,10 +413,10 @@ test('signed-in SSR renders social routes and keeps creator insights scoped to t
     return response.text();
   }
 
-  const [feed, explore, post, stories, missing, directory, saved, settings, history, profile, conversation, notifications, insights] = await Promise.all([
+  const [feed, explore, post, stories, missing, directory, saved, settings, history, profile, chat, conversation, notifications, insights] = await Promise.all([
     render('/posts'), render('/explore'), render(`/p/${unrelated.postId}`),
     render('/stories'), render('/p/00000000-0000-4000-8000-000000000001'), render('/explore/people'), render('/saved'), render('/settings'), render('/settings/story-history'), render(`/profile/${unrelated.caption}`),
-    render(`/chat/${chatId}`), render('/notifications'), render('/dashboard/professional'),
+    render('/chat'), render(`/chat/${chatId}`), render('/notifications'), render('/dashboard/professional'),
   ]);
   assert.ok(feed.includes(`>${member.caption}</`));
   assert.ok(!feed.includes(`id="post-${unrelated.postId}"`), 'following feed must exclude unrelated posts');
@@ -422,6 +428,12 @@ test('signed-in SSR renders social routes and keeps creator insights scoped to t
   assert.ok(saved.includes('>Saved posts</'));
   assert.ok(profile.includes('profile-top') && profile.includes(unrelated.caption));
   assert.ok(conversation.includes('>Server rendered chat fixture<'));
+  assert.ok(!feed.includes('class="notes-rail"') && !feed.includes(ownNote), 'Home must not render or serialize Notes');
+  for (const messagesPage of [chat, conversation]) {
+    assert.match(messagesPage, /<section class="notes-rail" aria-label="Notes">/);
+    assert.ok(messagesPage.includes(ownNote), 'Messages must render the signed-in member’s note');
+    assert.ok(!messagesPage.includes(unrelatedNote), 'Messages must not expose a note outside the audience');
+  }
   assert.ok(notifications.includes('sent you a message'));
 
   assert.ok(post.includes('aria-label="Share post"'));

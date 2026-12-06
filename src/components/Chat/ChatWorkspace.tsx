@@ -1,13 +1,14 @@
 'use client';
 
 import type { Chat, ChatMessage } from '@/types';
-import { useEffect } from 'react';
+import { Suspense, useEffect, type ReactNode } from 'react';
 import { useChatUI } from '@/contexts/ChatContext';
 import ChatWindow from '@/components/Chat/ChatWindow';
 import { ChatRail } from '@/components/Chat/ChatRail';
 import { Icon } from '@/components/ui/Icon';
 
-export function ChatWorkspace({ initialChatId, initialChat, initialMessages, viewerId }: {
+export function ChatWorkspace({ notes, initialChatId, initialChat, initialMessages, viewerId }: {
+  notes: ReactNode;
   initialChatId?: string;
   initialChat?: Chat | null;
   initialMessages?: ChatMessage[] | null;
@@ -28,6 +29,7 @@ export function ChatWorkspace({ initialChatId, initialChat, initialMessages, vie
         <header className="dm-rail-head">
           <h1>Messages</h1>
         </header>
+        <Suspense fallback={null}>{notes}</Suspense>
         <ChatRail />
       </section>
 
