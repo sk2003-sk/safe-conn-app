@@ -57,7 +57,7 @@ const pages = {
 const protectedPages = {
   social: ['/posts', '/saved', '/explore', '/explore/people', '/reels', '/stories', '/profile/smoke-user', '/p/00000000-0000-4000-8000-000000000001'],
   settings: ['/settings', '/settings/story-history'],
-  messaging: ['/chat', '/chat/00000000-0000-4000-8000-000000000001', '/notifications'],
+  messaging: ['/chat', '/chat/00000000-0000-4000-8000-000000000001', '/channels', '/notifications'],
 };
 
 for (const [phase, routes] of Object.entries(pages)) {
@@ -75,10 +75,10 @@ for (const [phase, routes] of Object.entries(protectedPages)) {
   for (const route of routes) {
     test(`${phase} redirects anonymous requests for ${route} on the server`, async () => {
       const response = await fetch(origin + route, { redirect: 'manual', signal: AbortSignal.timeout(10_000) });
-      assert.equal(response.status, 307);
+      const html = await response.text();
+      assert.equal(response.status, 307, html.slice(0, 300));
       assert.equal(new URL(response.headers.get('location'), origin).pathname, '/auth/login');
       assert.match(response.headers.get('cache-control'), /no-store/);
-      await response.body.cancel();
     });
   }
 }
@@ -249,6 +249,12 @@ test('moderation rejects anonymous requests before reading the payload', async (
     body: JSON.stringify({ kind: 'note', text: 'Hello from the feed' }), signal: AbortSignal.timeout(10_000),
   });
   assert.equal(note.status, 401);
+  const broadcast = await fetch(origin + '/api/publish', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ kind: 'broadcast', channelId: '00000000-0000-4000-8000-000000000001', text: 'Hello members' }),
+    signal: AbortSignal.timeout(10_000),
+  });
+  assert.equal(broadcast.status, 401);
 });
 
 test('signed-in SSR includes feed, Explore, permalink, fresh story, and people directory content', {

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import {
   authenticatePublisher, moderateForPublish, publishContent, PublishError, storedImageForModeration, validatePublishMedia,
+  publishBroadcastMessage,
 } from '@/lib/serverPublish';
 import { normalizeStoryStickers, storyStickersModerationText } from '@/lib/storyStickers.mjs';
 import { normalizeNoteText } from '@/lib/noteContent.mjs';
@@ -16,6 +17,21 @@ export async function POST(request: NextRequest) {
     if (!payload || typeof payload !== 'object' || Array.isArray(payload)) throw new PublishError('Invalid request body.', 400);
 
     const body = payload as Record<string, unknown>;
+    if (body.kind === 'broadcast') {
+      const channelId = typeof body.channelId === 'string' ? body.channelId : '';
+      const text = typeof body.text === 'string' ? body.text.trim() : '';
+      if (!/^[a-f0-9-]{36}$/i.test(channelId)) throw new PublishError('Select a valid channel.', 400);
+      if (!text || text.length > 2000) throw new PublishError('Channel updates must contain between 1 and 2,000 characters.', 400);
+      if (body.fileUrl != null || body.fileType != null || body.moderationImages != null) {
+        throw new PublishError('Channel updates can only contain text.', 400);
+      }
+      const verdict = await moderateForPublish(text, []);
+      if (verdict.flagged) {
+        return NextResponse.json({ message: 'This content may break the community rules.', flagged: true, reasons: verdict.reasons }, { status: 422 });
+      }
+      const result = await publishBroadcastMessage({ channelId, userId: user.id, body: text });
+      return NextResponse.json({ id: result.id }, { status: 201, headers: { 'Cache-Control': 'no-store' } });
+    }
     if (body.kind === 'note') {
       const text = normalizeNoteText(body.text);
       if (!text) throw new PublishError('Notes must contain between 1 and 60 characters.', 400);

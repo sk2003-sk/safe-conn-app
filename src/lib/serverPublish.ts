@@ -170,3 +170,15 @@ export async function publishContent(input: {
   if (error) throw new PublishError('Could not publish that story.', 400);
   return data;
 }
+
+export async function publishBroadcastMessage(input: { channelId: string; userId: string; body: string }) {
+  const admin = serviceClient();
+  const { data: ownerMembership, error: membershipError } = await admin.from('broadcast_channel_members')
+    .select('channel_id').eq('channel_id', input.channelId).eq('user_id', input.userId).eq('role', 'owner').maybeSingle();
+  if (membershipError || !ownerMembership) throw new PublishError('Only the channel owner can publish updates.', 403);
+  const { data, error } = await admin.from('broadcast_messages').insert({
+    channel_id: input.channelId, sender_id: input.userId, body: input.body,
+  }).select('id').single();
+  if (error) throw new PublishError('Could not publish that channel update.', 400);
+  return data;
+}

@@ -19,6 +19,7 @@ const NAV: Array<{ href: string; label: string; icon: IconName }> = [
   { href: '/stories', label: 'Stories', icon: 'image' },
   { href: '/saved', label: 'Saved', icon: 'bookmark' },
   { href: '/chat', label: 'Messages', icon: 'chat' },
+  { href: '/channels', label: 'Channels', icon: 'broadcast' },
   { href: '/notifications', label: 'Notifications', icon: 'bell' },
 ];
 

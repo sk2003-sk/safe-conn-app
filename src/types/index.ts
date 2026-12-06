@@ -48,6 +48,26 @@ export interface Chat {
   users?: (UserProfile | null)[];
 }
 
+export interface BroadcastChannel {
+  id: string;
+  ownerId: string;
+  ownerName: string;
+  ownerUsername?: string;
+  name: string;
+  description: string;
+  createdAt: string;
+  isOwner: boolean;
+  isJoined: boolean;
+}
+
+export interface BroadcastMessage {
+  id: string;
+  senderId: string;
+  senderName: string;
+  body: string;
+  createdAt: string;
+}
+
 export interface PostComment {
   id: string;
   userId: string;

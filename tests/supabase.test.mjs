@@ -95,6 +95,37 @@ test('notes require mutual follows, expire after 24 hours, and reject direct wri
   result(await bob.client.from('user_blocks').delete().eq('blocked_id', alice.id));
 });
 
+test('broadcast channels publish only from owners and keep updates member-scoped', async () => {
+  const directChannel = await alice.client.from('broadcast_channels').insert({ owner_id: alice.id, name: 'Bypass channel' });
+  assert.equal(directChannel.error?.code, '42501');
+
+  const channelId = result(await alice.client.rpc('create_broadcast_channel', {
+    channel_name: 'Safe Conn updates', channel_description: 'Product notes for members',
+  }));
+  assert.ok(channelId);
+  const channel = result(await alice.client.from('broadcast_channels').select('id,name,owner_id').eq('id', channelId).single());
+  assert.deepEqual(channel, { id: channelId, name: 'Safe Conn updates', owner_id: alice.id });
+
+  const directMember = await bob.client.from('broadcast_channel_members').insert({ channel_id: channelId, user_id: bob.id });
+  assert.equal(directMember.error?.code, '42501');
+  assert.deepEqual(result(await bob.client.from('broadcast_messages').select('id').eq('channel_id', channelId)), []);
+
+  result(await bob.client.rpc('join_broadcast_channel', { channel_input: channelId }));
+  result(await outsider.client.rpc('join_broadcast_channel', { channel_input: channelId }));
+  const directMessage = await bob.client.from('broadcast_messages').insert({ channel_id: channelId, sender_id: bob.id, body: 'Member write bypass' });
+  assert.equal(directMessage.error?.code, '42501');
+
+  const message = result(await admin.from('broadcast_messages').insert({
+    channel_id: channelId, sender_id: alice.id, body: 'The weekly update is ready.',
+  }).select('id').single());
+  assert.deepEqual(result(await bob.client.from('broadcast_messages').select('body').eq('id', message.id)), [{ body: 'The weekly update is ready.' }]);
+  assert.deepEqual(result(await outsider.client.from('broadcast_messages').select('id').eq('id', message.id)), [{ id: message.id }]);
+  assert.equal((await alice.client.rpc('create_broadcast_channel', { channel_name: '   ', channel_description: '' })).error?.code, '22023');
+  result(await bob.client.rpc('leave_broadcast_channel', { channel_input: channelId }));
+  assert.deepEqual(result(await bob.client.from('broadcast_messages').select('id').eq('id', message.id)), []);
+  result(await admin.from('broadcast_channels').delete().eq('id', channelId));
+});
+
 test('private accounts require a follow approval before posts are visible', async () => {
   result(await alice.client.from('profiles').update({ account_visibility: 'private' }).eq('id', alice.id));
   assert.equal(result(await bob.client.rpc('request_follow', { target_id_input: alice.id })), 'requested');
