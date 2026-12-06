@@ -82,4 +82,5 @@ Lint, TypeScript, and the production build pass. The additive `saved_collections
 - Vercel Production already contains `SUPABASE_SERVICE_ROLE_KEY` and `OPENAI_API_KEY` as hidden server secrets. No secret values were read or exposed.
 - Vercel deployment `dpl_GAi1RREdm3eqegQmKJdTeihmcNWh` is Ready; the production login page returned 200 and `/api/publish` rejected an invalid bearer token with 401.
 - With user confirmation, the production Supabase SQL Editor dropped the direct INSERT policies for `posts` and `stories`. The same query checked `pg_policies` and returned zero INSERT policies for either table.
+- The production app rendered the signed-in feed and account navigation successfully. No live test post was created, so the valid-token publish write remains unverified.
 - Local lint/typecheck/build and all 24 runnable HTTP smoke tests pass. The disposable Supabase suite could not run: the local Docker daemon is not running, and local Supabase test keys are not configured. Signed-in publishing verification remains pending.
