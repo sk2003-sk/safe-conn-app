@@ -140,8 +140,14 @@ Production deployment `dpl_4x55rf31qYuAyjjfJuJjJZvdkBFq` is Ready. Live `/auth/l
 
 ## Legacy Story media access gating
 
-Story media references now resolve through `/api/story-media/{id}`. The route checks the Story under the viewer's session/RLS policies, supports private-bucket signed delivery and validates legacy public-bucket URLs against this Supabase project's origin plus the owner's Story/Post path. It rejects external origins and non-image/video rows. The public source objects have not yet been copied or deleted, so a known raw source URL remains public until that storage migration is run.
+Story media references now resolve through `/api/story-media/{id}`. The route checks the Story under the viewer's session/RLS policies, supports private-bucket signed delivery and validates legacy public-bucket URLs against this Supabase project's origin plus the owner's Story/Post path. It rejects external origins and non-image/video rows. The public source objects have not yet been copied or deleted, so a known raw source URL remains public until that storage migration is run. A guarded, expected-project checked migration script is available at `scripts/migrate-legacy-story-media.mjs`; its local dry run passed. Production migration of the two remaining legacy objects is still pending because no production Supabase service credential is available in the checkout.
 
 `npm test` passed with lint, optimized build, TypeScript, and all 29 HTTP checks, including authenticated SSR against the disposable Supabase project. Coverage verifies legacy byte delivery through the route, no raw source URL in Story HTML, and rejection of invalid origins/types.
 
 Production deployment `dpl_ARrUJ8rKGWQBsen5iXSEfbTtdLXd` is Ready. Live login returned 200, anonymous `/stories` redirected with 307, and anonymous access to `/api/story-media/{id}` returned 401.
+
+## Production Post and Story insert enforcement
+
+Added and applied `db/migrations/20261206_lock_post_story_inserts.sql`. Production verification returned true for all three assertions: `anon` and `authenticated` cannot insert posts or Stories, `service_role` retains both insert privileges, and no INSERT/ALL policies remain on either table. `/api/publish` continues to perform the validated server-side writes.
+
+`npm test` passed all 29 checks, including signed-in SSR against the disposable local Supabase stack. `npm run test:integration` passed 12 checks; the local SMTP-dependent password-recovery case was skipped. The first integration attempt hit a Realtime startup timeout; rerunning passed. The separate migration of the two remaining public Story objects has not been run because this checkout has no production Supabase service credential.

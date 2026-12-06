@@ -167,6 +167,7 @@ Lint, TypeScript, and the production build pass. The additive `saved_collections
 - All Story playback surfaces now use `/api/story-media/{id}`. The route first resolves the Story with the signed-in viewer's RLS context, then serves private-bucket media through a short-lived signed URL or legacy public-bucket media only from the same Supabase project and the owner's `stories`/`posts` path.
 - External origins and non-image/video Story rows are rejected. Authenticated smoke coverage verifies legacy byte/range delivery, external URL rejection, private audience rejection, and server-rendered Story URLs that do not expose the source URL.
 - The source objects remain in the public bucket and can still be fetched if their raw URLs are known. Copying them into the private Story bucket and deleting public originals remains the outstanding data migration.
+- Added `scripts/migrate-legacy-story-media.mjs` as a guarded, idempotent migration utility. It checks the expected Supabase project, verifies content hashes after copying, updates Story references, and only removes an unshared public source after checking post/story references. Local apply was exercised on disposable fixtures earlier; the current local dry run also completed successfully. Production execution remains pending because no production service credential is available in this checkout.
 - `npm test` passed with all 29 checks, including the signed-in SSR test against the disposable Supabase stack.
 - Pushed as commit `a9b0030` to `codex/phase-2-direct-chat`. Production deployment `dpl_ARrUJ8rKGWQBsen5iXSEfbTtdLXd` is Ready at [sma-app-3.vercel.app](https://sma-app-3.vercel.app); login returned 200, anonymous `/stories` redirected with 307, and anonymous Story media returned 401.
 
@@ -189,3 +190,10 @@ Lint, TypeScript, and the production build pass. The additive `saved_collections
 - The preferences query runs with the viewer's request-scoped Supabase client and only reads their own like rows; candidate content remains subject to RLS. The local database suite verifies the own-like topic source. No database migration was needed.
 - Frontend checks pass 26 runnable assertions; database integration passes 12 assertions. One signed-in SSR check and one SMTP-dependent password recovery test are skipped due missing test environment credentials/service.
 - Vercel deployment `dpl_HGRaHEv1D9KiY5S2Zh5JDvQapiAs` is Ready on [sma-app-3.vercel.app](https://sma-app-3.vercel.app); live login returned 200 and anonymous `/explore` redirected with 307.
+
+## Phase 7 — Enforce the moderated publishing boundary
+
+- Added the idempotent SQL migration `db/migrations/20261206_lock_post_story_inserts.sql`. It removes Post and Story INSERT/ALL policies, revokes table INSERT from `PUBLIC`, `anon`, and `authenticated`, and grants it to `service_role` for the server-side `/api/publish` handler.
+- Applied the migration to production after explicit user approval. SQL verification passed: client roles cannot INSERT either table, `service_role` can INSERT both, and no matching INSERT/ALL policies remain.
+- `npm test` passed all 29 checks, including authenticated SSR. Supabase integration passed 12 checks; the SMTP-dependent password-recovery test was skipped. One preceding integration run hit the known Realtime startup timing failure; the immediate rerun passed.
+- No application runtime changed, so the existing production deployment remains the running app version. The migration is tracked in Git; signed-in hosted publishing still needs an end-to-end browser verification.

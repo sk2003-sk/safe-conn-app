@@ -3,7 +3,7 @@
 | Phase | Work and exit criteria | Status |
 | --- | --- | --- |
 | 1 | Inventory the code and schema, document architecture and establish the verified feature matrix. | Baseline completed |
-| 2 | Fix reproducible regressions, enforce existing security rules at data boundaries, verify migration compatibility, run local regression suites and verify fixes in a hosted environment. | In progress — server-side moderation publisher deployed and production direct-write policies removed; signed-in publishing verification pending. |
+| 2 | Fix reproducible regressions, enforce existing security rules at data boundaries, verify migration compatibility, run local regression suites and verify fixes in a hosted environment. | In progress — server-side moderation publisher deployed; production direct `anon`/`authenticated` Post and Story inserts are revoked and server-role writes preserved. Signed-in publishing verification remains pending. |
 | 3 | Complete account, profile and relationship flows. | In progress — private accounts, approvals, blocking and reporting rolled out; richer customization remains. |
 | 4 | Complete feed, posts, engagement and saved content. | In progress — synced bookmarks and private collections implemented; hosted collection schema rollout remains. |
 | 5 | Complete Stories, highlights, Reels and media workflows. | In progress — Highlights, audience-aware archive reads, full-screen playback, owner edit/removal, moderation-checked text/poll/place/music-credit stickers, audience-scoped poll voting, Reels trim editing, and RLS-checked delivery for legacy Story URLs are implemented; copying old public objects into private storage and revoking public originals, licensed music playback, and hosted trim verification remain. |
