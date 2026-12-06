@@ -1,6 +1,6 @@
 # Safe Conn audit
 
-Current audit: production deployment `dpl_FGT3n2JNKv1ZfcgMty3kMG7RfNzr` plus the current implementation branch and post-deployment Supabase data changes. Scope: application routes, account and data services, SQL policies and triggers, storage, tests, deployment setup and the tracked feature roadmap.
+Current audit: production deployment `dpl_F3W2voEqLtMUt1ufPvmtgTrGMQ1L` plus the current implementation branch and post-deployment Supabase data changes. Scope: application routes, account and data services, SQL policies and triggers, storage, tests, deployment setup and the tracked feature roadmap.
 
 | Area | Evidence | Gap |
 | --- | --- | --- |
@@ -11,6 +11,6 @@ Current audit: production deployment `dpl_FGT3n2JNKv1ZfcgMty3kMG7RfNzr` plus the
 | Read state and bookmarks | Story history and watched/read progress sync through Supabase; saved posts and collections use database-backed RLS. | Hosted multi-device behavior and signed-in collection interactions remain unverified. |
 | Messaging | Participant RLS, RPC-only direct/group creation, named group conversations (3–32 members), sender-aware group messages, private media, realtime updates, server-generated notifications and persisted per-member delivery/read receipts. Production chat and receipt schema/grants are installed. | Signed-in messaging verification and calls. |
 | Moderation | Authenticated Next.js `/api/publish` rechecks post/story text and media before service-role writes. Production `anon` and `authenticated` INSERT grants and Post/Story insert policies are removed; `service_role` retains server writes. | Hosted signed-in media publish verification and a confirmed external moderation-provider health check. |
-| Operations | Local build, lint, typecheck and HTTP smoke suites; production deployments and guarded-route checks. Latest frontend run: 28 passed, zero failed, one credential-dependent SSR case skipped. Group schema and permissions were verified in production SQL. | Supabase integration tests could not run because Docker and the local Supabase stack are unavailable. No tracked CI, full accessibility/performance audit, restore rehearsal, or complete observability runbook. |
+| Operations | Local build, lint, typecheck and HTTP smoke suites; production deployments and guarded-route checks. Latest frontend run: 29 passed, zero failed, one credential-dependent SSR case skipped. Notes schema and permissions were verified in production SQL; the signed-in production feed rendered Notes and its composer opened. | Supabase integration tests could not run because disposable local test credentials are unavailable. No tracked CI, full accessibility/performance audit, restore rehearsal, or complete observability runbook. |
 
 Current Stories poll schema is additive. It keeps votes private to the voter and Story owner at the table level; audience-scoped RPCs expose only aggregate counts and the viewer's own choice. Continue the open roadmap in `FEATURE_MATRIX.md` and `IMPLEMENTATION_PLAN.md`.

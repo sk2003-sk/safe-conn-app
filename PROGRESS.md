@@ -244,4 +244,5 @@ Lint, TypeScript, and the production build pass. The additive `saved_collections
 - Added `db/migrations/20261206_notes.sql` and mirrored its objects in `db/schema.sql`.
 - `npm test` passed: lint, optimized webpack build, TypeScript, and 28 smoke cases; one credential-dependent signed-in SSR case was skipped. The Supabase integration suite could not start because this environment has no disposable local Supabase test key.
 - Applied `20261206_notes.sql` to production. SQL verification confirmed the Notes table and RLS, denied client INSERT/UPDATE, owner DELETE permission, server-role INSERT/UPDATE, Realtime publication, and the mutual-follow policy/function.
-- The Notes batch is deployed with this commit; signed-in hosted interaction verification remains open. Production calling still requires a TURN/SFU provider and credentials, and broadcast/Live workflows remain unimplemented.
+- Pushed implementation commit `3d991dd` to `codex/phase-2-direct-chat` and deployed production as `dpl_F3W2voEqLtMUt1ufPvmtgTrGMQ1L` (`READY`) at [sma-app-3.vercel.app](https://sma-app-3.vercel.app). A signed-in production feed rendered the Notes section and opened the composer; no Note was published during verification.
+- Production calling still requires a TURN/SFU provider and credentials, and broadcast/Live workflows remain unimplemented.
