@@ -82,6 +82,17 @@ export interface Story {
   stickers?: StorySticker[];
 }
 
+export interface Note {
+  id: string;
+  userId: string;
+  userName?: string;
+  username?: string;
+  avatarUrl?: string | null;
+  text: string;
+  createdAt: string;
+  expiresAt: string;
+}
+
 export interface StoryTextSticker {
   type?: 'text';
   text: string;

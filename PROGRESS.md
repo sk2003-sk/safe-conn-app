@@ -235,3 +235,13 @@ Lint, TypeScript, and the production build pass. The additive `saved_collections
 - `npm test` passed: lint, production build, typecheck and 28 HTTP smoke cases; one authenticated SSR case skipped without test credentials. The added integration assertions cover forward-timestamp clamping, read/delivery state, member privacy and direct-write denial; local Supabase integration could not run because Docker is unavailable.
 - Commit `b295880` was pushed to `codex/phase-2-direct-chat`; Vercel deployment `dpl_YXaw1HnXa1GcTCtWMgDRnsz9SoMy` is Ready. Live login returned 200, anonymous `/chat` redirected with 307, and local `/auth/login` returned 200.
 - Production call features remain open: reliable audio/video calling needs a TURN/SFU deployment and account configuration; none is connected to this project yet.
+
+## Phase 8 — Notes
+
+- Added one active Note per member, capped at 60 characters with 24-hour expiry. The feed server-renders mutual-follower Notes and the realtime client refreshes changes and expirations.
+- Added a Notes composer for create, edit, and remove. Publishing uses `/api/publish`, authenticates the member, runs text moderation, and writes with the server-only service role.
+- Added RLS requiring mutual follows and no block, and denied authenticated direct insert/update. Owners can remove their own Note; only the owner and eligible mutual followers can read active Notes.
+- Added `db/migrations/20261206_notes.sql` and mirrored its objects in `db/schema.sql`.
+- `npm test` passed: lint, optimized webpack build, TypeScript, and 28 smoke cases; one credential-dependent signed-in SSR case was skipped. The Supabase integration suite could not start because this environment has no disposable local Supabase test key.
+- Applied `20261206_notes.sql` to production. SQL verification confirmed the Notes table and RLS, denied client INSERT/UPDATE, owner DELETE permission, server-role INSERT/UPDATE, Realtime publication, and the mutual-follow policy/function.
+- The Notes batch is deployed with this commit; signed-in hosted interaction verification remains open. Production calling still requires a TURN/SFU provider and credentials, and broadcast/Live workflows remain unimplemented.

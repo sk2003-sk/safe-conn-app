@@ -3,6 +3,7 @@ import {
   authenticatePublisher, moderateForPublish, publishContent, PublishError, storedImageForModeration, validatePublishMedia,
 } from '@/lib/serverPublish';
 import { normalizeStoryStickers, storyStickersModerationText } from '@/lib/storyStickers.mjs';
+import { normalizeNoteText } from '@/lib/noteContent.mjs';
 
 export const runtime = 'nodejs';
 
@@ -15,6 +16,19 @@ export async function POST(request: NextRequest) {
     if (!payload || typeof payload !== 'object' || Array.isArray(payload)) throw new PublishError('Invalid request body.', 400);
 
     const body = payload as Record<string, unknown>;
+    if (body.kind === 'note') {
+      const text = normalizeNoteText(body.text);
+      if (!text) throw new PublishError('Notes must contain between 1 and 60 characters.', 400);
+      if (body.fileUrl != null || body.fileType != null || body.moderationImages != null) {
+        throw new PublishError('Notes can only contain text.', 400);
+      }
+      const verdict = await moderateForPublish(text, []);
+      if (verdict.flagged) {
+        return NextResponse.json({ message: 'This content may break the community rules.', flagged: true, reasons: verdict.reasons }, { status: 422 });
+      }
+      const result = await publishContent({ kind: 'note', userId: user.id, text });
+      return NextResponse.json({ id: result.id }, { status: 201, headers: { 'Cache-Control': 'no-store' } });
+    }
     if (body.kind !== 'post' && body.kind !== 'story') throw new PublishError('Unsupported publication type.', 400);
     const kind = body.kind;
     const stickers = kind === 'story' ? normalizeStoryStickers(body.stickers) : [];

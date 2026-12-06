@@ -146,8 +146,18 @@ export async function publishContent(input: {
   kind: 'post' | 'story'; userId: string; caption: string; fileUrl: string | null; fileType: string | null;
   visibility?: 'public' | 'private';
   stickers?: StorySticker[];
-}) {
+} | { kind: 'note'; userId: string; text: string }) {
   const admin = serviceClient();
+  if (input.kind === 'note') {
+    const { data, error } = await admin.from('notes').upsert({
+      user_id: input.userId,
+      text: input.text,
+      created_at: new Date().toISOString(),
+      expires_at: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(),
+    }, { onConflict: 'user_id' }).select('id').single();
+    if (error) throw new PublishError('Could not publish your note.', 400);
+    return data;
+  }
   if (input.kind === 'post') {
     const { data, error } = await admin.from('posts').insert({ user_id: input.userId, caption: input.caption,
       file_url: input.fileUrl, file_type: input.fileType }).select('id').single();

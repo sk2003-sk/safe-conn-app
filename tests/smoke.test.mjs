@@ -6,6 +6,7 @@ import { groupActiveStories, storyReplyBody, STORY_LIFETIME_MS } from '../src/li
 import { parseSavedPosts, sharedContentFromSearch, toggleSavedPost } from '../src/lib/postNavigation.mjs';
 import { normalizeStoryStickers, storyStickersModerationText } from '../src/lib/storyStickers.mjs';
 import { normalizeVideoTrim, videoTrimProgress } from '../src/lib/videoTrim.mjs';
+import { normalizeNoteText } from '../src/lib/noteContent.mjs';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { createRequire } from 'node:module';
@@ -153,6 +154,14 @@ test('story text stickers are normalized and bounded before publication', () => 
   assert.match(storyStickersModerationText([{ type: 'music', title: 'Song', artist: 'Artist', x: 50, y: 58 }]), /Song\nArtist/);
 });
 
+test('notes trim whitespace and enforce the 60-character limit', () => {
+  assert.equal(normalizeNoteText('  A small update  '), 'A small update');
+  assert.equal(normalizeNoteText('x'.repeat(60)), 'x'.repeat(60));
+  assert.equal(normalizeNoteText('x'.repeat(61)), null);
+  assert.equal(normalizeNoteText('   '), null);
+  assert.equal(normalizeNoteText(5), null);
+});
+
 test('video trim ranges stay inside the source and progress stays bounded', () => {
   assert.deepEqual(normalizeVideoTrim(2.25, 9.5, 20), { start: 2.25, end: 9.5 });
   assert.deepEqual(normalizeVideoTrim(-10, 30, 20), { start: 0, end: 20 });
@@ -235,6 +244,11 @@ test('moderation rejects anonymous requests before reading the payload', async (
   assert.deepEqual(await response.json(), { message: 'Sign in to use the safety check.' });
   const publish = await fetch(origin + '/api/publish', { method: 'POST', body: 'not json', signal: AbortSignal.timeout(10_000) });
   assert.equal(publish.status, 401);
+  const note = await fetch(origin + '/api/publish', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ kind: 'note', text: 'Hello from the feed' }), signal: AbortSignal.timeout(10_000),
+  });
+  assert.equal(note.status, 401);
 });
 
 test('signed-in SSR includes feed, Explore, permalink, fresh story, and people directory content', {

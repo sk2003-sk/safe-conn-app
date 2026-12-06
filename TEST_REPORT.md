@@ -185,3 +185,7 @@ Production migration verification confirmed `last_read_at` is nullable, `last_de
 Commit `b295880` was pushed and deployed as `dpl_YXaw1HnXa1GcTCtWMgDRnsz9SoMy`. Live `/auth/login` returned 200 and anonymous `/chat` redirected with 307; local `/auth/login` returned 200.
 
 Reliable audio/video calls remain unimplemented pending a provisioned TURN/SFU service and its project configuration.
+
+## Notes implementation
+
+Added a 24-hour, 60-character Notes feature to the server-rendered feed. The client publishes only through the authenticated `/api/publish` route; the endpoint moderates and writes with the server-only Supabase service role. The Notes table allows active reads by the owner and mutual followers, excludes both directions of blocks, and denies client insert/update. Integration coverage checks mutual-follow visibility, outsider/block/expiry behavior, and direct-write denial. Smoke coverage checks anonymous Note publication rejection and text bounds. `npm test` passed lint, optimized build, typecheck and 29 smoke cases; one signed-in SSR check was skipped without disposable credentials. The database integration suite could not start because local Supabase credentials are unavailable. Production SQL confirmed the table, RLS, policy function, service-role write grants and Realtime publication. Signed-in hosted Notes interaction remains unverified.

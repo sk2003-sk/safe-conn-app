@@ -72,6 +72,29 @@ test('authenticated clients cannot bypass server-side publishing moderation', as
   assert.equal(story.error?.code, '42501');
 });
 
+test('notes require mutual follows, expire after 24 hours, and reject direct writes', async () => {
+  const direct = await alice.client.from('notes').insert({ user_id: alice.id, text: 'Direct write bypass' });
+  assert.equal(direct.error?.code, '42501');
+
+  result(await admin.from('follows').insert([
+    { follower_id: alice.id, following_id: bob.id },
+    { follower_id: bob.id, following_id: alice.id },
+  ]));
+  const note = result(await admin.from('notes').insert({ user_id: alice.id, text: 'Coffee and a quiet morning' }).select('id').single());
+  assert.deepEqual(result(await bob.client.from('notes').select('id').eq('id', note.id)), [{ id: note.id }]);
+  assert.deepEqual(result(await outsider.client.from('notes').select('id').eq('id', note.id)), []);
+
+  result(await admin.from('notes').insert({ user_id: mallory.id, text: 'Expired note',
+    created_at: new Date(Date.now() - 25 * 60 * 60 * 1000).toISOString(),
+    expires_at: new Date(Date.now() - 60 * 60 * 1000).toISOString() }));
+  assert.deepEqual(result(await mallory.client.from('notes').select('id')), []);
+
+  result(await bob.client.from('user_blocks').insert({ blocker_id: bob.id, blocked_id: alice.id }));
+  assert.deepEqual(result(await bob.client.from('notes').select('id').eq('id', note.id)), []);
+  result(await admin.from('notes').delete().in('user_id', [alice.id, mallory.id]));
+  result(await bob.client.from('user_blocks').delete().eq('blocked_id', alice.id));
+});
+
 test('private accounts require a follow approval before posts are visible', async () => {
   result(await alice.client.from('profiles').update({ account_visibility: 'private' }).eq('id', alice.id));
   assert.equal(result(await bob.client.rpc('request_follow', { target_id_input: alice.id })), 'requested');
