@@ -108,6 +108,11 @@ Lint, TypeScript, and the production build pass. The additive `saved_collections
 - Lint, production webpack build, TypeScript, and 25 runnable HTTP smoke checks pass; one authenticated SSR smoke check is skipped without configured test credentials.
 - Vercel deployment `dpl_65Hm5p3zX7Y6zW9JR8QCJdwUTSN4` is Ready on [sma-app-3.vercel.app](https://sma-app-3.vercel.app); production login returned 200 and anonymous `/reels` redirected to sign-in with 307.
 
+## Phase 5 — Reels original sound
+
+- Added a sound toggle to Reels playback. Videos remain muted during autoplay until the viewer turns sound on; leaving the viewport still pauses playback.
+- Lint, production webpack build, TypeScript, and all 26 runnable HTTP smoke checks pass. Licensed audio-library and editing workflows remain open.
+
 ## Phase 6 — Explore trends and hashtag search
 
 - Ranked up to eight hashtags by post frequency across the latest 200 posts visible to the signed-in viewer, counting each tag once per post.

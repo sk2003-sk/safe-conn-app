@@ -78,6 +78,10 @@ The new server-rendered `/reels` page loads up to 50 video posts with the user's
 
 Vercel deployment `dpl_65Hm5p3zX7Y6zW9JR8QCJdwUTSN4` is Ready. Live login returned 200; anonymous `/reels` returned the expected 307 sign-in redirect.
 
+## Reels original-sound update
+
+Added a user-controlled sound toggle for original audio in Reels; autoplay remains muted by default. ESLint, production webpack build, TypeScript and 26 runnable smoke tests pass, with one credential-dependent SSR test skipped.
+
 ## Explore trends update
 
 The Explore page now derives popular hashtags from the latest 200 server-fetched posts visible under the viewer's Supabase RLS, supports exact topic filtering, and previews video tiles. Pure helper tests cover duplicate counting, case normalization and exact matching. Lint, webpack build, TypeScript and 26 runnable HTTP smoke checks pass; one authenticated SSR smoke check is skipped without credentials. Advanced search and ranking recommendations remain out of scope for this batch.
