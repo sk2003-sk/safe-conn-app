@@ -24,22 +24,29 @@ export default function ChatWindow({ chatId, initialChat, initialMessages, viewe
   const { closeChat } = useChatUI();
   const [chat, setChat] = useState<Chat | null>(initialChat ?? null);
   const [other, setOther] = useState<UserProfile | null>(null);
+  const [memberProfiles, setMemberProfiles] = useState<Record<string, UserProfile | null>>({});
   const [error, setError] = useState('');
 
   useEffect(() => {
     if (!userId) return;
     setError('');
     setOther(null);
+    setMemberProfiles({});
 
     const unsubscribe = listenToChat(
       chatId,
       (data) => {
         setChat(data);
         const otherId = data?.participants?.find((participant) => participant !== userId);
+        const memberIds = data?.participants?.filter((participant) => participant !== userId) ?? [];
         if (!otherId) return;
-        getUser(otherId)
-          .then(setOther)
-          .catch((profileError) => console.error('Could not load chat partner', profileError));
+        void Promise.all(memberIds.map(async (id) => [id, await getUser(id)] as const))
+          .then((entries) => {
+            const profiles = Object.fromEntries(entries);
+            setMemberProfiles(profiles);
+            setOther(profiles[otherId] ?? null);
+          })
+          .catch((profileError) => console.error('Could not load chat participants', profileError));
       },
       (snapshotError) => setError(snapshotError.message),
     );
@@ -74,10 +81,16 @@ export default function ChatWindow({ chatId, initialChat, initialMessages, viewe
     );
   }
 
-  const name = other?.name || 'Member';
+  const isGroup = chat.chatType === 'group';
+  const name = isGroup ? chat.title || 'Group chat' : other?.name || 'Member';
+  const memberNames = chat.participants
+    .filter((participant) => participant !== userId)
+    .map((participant) => memberProfiles[participant]?.name)
+    .filter(Boolean)
+    .join(', ');
 
   return (
-    <section className="chat-window" aria-label={`Chat with ${name}`}>
+    <section className="chat-window" aria-label={`${isGroup ? 'Group chat' : 'Chat with'} ${name}`}>
       <header className="chat-head">
         <button
           type="button"
@@ -90,14 +103,14 @@ export default function ChatWindow({ chatId, initialChat, initialMessages, viewe
         >
           <Icon name="arrow-left" size={18} />
         </button>
-        <Avatar name={name} size={36} src={other?.avatarUrl} />
+        <Avatar name={name} size={36} src={isGroup ? null : other?.avatarUrl} />
         <div style={{ minWidth: 0 }}>
           <div className="chat-title">
-            {other?.username ? <Link href={`/profile/${other.username}`}>@{other.username}</Link> : name}
+            {!isGroup && other?.username ? <Link href={`/profile/${other.username}`}>@{other.username}</Link> : name}
           </div>
           <div className="chat-sub">
             <Icon name="mail" size={11} />
-            {other?.name || other?.email || other?.phoneNumber || 'Verified member'}
+            {isGroup ? `${chat.participants.length} members${memberNames ? ` · ${memberNames}` : ''}` : other?.name || other?.email || other?.phoneNumber || 'Verified member'}
           </div>
         </div>
         <span className="shield-pill" title="Messages are screened by AI before they are delivered">
@@ -106,7 +119,7 @@ export default function ChatWindow({ chatId, initialChat, initialMessages, viewe
         </span>
       </header>
 
-      <MessageList key={chatId} chatId={chatId} currentUid={userId} initialMessages={initialMessages} otherName={name} otherId={chat.participants.find((id) => id !== userId)} />
+      <MessageList key={chatId} chatId={chatId} currentUid={userId} initialMessages={initialMessages} otherName={name} otherId={chat.participants.find((id) => id !== userId)} memberProfiles={memberProfiles} isGroup={isGroup} />
       <MessageInput chatId={chatId} />
     </section>
   );

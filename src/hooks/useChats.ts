@@ -8,6 +8,8 @@ import type { Chat, UserProfile } from '@/types';
 export interface ChatRow {
   chat: Chat;
   other: UserProfile | null;
+  members: UserProfile[];
+  displayName: string;
   preview: string;
   time: string;
 }
@@ -83,6 +85,13 @@ export function useChats(uid: string | undefined) {
       chats.map((chat) => {
         const otherId = (chat.participants || []).find((participant) => participant !== uid) || '';
         const other = profiles[otherId] ?? null;
+        const members = (chat.participants || [])
+          .filter((participant) => participant !== uid)
+          .map((participant) => profiles[participant])
+          .filter((profile): profile is UserProfile => Boolean(profile));
+        const displayName = chat.chatType === 'group'
+          ? chat.title || members.map((member) => member.name).join(', ') || 'Group chat'
+          : other?.username ? `@${other.username}` : other?.name || 'Member';
         const messages = chat.messages || [];
         const last = messages[messages.length - 1];
         let preview = 'No messages yet';
@@ -99,6 +108,8 @@ export function useChats(uid: string | undefined) {
         return {
           chat,
           other,
+          members,
+          displayName,
           preview,
           time: relative(last?.timestamp || chat.updatedAt || chat.createdAt),
         };

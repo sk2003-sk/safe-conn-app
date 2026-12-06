@@ -206,3 +206,13 @@ Lint, TypeScript, and the production build pass. The additive `saved_collections
 - Production verified the old raw object URL is no longer accessible (object-not-found response). Anonymous Story API access remains `401`; login remains `200`; anonymous `/stories` redirects `307`.
 - Story History loaded for the signed-in account, but a direct check of one archived video showed “Unable to play media.” The migrated rows were images; that video issue is a separate hosted verification gap.
 - Pushed as commit `7b7d239` and deployed to Vercel production as `dpl_FGT3n2JNKv1ZfcgMty3kMG7RfNzr`. Final live checks returned login `200`, anonymous `/stories` `307`, anonymous Story media `401`, and the deleted public source `400`.
+
+## Phase 7 — named group chats
+
+- Added group conversations with a title and 2–31 selected members, plus the creator. The create RPC validates membership limits, duplicates, self-adds, missing profiles and block relationships.
+- Removed direct client chat insertion. Direct and group conversations are created through SECURITY DEFINER RPCs; participant RLS protects chat and message reads. A database constraint enforces valid direct/group shapes and group-title length.
+- Added the chat rail group-creation flow, selected-member controls, group titles/member counts, and sender names/avatars for incoming group messages.
+- Applied the additive migration to production. SQL verification passed: `chat_type` and `title` columns exist, the group-create RPC exists, and the authenticated role cannot insert directly into `chats`.
+- `npm test` passed: ESLint, optimized webpack build, TypeScript, and 28 HTTP smoke tests; one signed-in SSR test was skipped because test credentials were not configured. The first run hit localhost bind restrictions, then passed with local-network access.
+- `npm run test:integration` could not start because the disposable Supabase stack was stopped; Docker is unavailable in this environment. No integration result is claimed for this batch.
+- Calls, richer delivery state and signed-in hosted group interaction remain pending.

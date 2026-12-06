@@ -16,6 +16,7 @@ const suffix = randomUUID().replaceAll('-', '').slice(0, 12);
 let alice;
 let bob;
 let outsider;
+let mallory;
 
 function result({ data, error }) {
   assert.ifError(error);
@@ -35,7 +36,7 @@ async function register(label) {
 }
 
 before(async () => {
-  [alice, bob, outsider] = await Promise.all(['alice', 'bob', 'guest'].map(register));
+  [alice, bob, outsider, mallory] = await Promise.all(['alice', 'bob', 'guest', 'mallory'].map(register));
 });
 
 after(async () => {
@@ -285,7 +286,7 @@ test('reciprocal chat starts share a thread and older clients cannot duplicate i
     .contains('participants', [alice.id, outsider.id])), [{ id: chatId }]);
   assert.equal(result(await alice.client.rpc('get_or_create_direct_chat', { other_id: outsider.id })), chatId);
   const duplicate = await outsider.client.from('chats').insert({ participants: [outsider.id, alice.id] });
-  assert.equal(duplicate.error?.code, '23505');
+  assert.equal(duplicate.error?.code, '42501');
   const anonymous = createClient(url.href, key, { auth: { persistSession: false, autoRefreshToken: false } });
   assert.ok((await anonymous.rpc('get_or_create_direct_chat', { other_id: alice.id })).error);
   assert.equal((await alice.client.rpc('get_or_create_direct_chat', { other_id: alice.id })).error?.code, '22023');
@@ -293,8 +294,8 @@ test('reciprocal chat starts share a thread and older clients cannot duplicate i
 });
 
 test('private chat membership, realtime message, and chat media', async () => {
-  const chat = result(await alice.client.from('chats').insert({ participants: [alice.id, bob.id] })
-    .select('id').single());
+  const chatId = result(await alice.client.rpc('get_or_create_direct_chat', { other_id: bob.id }));
+  const chat = { id: chatId };
   assert.equal(result(await bob.client.rpc('get_or_create_direct_chat', { other_id: alice.id })), chat.id);
   assert.deepEqual(result(await bob.client.from('chats').select('id')
     .or(`participants.eq.{${bob.id},${alice.id}},participants.eq.{${alice.id},${bob.id}}`)
@@ -304,7 +305,7 @@ test('private chat membership, realtime message, and chat media', async () => {
   });
   assert.equal(unauthorized.error?.code, '42501');
   const invalidChat = await alice.client.from('chats').insert({ participants: [alice.id, alice.id] });
-  assert.ok(invalidChat.error);
+  assert.equal(invalidChat.error?.code, '42501');
   assert.deepEqual(result(await outsider.client.from('chats').select('id').eq('id', chat.id)), []);
 
   const { session } = result(await bob.client.auth.getSession());
@@ -342,4 +343,35 @@ test('private chat membership, realtime message, and chat media', async () => {
   const blob = result(await bob.client.storage.from('chat-media').download(path));
   assert.equal(await blob.text(), 'private fixture');
   assert.ok((await outsider.client.storage.from('chat-media').download(path)).error);
+});
+
+test('group chats validate membership, keep chats private, and deliver messages to every member', async () => {
+  const chatId = result(await alice.client.rpc('create_group_chat', {
+    group_title: 'Weekend crew', member_ids: [bob.id, outsider.id],
+  }));
+  assert.ok(chatId);
+  const group = result(await alice.client.from('chats').select('id,chat_type,title,participants').eq('id', chatId).single());
+  assert.equal(group.chat_type, 'group');
+  assert.equal(group.title, 'Weekend crew');
+  assert.deepEqual([...group.participants].sort(), [alice.id, bob.id, outsider.id].sort());
+  assert.deepEqual(result(await bob.client.from('chats').select('id').eq('id', chatId)), [{ id: chatId }]);
+  assert.deepEqual(result(await outsider.client.from('chats').select('id').eq('id', chatId)), [{ id: chatId }]);
+  assert.deepEqual(result(await mallory.client.from('chats').select('id').eq('id', chatId)), []);
+
+  const tooSmall = await alice.client.rpc('create_group_chat', { group_title: 'Tiny', member_ids: [bob.id] });
+  assert.equal(tooSmall.error?.code, '22023');
+  const duplicate = await alice.client.rpc('create_group_chat', { group_title: 'Duplicates', member_ids: [bob.id, bob.id] });
+  assert.equal(duplicate.error?.code, '22023');
+  const callerIncluded = await alice.client.rpc('create_group_chat', { group_title: 'Caller twice', member_ids: [alice.id, bob.id] });
+  assert.equal(callerIncluded.error?.code, '22023');
+  const noTitle = await alice.client.rpc('create_group_chat', { group_title: '  ', member_ids: [bob.id, outsider.id] });
+  assert.equal(noTitle.error?.code, '22023');
+  assert.equal((await mallory.client.from('chats').insert({ participants: [alice.id, bob.id] })).error?.code, '42501');
+
+  result(await bob.client.from('messages').insert({ chat_id: chatId, sender_id: bob.id, content: 'Group hello' }));
+  assert.deepEqual(result(await alice.client.from('messages').select('content').eq('chat_id', chatId)), [{ content: 'Group hello' }]);
+  assert.deepEqual(result(await outsider.client.from('messages').select('content').eq('chat_id', chatId)), [{ content: 'Group hello' }]);
+  assert.deepEqual(result(await mallory.client.from('messages').select('content').eq('chat_id', chatId)), []);
+  assert.equal(result(await alice.client.from('notifications').select('id').eq('chat_id', chatId)).length, 1);
+  assert.equal(result(await outsider.client.from('notifications').select('id').eq('chat_id', chatId)).length, 1);
 });

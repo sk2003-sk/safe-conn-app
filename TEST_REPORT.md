@@ -159,3 +159,9 @@ Commit `6d5e8c4` was pushed to `codex/phase-2-direct-chat` and deployed to Verce
 Copied the two remaining legacy Story images into private `story-media` paths and updated their Story rows. After verifying there were no Post references, removed both public source objects. Production SQL checks returned zero legacy Story URLs, zero old storage objects, zero Post references, and two private replacement objects. Original and replacement MIME types and byte sizes match; the dashboard copy workflow did not expose an independent cryptographic checksum comparison. The former public URL now returns an object-not-found response. Commit `7b7d239` was deployed to production as `dpl_FGT3n2JNKv1ZfcgMty3kMG7RfNzr`. Final live checks returned login `200`, anonymous `/stories` `307`, anonymous Story media `401`, and the old public URL `400`.
 
 The signed-in Story History page loaded. A direct playback check for one archived video displayed “Unable to play media”; that hosted video issue remains open and is separate from the two migrated image records.
+
+## Named group chats
+
+`npm test` passed: ESLint, production webpack build, TypeScript and 28 HTTP smoke cases passed; one signed-in SSR case was skipped because local test credentials were not configured. `npm run test:integration` could not start: the configured disposable Supabase stack was stopped and Docker was unavailable. Group-specific integration cases are present for RPC validation, participant privacy, message visibility and notification delivery, but remain unexecuted in this environment.
+
+Production SQL verification returned `true` for both group schema columns, the `create_group_chat` RPC, and denial of direct authenticated chat inserts. No live group was created in production. Browser interaction with a signed-in group chat remains unverified.

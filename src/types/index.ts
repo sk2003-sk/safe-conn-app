@@ -40,6 +40,8 @@ export interface ChatMessage {
 export interface Chat {
   id: string;
   participants: string[];
+  chatType?: 'direct' | 'group';
+  title?: string | null;
   createdAt: string;
   updatedAt?: string;
   messages?: ChatMessage[];

@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useAuthStore } from '@/store/useAuthStore';
 import { useChatUI } from '@/contexts/ChatContext';
 import { useChats } from '@/hooks/useChats';
-import { createChat } from '@/lib/chatService';
+import { createChat, createGroupChat } from '@/lib/chatService';
 import { searchUsers } from '@/lib/userService';
 import { toast } from '@/store/useToast';
 import type { UserProfile } from '@/types';
@@ -25,6 +25,9 @@ export function ChatRail() {
   const [results, setResults] = useState<UserProfile[]>([]);
   const [searching, setSearching] = useState(false);
   const [creating, setCreating] = useState(false);
+  const [groupMode, setGroupMode] = useState(false);
+  const [groupTitle, setGroupTitle] = useState('');
+  const [selectedMembers, setSelectedMembers] = useState<UserProfile[]>([]);
 
   useEffect(() => {
     if (!user) return;
@@ -72,6 +75,31 @@ export function ChatRail() {
     }
   };
 
+  const toggleMember = (profile: UserProfile) => {
+    setSelectedMembers((current) => current.some((member) => member.uid === profile.uid)
+      ? current.filter((member) => member.uid !== profile.uid)
+      : [...current, profile]);
+  };
+
+  const startGroup = async () => {
+    if (!user || creating) return;
+    setCreating(true);
+    try {
+      const chatId = await createGroupChat(groupTitle, selectedMembers.map((member) => member.uid));
+      openChat(chatId);
+      setTerm('');
+      setResults([]);
+      setGroupMode(false);
+      setGroupTitle('');
+      setSelectedMembers([]);
+      router.push(`/chat/${chatId}`);
+    } catch (chatError) {
+      toast.error(chatError instanceof Error ? chatError.message : 'Could not create that group.');
+    } finally {
+      setCreating(false);
+    }
+  };
+
   return (
     <div className="rail">
       <div className="rail-search">
@@ -86,6 +114,31 @@ export function ChatRail() {
         />
       </div>
 
+      <button className="rail-group-toggle" type="button" onClick={() => {
+        setGroupMode((value) => !value);
+        setSelectedMembers([]);
+        setGroupTitle('');
+      }}>
+        {groupMode ? 'Cancel group' : '＋ New group chat'}
+      </button>
+
+      {groupMode ? (
+        <div className="rail-group-create">
+          <input aria-label="Group name" maxLength={60} placeholder="Group name" value={groupTitle}
+            onChange={(event) => setGroupTitle(event.target.value)} />
+          <p>Select at least 2 people. You will be included automatically.</p>
+          {selectedMembers.length ? <div className="rail-group-selected">{selectedMembers.map((member) => (
+            <button type="button" key={member.uid} onClick={() => toggleMember(member)} aria-label={`Remove ${member.name}`}>
+              {member.name} ×
+            </button>
+          ))}</div> : null}
+          <button type="button" className="rail-group-submit" onClick={startGroup}
+            disabled={creating || !groupTitle.trim() || selectedMembers.length < 2}>
+            {creating ? 'Creating…' : `Create group${selectedMembers.length ? ` (${selectedMembers.length + 1})` : ''}`}
+          </button>
+        </div>
+      ) : null}
+
       {searching ? (
         <div className="rail-empty" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
           <span className="spinner dark" /> Searching…
@@ -99,13 +152,13 @@ export function ChatRail() {
               key={profile.uid}
               type="button"
               className="rail-result"
-              onClick={() => startChat(profile)}
+              onClick={() => groupMode ? toggleMember(profile) : startChat(profile)}
               disabled={creating}
             >
               <Avatar name={profile.name} size={28} src={profile.avatarUrl} />
               <span style={{ minWidth: 0 }}>
                 <span className="rail-result-name" style={{ display: 'block' }}>
-                  {profile.username ? `@${profile.username}` : profile.name}
+                  {groupMode && selectedMembers.some((member) => member.uid === profile.uid) ? '✓ ' : ''}{profile.username ? `@${profile.username}` : profile.name}
                 </span>
                 <span className="rail-result-sub">{profile.name}</span>
               </span>
@@ -130,7 +183,7 @@ export function ChatRail() {
         ) : rows.length === 0 ? (
           <div className="rail-empty">No conversations yet. Search for a person above.</div>
         ) : (
-          rows.map(({ chat, other, preview, time }) => (
+          rows.map(({ chat, other, displayName, preview, time }) => (
             <button
               key={chat.id}
               type="button"
@@ -140,11 +193,11 @@ export function ChatRail() {
                 router.push(`/chat/${chat.id}`);
               }}
             >
-              <Avatar name={other?.name || 'Member'} size={34} src={other?.avatarUrl} />
+              <Avatar name={chat.chatType === 'group' ? chat.title || 'Group' : other?.name || 'Member'} size={34} src={chat.chatType === 'group' ? null : other?.avatarUrl} />
               <span className="rail-item-body">
                 <span className="rail-item-top">
                   <span className="rail-item-name">
-                    {other?.username ? `@${other.username}` : other?.name || 'Member'}
+                    {displayName}
                   </span>
                   <span className="rail-item-time">{time}{unreadChatIds.has(chat.id) ? <UnreadDot /> : null}</span>
                 </span>

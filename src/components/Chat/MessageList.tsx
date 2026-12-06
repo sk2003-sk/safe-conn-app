@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, Fragment } from 'react';
 import { useUnreadActivity } from '@/contexts/UnreadActivityContext';
 import { listenToMessages, messageText } from '@/lib/chatService';
 import { clockTime } from '@/lib/storage';
-import type { ChatMessage } from '@/types';
+import type { ChatMessage, UserProfile } from '@/types';
 import { Avatar } from '@/components/ui/Avatar';
 import { Icon } from '@/components/ui/Icon';
 import { storyReplyBody } from '@/lib/storyTimeline.mjs';
@@ -28,12 +28,16 @@ export default function MessageList({
   currentUid,
   otherName,
   otherId,
+  memberProfiles = {},
+  isGroup = false,
   initialMessages,
 }: {
   chatId: string;
   currentUid: string;
   otherName: string;
   otherId?: string;
+  memberProfiles?: Record<string, UserProfile | null>;
+  isGroup?: boolean;
   initialMessages?: ChatMessage[] | null;
 }) {
   const { markRead } = useUnreadActivity();
@@ -103,13 +107,15 @@ export default function MessageList({
           const storyId = message.aiResponse?.storyId;
           const { text, isStoryReply } = storyReplyBody(messageText(message), storyId);
           const safe = Boolean(message.aiResponse);
+          const sender = memberProfiles[message.senderId];
 
           return (
             <Fragment key={`${message.timestamp}-${index}`}>
               {showDay ? <div className="day-divider" suppressHydrationWarning>{label(message.timestamp)}</div> : null}
               <div className={`msg-row${own ? ' own' : ''}`}>
-                {!own ? <Avatar name={otherName} size={26} /> : null}
+                {!own ? <Avatar name={sender?.name || otherName} size={26} src={sender?.avatarUrl} /> : null}
                 <div className="bubble">
+                  {isGroup && !own ? <div className="msg-sender">{sender?.username ? `@${sender.username}` : sender?.name || 'Member'}</div> : null}
                   {message.fileUrl ? (
                     <div className="bubble-media">
                       <PrivateMediaPreview path={message.fileUrl} kind={message.fileType} />

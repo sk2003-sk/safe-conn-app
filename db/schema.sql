@@ -156,6 +156,8 @@ create index if not exists stories_created_idx on public.stories (created_at des
 create table if not exists public.chats (
   id uuid primary key default gen_random_uuid(),
   participants uuid[] not null,
+  chat_type text not null default 'direct',
+  title text,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
@@ -163,40 +165,19 @@ create table if not exists public.chats (
 create index if not exists chats_participants_idx
   on public.chats using gin (participants);
 
-do $$
-begin
-  if not exists (
-    select 1
-    from pg_constraint
-    where conrelid = 'public.chats'::regclass
-      and conname = 'chats_one_to_one_check'
-  ) then
-    alter table public.chats
-      add constraint chats_one_to_one_check
-      check (
-        cardinality(participants) = 2
-        and participants[1] is not null
-        and participants[2] is not null
-        and participants[1] <> participants[2]
-      ) not valid;
-  end if;
-end
-$$;
-
-do $$
-begin
-  if not exists (
-    select 1
-    from public.chats
-    where cardinality(participants) <> 2
-       or participants[1] is null
-       or participants[2] is null
-       or participants[1] = participants[2]
-  ) then
-    alter table public.chats validate constraint chats_one_to_one_check;
-  end if;
-end
-$$;
+alter table public.chats add column if not exists chat_type text not null default 'direct';
+alter table public.chats add column if not exists title text;
+alter table public.chats drop constraint if exists chats_one_to_one_check;
+alter table public.chats drop constraint if exists chats_shape_check;
+alter table public.chats add constraint chats_shape_check check (
+  cardinality(participants) between 2 and 32
+  and array_position(participants, null::uuid) is null
+  and (
+    (chat_type = 'direct' and cardinality(participants) = 2 and title is null)
+    or (chat_type = 'group' and cardinality(participants) between 3 and 32
+        and title is not null and char_length(btrim(title)) between 1 and 60)
+  )
+);
 
 create table if not exists public.messages (
   id uuid primary key default gen_random_uuid(),
@@ -317,11 +298,12 @@ as $$
   select exists (
     select 1 from public.chats
     where id = cid
-      and cardinality(participants) = 2
-      and participants[1] is not null
-      and participants[2] is not null
-      and participants[1] <> participants[2]
       and auth.uid() = any (participants)
+      and (
+        (chat_type = 'direct' and cardinality(participants) = 2)
+        or (chat_type = 'group' and cardinality(participants) between 3 and 32
+            and title is not null and char_length(btrim(title)) between 1 and 60)
+      )
   );
 $$;
 
@@ -917,33 +899,14 @@ create policy "stories delete own" on public.stories
 
 drop policy if exists "chats read participant" on public.chats;
 create policy "chats read participant" on public.chats
-  for select to authenticated using (
-    cardinality(participants) = 2
-    and participants[1] is not null
-    and participants[2] is not null
-    and participants[1] <> participants[2]
-    and auth.uid() = any (participants)
-  );
+  for select to authenticated using (public.is_chat_participant(id));
 
 drop policy if exists "chats insert participant" on public.chats;
-create policy "chats insert participant" on public.chats
-  for insert to authenticated with check (
-    cardinality(participants) = 2
-    and participants[1] is not null
-    and participants[2] is not null
-    and participants[1] <> participants[2]
-    and auth.uid() = any (participants)
-  );
 
 drop policy if exists "chats update participant" on public.chats;
 create policy "chats update participant" on public.chats
-  for update to authenticated using (
-    cardinality(participants) = 2
-    and participants[1] is not null
-    and participants[2] is not null
-    and participants[1] <> participants[2]
-    and auth.uid() = any (participants)
-  );
+  for update to authenticated using (public.is_chat_participant(id))
+  with check (public.is_chat_participant(id));
 
 drop policy if exists "messages read participant" on public.messages;
 create policy "messages read participant" on public.messages
@@ -987,13 +950,15 @@ to authenticated;
 grant select, delete on public.notifications to authenticated;
 revoke insert, update on public.notifications from authenticated;
 
-grant select, insert on public.chats to authenticated;
+grant select on public.chats to authenticated;
+revoke insert on public.chats from anon, authenticated;
 revoke update on public.chats from authenticated;
 grant update (updated_at) on public.chats to authenticated;
 
 create or replace function public.get_or_create_direct_chat(other_id uuid)
 returns uuid
 language plpgsql
+security definer
 set search_path = ''
 as $$
 declare
@@ -1015,12 +980,13 @@ begin
   perform pg_advisory_xact_lock(hashtextextended('direct-chat:' || pair::text, 0));
   select id into chat_id
   from public.chats
-  where participants @> pair and cardinality(participants) = 2
+  where chat_type = 'direct' and participants @> pair and cardinality(participants) = 2
   order by created_at, id
   limit 1;
 
   if chat_id is null then
-    insert into public.chats (participants) values (pair) returning id into chat_id;
+    insert into public.chats (participants, chat_type, title)
+    values (pair, 'direct', null) returning id into chat_id;
   end if;
   return chat_id;
 end;
@@ -1028,6 +994,64 @@ $$;
 
 revoke all on function public.get_or_create_direct_chat(uuid) from public;
 grant execute on function public.get_or_create_direct_chat(uuid) to authenticated;
+
+create or replace function public.create_group_chat(group_title text, member_ids uuid[])
+returns uuid
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  caller_id uuid := auth.uid();
+  all_members uuid[];
+  distinct_count integer;
+  profile_count integer;
+  chat_id uuid;
+  normalized_title text := pg_catalog.btrim(coalesce(group_title, ''));
+begin
+  if caller_id is null then
+    raise insufficient_privilege using message = 'Sign in to create a group chat.';
+  end if;
+  if normalized_title = '' or pg_catalog.char_length(normalized_title) > 60 then
+    raise invalid_parameter_value using message = 'Group names must be between 1 and 60 characters.';
+  end if;
+  if member_ids is null or pg_catalog.cardinality(member_ids) < 2 or pg_catalog.cardinality(member_ids) > 31
+    or pg_catalog.array_position(member_ids, null::uuid) is not null then
+    raise invalid_parameter_value using message = 'Choose between 2 and 31 other members.';
+  end if;
+  if caller_id = any(member_ids) then
+    raise invalid_parameter_value using message = 'You are already included in the group.';
+  end if;
+
+  select count(distinct member_id)::integer into distinct_count
+    from pg_catalog.unnest(member_ids) as selected(member_id);
+  if distinct_count <> pg_catalog.cardinality(member_ids) then
+    raise invalid_parameter_value using message = 'Choose each member only once.';
+  end if;
+  select count(*)::integer into profile_count
+    from public.profiles where id = any(member_ids);
+  if profile_count <> pg_catalog.cardinality(member_ids) then
+    raise foreign_key_violation using message = 'One or more selected members no longer exist.';
+  end if;
+
+  select pg_catalog.array_agg(member_id order by member_id) into all_members
+    from pg_catalog.unnest(member_ids || array[caller_id]) as selected(member_id);
+  if exists (
+    select 1 from public.user_blocks b
+    where b.blocker_id = any(all_members) and b.blocked_id = any(all_members)
+  ) then
+    raise insufficient_privilege using message = 'A selected member cannot be added to this group.';
+  end if;
+
+  insert into public.chats (participants, chat_type, title)
+  values (all_members, 'group', normalized_title)
+  returning id into chat_id;
+  return chat_id;
+end;
+$$;
+
+revoke all on function public.create_group_chat(text, uuid[]) from public;
+grant execute on function public.create_group_chat(text, uuid[]) to authenticated;
 
 -- Older clients can still insert a first conversation directly.
 create or replace function public.prevent_duplicate_direct_chat()

@@ -5,6 +5,8 @@ import type { Chat, ChatMessage, SafetyCheck } from '@/types';
 interface ChatRow {
   id: string;
   participants: string[];
+  chat_type?: 'direct' | 'group';
+  title?: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -13,6 +15,8 @@ function mapChat(row: ChatRow, messages?: ChatMessage[]): Chat {
   return {
     id: row.id,
     participants: row.participants,
+    chatType: row.chat_type ?? 'direct',
+    title: row.title ?? null,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
     messages,
@@ -129,38 +133,28 @@ export async function createChat(userA: string, userB: string) {
   if (!userA || !userB) throw new Error('Both participants are required.');
   if (userA === userB) throw new Error('You cannot start a chat with yourself.');
 
-  const { data: chatId, error: rpcError } = await supabase.rpc('get_or_create_direct_chat', {
+  const { data: chatId, error } = await supabase.rpc('get_or_create_direct_chat', {
     other_id: userB,
   });
-  if (!rpcError) return chatId as string;
-  if (rpcError.code !== 'PGRST202' && rpcError.code !== '42883') {
-    throw new Error(rpcError.message);
-  }
-
-  // Keep clients working while a deployment is waiting for the database migration.
-  const existingChat = () => supabase
-    .from('chats')
-    .select('id')
-    .or(`participants.eq.{${userA},${userB}},participants.eq.{${userB},${userA}}`)
-    .order('created_at')
-    .order('id')
-    .limit(1)
-    .maybeSingle();
-  const { data: existing, error: lookupError } = await existingChat();
-  if (lookupError) throw new Error(lookupError.message);
-  if (existing) return existing.id as string;
-
-  const { data: created, error } = await supabase
-    .from('chats')
-    .insert({ participants: [userA, userB] })
-    .select('id')
-    .single();
-  if (error?.code === '23505') {
-    const { data: concurrentChat } = await existingChat();
-    if (concurrentChat) return concurrentChat.id as string;
-  }
   if (error) throw new Error(error.message);
-  return (created as { id: string }).id;
+  return chatId as string;
+}
+
+export async function createGroupChat(title: string, memberIds: string[]) {
+  const normalizedTitle = title.trim();
+  const uniqueMembers = [...new Set(memberIds)];
+  if (normalizedTitle.length < 1 || normalizedTitle.length > 60) {
+    throw new Error('Group names must be between 1 and 60 characters.');
+  }
+  if (uniqueMembers.length < 2 || uniqueMembers.length > 31) {
+    throw new Error('Choose between 2 and 31 other members.');
+  }
+  const { data, error } = await supabase.rpc('create_group_chat', {
+    group_title: normalizedTitle,
+    member_ids: uniqueMembers,
+  });
+  if (error) throw new Error(error.message);
+  return data as string;
 }
 
 export async function sendMessage(
