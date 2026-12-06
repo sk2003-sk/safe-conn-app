@@ -181,3 +181,5 @@ Commit `e7b9dff` was pushed to `codex/phase-2-direct-chat` and deployed as `dpl_
 `npm test` passed: lint, production webpack build, TypeScript and 28 HTTP smoke cases passed; one signed-in SSR case was skipped because test credentials were unavailable. The new database integration assertions validate recipient delivery/read tracking, future timestamp clamping, outsider denial and direct-write denial. They could not execute because Docker and the disposable Supabase stack were unavailable.
 
 Production migration verification confirmed `last_read_at` is nullable, `last_delivered_at` exists, authenticated members can execute `mark_chat_delivered`, and authenticated users cannot insert receipt rows directly. No production messages or read markers were created for the verification.
+
+Commit `b295880` was pushed and deployed as `dpl_YXaw1HnXa1GcTCtWMgDRnsz9SoMy`. Live `/auth/login` returned 200 and anonymous `/chat` redirected with 307; local `/auth/login` returned 200.
