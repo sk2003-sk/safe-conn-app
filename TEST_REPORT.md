@@ -81,3 +81,5 @@ Vercel deployment `dpl_65Hm5p3zX7Y6zW9JR8QCJdwUTSN4` is Ready. Live login return
 ## Explore trends update
 
 The Explore page now derives popular hashtags from the latest 200 server-fetched posts visible under the viewer's Supabase RLS, supports exact topic filtering, and previews video tiles. Pure helper tests cover duplicate counting, case normalization and exact matching. Lint, webpack build, TypeScript and 26 runnable HTTP smoke checks pass; one authenticated SSR smoke check is skipped without credentials. Advanced search and ranking recommendations remain out of scope for this batch.
+
+Vercel deployment `dpl_CQLXNPXSi9tb8smyuzSaE2ftHPVt` is Ready. Live login returned 200; anonymous `/explore` returned the expected 307 sign-in redirect.

@@ -114,3 +114,4 @@ Lint, TypeScript, and the production build pass. The additive `saved_collections
 - Added exact hashtag filtering to Explore search, retained the existing debounced people search, and added video thumbnails to the discovery grid.
 - Pure tests cover case normalization, duplicate tags within a post, and exact matching. Lint, production webpack build, TypeScript, and 26 runnable HTTP smoke checks pass; one credential-dependent SSR check remains skipped.
 - Advanced search controls and recommendation ranking remain open.
+- Vercel deployment `dpl_CQLXNPXSi9tb8smyuzSaE2ftHPVt` is Ready on [sma-app-3.vercel.app](https://sma-app-3.vercel.app); live login returned 200 and anonymous `/explore` redirected to sign-in with 307.
