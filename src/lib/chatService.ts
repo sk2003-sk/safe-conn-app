@@ -11,6 +11,11 @@ interface ChatRow {
   updated_at: string;
 }
 
+export interface ChatReadState {
+  user_id: string;
+  last_read_at: string;
+}
+
 function mapChat(row: ChatRow, messages?: ChatMessage[]): Chat {
   return {
     id: row.id,
@@ -127,6 +132,46 @@ export async function getChat(chatId: string) {
   const { data, error } = await supabase.from('chats').select('*').eq('id', chatId).maybeSingle();
   if (error) throw new Error(error.message);
   return data ? mapChat(data as ChatRow) : null;
+}
+
+export async function markChatRead(chatId: string, through: string) {
+  const { error } = await supabase.rpc('mark_chat_read', {
+    target_chat_id: chatId,
+    read_through: through,
+  });
+  if (error) throw new Error(error.message);
+}
+
+export function listenToChatReadStates(
+  chatId: string,
+  onData: (states: ChatReadState[]) => void,
+  onError?: (error: Error) => void,
+) {
+  let active = true;
+  const load = async () => {
+    const { data, error } = await supabase
+      .from('chat_read_states')
+      .select('user_id,last_read_at')
+      .eq('chat_id', chatId);
+    if (!active) return;
+    if (error) {
+      onError?.(new Error(error.message));
+      return;
+    }
+    onData((data ?? []) as ChatReadState[]);
+  };
+
+  void load();
+  const channel = uniqueChannel('chat-read')
+    .on('postgres_changes', {
+      event: '*', schema: 'public', table: 'chat_read_states', filter: `chat_id=eq.${chatId}`,
+    }, load)
+    .subscribe((status) => { if (status === 'SUBSCRIBED') void load(); });
+
+  return () => {
+    active = false;
+    void supabase.removeChannel(channel);
+  };
 }
 
 export async function createChat(userA: string, userB: string) {

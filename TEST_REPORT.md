@@ -167,3 +167,9 @@ The signed-in Story History page loaded. A direct playback check for one archive
 Production SQL verification returned `true` for both group schema columns, the `create_group_chat` RPC, and denial of direct authenticated chat inserts. No live group was created in production. Browser interaction with a signed-in group chat remains unverified.
 
 Production deployment `dpl_WAtgmtfikvd2WMuR6oaoy7j5VxcX` is Ready. Live `/auth/login` returned 200, anonymous `/chat` redirected with 307, and the updated group-chat sign-in message was present in the response.
+
+## Persistent chat read receipts
+
+`npm test` passed: lint, production webpack build, TypeScript and 28 HTTP smoke cases passed; one signed-in SSR case was skipped without test credentials. The Supabase integration suite could not run because the local stack and Docker were unavailable. New database assertions cover advancing a member's receipt, visibility to other participants, outsider rejection and direct-write denial.
+
+Production SQL checks all passed: `chat_read_states` and `mark_chat_read` exist; authenticated participants can read receipt rows but cannot insert directly; and Realtime publication is enabled. The RPC clamps the read timestamp to the latest incoming message. No production messages were created for verification.

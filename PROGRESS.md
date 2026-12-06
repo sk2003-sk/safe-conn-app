@@ -216,4 +216,12 @@ Lint, TypeScript, and the production build pass. The additive `saved_collections
 - `npm test` passed: ESLint, optimized webpack build, TypeScript, and 28 HTTP smoke tests; one signed-in SSR test was skipped because test credentials were not configured. The first run hit localhost bind restrictions, then passed with local-network access.
 - `npm run test:integration` could not start because the disposable Supabase stack was stopped; Docker is unavailable in this environment. No integration result is claimed for this batch.
 - Pushed implementation commit `907fe19` and sign-in-copy fix `12665c1` to `codex/phase-2-direct-chat`. Production deployment `dpl_WAtgmtfikvd2WMuR6oaoy7j5VxcX` is Ready at [sma-app-3.vercel.app](https://sma-app-3.vercel.app); live login returned 200, anonymous chat returned 307, and the rendered login page shows the group-chat copy. Local `/auth/login` returned 200 at `http://localhost:3000`.
-- Calls, richer delivery state and signed-in hosted group interaction remain pending.
+- Calls, delivery acknowledgements and signed-in hosted messaging interaction remain pending.
+
+## Phase 7 — persistent read receipts
+
+- Added the private `chat_read_states` table and `mark_chat_read` SECURITY DEFINER RPC. Each member can advance their own read-through marker only while they belong to the chat; supplied timestamps are capped at the latest incoming message.
+- Receipt rows are readable only to chat participants. Authenticated clients cannot insert or update them directly; Supabase Realtime publishes changes to other members.
+- The chat view syncs read progress on visible/focused conversation updates and displays who saw the latest message. Read markers persist across devices.
+- Production migration succeeded. SQL checks confirmed the table and RPC exist, participants have SELECT, direct INSERT is denied, and the table is in `supabase_realtime`.
+- `npm test` passed: lint, production build, typecheck and 28 HTTP smoke cases; one authenticated SSR case was skipped without credentials. Database integration assertions were added for member-only receipts and direct-write denial but could not run because Docker/local Supabase was unavailable.

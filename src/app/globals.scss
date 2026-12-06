@@ -967,6 +967,13 @@ select.input option {
   color: var(--ok);
 }
 
+.msg-seen {
+  margin-left: 3px;
+  color: var(--accent-text);
+  font-size: 10px;
+  font-weight: 600;
+}
+
 .composer-wrap {
   padding: 10px 16px calc(14px + env(safe-area-inset-bottom));
   background: linear-gradient(to top, var(--bg) 55%, transparent);

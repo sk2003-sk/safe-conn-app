@@ -192,6 +192,14 @@ create table if not exists public.messages (
 
 create index if not exists messages_chat_idx on public.messages (chat_id, created_at);
 
+create table if not exists public.chat_read_states (
+  chat_id uuid not null references public.chats (id) on delete cascade,
+  user_id uuid not null references public.profiles (id) on delete cascade,
+  last_read_at timestamptz not null,
+  updated_at timestamptz not null default now(),
+  primary key (chat_id, user_id)
+);
+
 create table if not exists public.notifications (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null references public.profiles (id) on delete cascade,
@@ -714,6 +722,7 @@ alter table public.story_highlights enable row level security;
 alter table public.story_poll_votes enable row level security;
 alter table public.chats enable row level security;
 alter table public.messages enable row level security;
+alter table public.chat_read_states enable row level security;
 alter table public.notifications enable row level security;
 
 drop policy if exists "profiles read" on public.profiles;
@@ -917,6 +926,10 @@ create policy "messages insert own" on public.messages
   for insert to authenticated
   with check (auth.uid() = sender_id and public.is_chat_participant(chat_id));
 
+drop policy if exists "chat read states read participant" on public.chat_read_states;
+create policy "chat read states read participant" on public.chat_read_states
+  for select to authenticated using (public.is_chat_participant(chat_id));
+
 drop policy if exists "notifications read own" on public.notifications;
 create policy "notifications read own" on public.notifications
   for select to authenticated using (auth.uid() = user_id);
@@ -954,6 +967,8 @@ grant select on public.chats to authenticated;
 revoke insert on public.chats from anon, authenticated;
 revoke update on public.chats from authenticated;
 grant update (updated_at) on public.chats to authenticated;
+revoke all on public.chat_read_states from anon, authenticated;
+grant select on public.chat_read_states to authenticated;
 
 create or replace function public.get_or_create_direct_chat(other_id uuid)
 returns uuid
@@ -1053,7 +1068,43 @@ $$;
 revoke all on function public.create_group_chat(text, uuid[]) from public;
 grant execute on function public.create_group_chat(text, uuid[]) to authenticated;
 
--- Older clients can still insert a first conversation directly.
+create or replace function public.mark_chat_read(target_chat_id uuid, read_through timestamptz)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  caller_id uuid := auth.uid();
+  latest_incoming timestamptz;
+  safe_read_through timestamptz;
+begin
+  if caller_id is null then
+    raise insufficient_privilege using message = 'Sign in to update read status.';
+  end if;
+  if not public.is_chat_participant(target_chat_id) then
+    raise insufficient_privilege using message = 'You are not a member of this chat.';
+  end if;
+
+  select max(m.created_at) into latest_incoming
+  from public.messages m
+  where m.chat_id = target_chat_id and m.sender_id <> caller_id;
+  if latest_incoming is null or read_through is null then return; end if;
+  safe_read_through := least(read_through, latest_incoming);
+
+  insert into public.chat_read_states (chat_id, user_id, last_read_at)
+  values (target_chat_id, caller_id, safe_read_through)
+  on conflict (chat_id, user_id) do update
+    set last_read_at = greatest(public.chat_read_states.last_read_at, excluded.last_read_at),
+        updated_at = now()
+    where public.chat_read_states.last_read_at < excluded.last_read_at;
+end;
+$$;
+
+revoke all on function public.mark_chat_read(uuid, timestamptz) from public;
+grant execute on function public.mark_chat_read(uuid, timestamptz) to authenticated;
+
+-- Preserve duplicate protection for privileged inserts; client roles use the RPC only.
 create or replace function public.prevent_duplicate_direct_chat()
 returns trigger
 language plpgsql
@@ -1122,6 +1173,10 @@ exception when duplicate_object then null; end $$;
 
 do $$ begin
   alter publication supabase_realtime add table public.messages;
+exception when duplicate_object then null; end $$;
+
+do $$ begin
+  alter publication supabase_realtime add table public.chat_read_states;
 exception when duplicate_object then null; end $$;
 
 do $$ begin

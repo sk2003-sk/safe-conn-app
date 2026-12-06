@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, Fragment } from 'react';
 import { useUnreadActivity } from '@/contexts/UnreadActivityContext';
-import { listenToMessages, messageText } from '@/lib/chatService';
+import { listenToChatReadStates, listenToMessages, markChatRead, messageText, type ChatReadState } from '@/lib/chatService';
 import { clockTime } from '@/lib/storage';
 import type { ChatMessage, UserProfile } from '@/types';
 import { Avatar } from '@/components/ui/Avatar';
@@ -43,6 +43,7 @@ export default function MessageList({
   const { markRead } = useUnreadActivity();
   const [messages, setMessages] = useState<ChatMessage[]>(initialMessages ?? []);
   const [error, setError] = useState('');
+  const [readStates, setReadStates] = useState<ChatReadState[]>([]);
   const [hasMounted, setHasMounted] = useState(false);
   useEffect(() => { setHasMounted(true); }, []);
   const endRef = useRef<HTMLDivElement | null>(null);
@@ -58,6 +59,12 @@ export default function MessageList({
     return () => unsubscribe();
   }, [chatId, initialMessages]);
 
+  useEffect(() => listenToChatReadStates(
+    chatId,
+    setReadStates,
+    (readError) => console.error('Could not load chat read receipts', readError),
+  ), [chatId]);
+
   useEffect(() => {
     if (!endRef.current) return;
     const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
@@ -68,7 +75,12 @@ export default function MessageList({
   useEffect(() => {
     if (!latestIncoming) return;
     const read = () => {
-      if (document.visibilityState === 'visible') markRead({ chatId, through: latestIncoming });
+      if (document.visibilityState === 'visible') {
+        markRead({ chatId, through: latestIncoming });
+        void markChatRead(chatId, latestIncoming).catch((readError) => {
+          console.error('Could not sync chat read status', readError);
+        });
+      }
     };
     read();
     document.addEventListener('visibilitychange', read);
@@ -78,6 +90,8 @@ export default function MessageList({
       window.removeEventListener('focus', read);
     };
   }, [chatId, latestIncoming, markRead]);
+
+  const latestOwnMessageIndex = messages.findLastIndex((message) => message.senderId === currentUid);
 
   return (
     <div className="messages">
@@ -108,6 +122,9 @@ export default function MessageList({
           const { text, isStoryReply } = storyReplyBody(messageText(message), storyId);
           const safe = Boolean(message.aiResponse);
           const sender = memberProfiles[message.senderId];
+          const readers = own && index === latestOwnMessageIndex
+            ? readStates.filter((state) => state.user_id !== currentUid && state.last_read_at >= message.timestamp)
+            : [];
 
           return (
             <Fragment key={`${message.timestamp}-${index}`}>
@@ -126,6 +143,15 @@ export default function MessageList({
                   <div className={`msg-meta${safe ? ' safe' : ''}`}>
                     {safe ? <Icon name="shield" size={10} /> : null}
                     <span suppressHydrationWarning>{clockTime(message.timestamp)}</span>
+                    {readers.length ? (
+                      <span className="msg-seen" aria-label={`Seen by ${readers.length} ${readers.length === 1 ? 'member' : 'members'}`}>
+                        {readers.length === 1
+                          ? `Seen by ${memberProfiles[readers[0].user_id]?.username
+                            ? `@${memberProfiles[readers[0].user_id]?.username}`
+                            : memberProfiles[readers[0].user_id]?.name || 'member'}`
+                          : `Seen by ${readers.length}`}
+                      </span>
+                    ) : null}
                   </div>
                 </div>
               </div>
