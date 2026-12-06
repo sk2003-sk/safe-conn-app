@@ -9,6 +9,7 @@ import { relativeTime } from '@/lib/storage';
 import { toast } from '@/store/useToast';
 import { Avatar } from '@/components/ui/Avatar';
 import { Icon } from '@/components/ui/Icon';
+import StoryPoll from './StoryPoll';
 
 export default function StoryViewer({
   stories,
@@ -30,10 +31,12 @@ export default function StoryViewer({
   const [reply, setReply] = useState('');
   const [sending, setSending] = useState(false);
   const [replyError, setReplyError] = useState('');
+  const [pollInteractingStoryId, setPollInteractingStoryId] = useState<string | null>(null);
+  const pollInteracting = pollInteractingStoryId === story?.id;
 
   useEffect(() => {
     if (!story) return;
-    const timer = replyOpen || story.fileType === 'video' ? undefined : setTimeout(() => {
+    const timer = replyOpen || pollInteracting || story.fileType === 'video' ? undefined : setTimeout(() => {
       if (index + 1 >= stories.length) onClose();
       else onIndex(index + 1);
     }, 6000);
@@ -54,7 +57,7 @@ export default function StoryViewer({
       clearTimeout(timer);
       window.removeEventListener('keydown', onKey);
     };
-  }, [index, stories.length, story, onClose, onIndex, replyOpen, sending]);
+  }, [index, stories.length, story, onClose, onIndex, replyOpen, sending, pollInteracting]);
 
   if (!story) return null;
 
@@ -152,7 +155,10 @@ export default function StoryViewer({
           ) : (
             <img key={story.id} className="story-stage-media" src={story.fileUrl} alt="Story" onLoad={() => onViewed(story)} />
           )}
-          {story.stickers?.map((sticker, stickerIndex) => (
+          {story.stickers?.map((sticker, stickerIndex) => sticker.type === 'poll' ? (
+            <StoryPoll key={`${story.id}-poll-${stickerIndex}`} storyId={story.id} stickerIndex={stickerIndex}
+              sticker={sticker} isOwner={story.userId === viewerId} onInteract={() => setPollInteractingStoryId(story.id)} />
+          ) : (
             <span key={`${story.id}-sticker-${stickerIndex}`} className="story-text-sticker story-viewer-sticker"
               style={{ left: `${sticker.x}%`, top: `${sticker.y}%` }}>{sticker.text}</span>
           ))}

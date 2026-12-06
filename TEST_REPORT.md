@@ -110,4 +110,10 @@ ESLint, production webpack build, TypeScript, and 27 runnable smoke checks passe
 
 The production Supabase migration was applied and verified: `stories.stickers` is JSONB, non-null, and defaults to `[]`. This is an additive metadata change; existing Story rows are retained. Deployment `dpl_BUS4Pj9L8ZTMYBZENQ2YrqwUmpM8` is Ready; production login returned 200 and anonymous `/stories` correctly redirected to sign-in with 307.
 
+## Story poll stickers
+
+ESLint, production webpack build, TypeScript, and all 27 runnable smoke checks pass; the signed-in SSR check is skipped without credentials. Local Supabase integration passes 12 cases with one SMTP-dependent password-recovery skip. Added assertions verify poll vote creation and replacement, owner vote rejection, audience isolation, invalid sticker-index rejection, aggregate counts and direct-table write denial.
+
+Production schema and RPC deployment is verified in Supabase: the vote table exists and both RPC functions are installed as `SECURITY DEFINER`. The RPC validates a visible, unexpired Story and a real poll sticker before accepting a vote; results return counts and the caller's own choice. The application code deployment is pending for this batch.
+
 Vercel deployment `dpl_yRRZn74YRpuH5nSsX65tRwVXnHGZ` is Ready. Live login returned 200 and anonymous `/explore` returned the expected 307 sign-in redirect.

@@ -14,6 +14,7 @@ export default function CreateStory({ onPublished }: { onPublished?: () => void 
   const user = useAuthStore((state) => state.user);
   const [file, setFile] = useState<File | null>(null);
   const [stickerTexts, setStickerTexts] = useState<string[]>([]);
+  const [poll, setPoll] = useState<{ question: string; options: [string, string] } | null>(null);
   const [visibility, setVisibility] = useState<'private' | 'public'>('private');
   const [busy, setBusy] = useState(false);
   const [reasons, setReasons] = useState<string[] | null>(null);
@@ -57,12 +58,18 @@ export default function CreateStory({ onPublished }: { onPublished?: () => void 
         fileUrl: uploaded.url,
         fileType: uploaded.type,
         moderationImages: media.type.startsWith('video/') ? images : [],
-        stickers: stickerTexts.map((text, index) => ({
-          text: text.trim(), x: 50, y: 48 + (index - (stickerTexts.length - 1) / 2) * 11,
-        })).filter(({ text }) => text.length > 0),
+        stickers: [
+          ...stickerTexts.map((text, index) => ({
+            type: 'text' as const, text: text.trim(), x: 50, y: 44 + (index - (stickerTexts.length - 1) / 2) * 10,
+          })).filter(({ text }) => text.length > 0),
+          ...(poll?.question.trim() && poll.options.every((option) => option.trim())
+            ? [{ type: 'poll' as const, question: poll.question.trim(), options: poll.options.map((option) => option.trim()), x: 50, y: 76 }]
+            : []),
+        ],
       });
       setFile(null);
       setStickerTexts([]);
+      setPoll(null);
       toast.success('Story published for 24 hours.');
       onPublished?.();
     } catch (storyError) {
@@ -98,15 +105,21 @@ export default function CreateStory({ onPublished }: { onPublished?: () => void 
         <div className="story-preview-wrap">
           <SelectedMedia file={file} className="story-preview" />
           {stickerTexts.map((text, index) => text.trim() ? (
-            <span key={index} className="story-text-sticker" style={{ top: `${48 + (index - (stickerTexts.length - 1) / 2) * 11}%` }}>{text}</span>
+            <span key={index} className="story-text-sticker" style={{ top: `${44 + (index - (stickerTexts.length - 1) / 2) * 10}%` }}>{text}</span>
           ) : null)}
+          {poll?.question.trim() && poll.options.every((option) => option.trim()) ? (
+            <div className="story-poll-preview" style={{ top: '76%' }}>
+              <strong>{poll.question}</strong>
+              <div>{poll.options.map((option, index) => <span key={index}>{option}</span>)}</div>
+            </div>
+          ) : null}
         </div>
       ) : null}
 
       <div className="story-sticker-editor">
         <div className="story-sticker-heading">
           <strong>Text stickers</strong>
-          <span className="hint">Add up to 8; stickers are checked for safety before publishing.</span>
+          <span className="hint">Add up to 8 stickers. Text and poll options are checked before publishing.</span>
         </div>
         {stickerTexts.map((text, index) => (
           <div className="story-sticker-row" key={index}>
@@ -119,9 +132,30 @@ export default function CreateStory({ onPublished }: { onPublished?: () => void 
             </button>
           </div>
         ))}
-        {stickerTexts.length < 8 ? (
+        {stickerTexts.length + Number(Boolean(poll)) < 8 ? (
           <button type="button" className="btn btn-ghost" disabled={busy}
             onClick={() => setStickerTexts((items) => [...items, ''])}>+ Add text sticker</button>
+        ) : null}
+        {!poll && stickerTexts.length < 8 ? (
+          <button type="button" className="btn btn-ghost" disabled={busy}
+            onClick={() => setPoll({ question: '', options: ['', ''] })}>+ Add poll sticker</button>
+        ) : null}
+        {poll ? (
+          <div className="story-poll-editor">
+            <label>Poll question
+              <input className="input" aria-label="Story poll question" placeholder="Ask a question" maxLength={120} disabled={busy}
+                value={poll.question} onChange={(event) => setPoll((current) => current ? { ...current, question: event.target.value } : current)} />
+            </label>
+            {poll.options.map((option, index) => (
+              <label key={index}>Option {index + 1}
+                <input className="input" aria-label={`Story poll option ${index + 1}`} placeholder={`Option ${index + 1}`} maxLength={40} disabled={busy}
+                  value={option} onChange={(event) => setPoll((current) => current ? {
+                    ...current, options: current.options.map((item, itemIndex) => itemIndex === index ? event.target.value : item) as [string, string],
+                  } : current)} />
+              </label>
+            ))}
+            <button type="button" className="btn btn-ghost" disabled={busy} onClick={() => setPoll(null)}>Remove poll</button>
+          </div>
         ) : null}
       </div>
 

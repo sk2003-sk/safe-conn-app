@@ -189,14 +189,46 @@ test('private stories require both follows and keep the archive owner-only', asy
   result(await alice.client.storage.from('story-media').upload(path, bytes, { contentType: 'image/png' }));
   const { id } = result(await admin.from('stories').insert({
     user_id: alice.id, file_url: `story-media:${path}`, file_type: 'image',
-    stickers: [{ text: 'Weekend', x: 50, y: 48 }],
+    stickers: [
+      { type: 'text', text: 'Weekend', x: 50, y: 48 },
+      { type: 'poll', question: 'Coffee or tea?', options: ['Coffee', 'Tea'], x: 50, y: 76 },
+    ],
   }).select('id').single());
   const storiesFor = (client, storyId) => client.from('stories').select('id,stickers').eq('id', storyId);
   assert.deepEqual(result(await storiesFor(bob.client, id)), []);
   assert.deepEqual(result(await storiesFor(outsider.client, id)), []);
 
   result(await alice.client.from('follows').insert({ follower_id: alice.id, following_id: bob.id }));
-  assert.deepEqual(result(await storiesFor(bob.client, id)), [{ id, stickers: [{ text: 'Weekend', x: 50, y: 48 }] }]);
+  assert.deepEqual(result(await storiesFor(bob.client, id)), [{ id, stickers: [
+    { type: 'text', text: 'Weekend', x: 50, y: 48 },
+    { type: 'poll', question: 'Coffee or tea?', options: ['Coffee', 'Tea'], x: 50, y: 76 },
+  ] }]);
+  const initialPoll = result(await bob.client.rpc('story_poll_results', { story_id_input: id, sticker_index_input: 1 }));
+  assert.deepEqual(initialPoll, { counts: [0, 0], total: 0, myVote: null });
+  assert.equal(result(await bob.client.rpc('vote_story_poll', {
+    story_id_input: id, sticker_index_input: 1, option_index_input: 1,
+  })), true);
+  assert.deepEqual(result(await bob.client.rpc('story_poll_results', { story_id_input: id, sticker_index_input: 1 })), {
+    counts: [0, 1], total: 1, myVote: 1,
+  });
+  result(await bob.client.rpc('vote_story_poll', { story_id_input: id, sticker_index_input: 1, option_index_input: 0 }));
+  assert.deepEqual(result(await alice.client.rpc('story_poll_results', { story_id_input: id, sticker_index_input: 1 })), {
+    counts: [1, 0], total: 1, myVote: null,
+  });
+  assert.ok((await alice.client.rpc('vote_story_poll', {
+    story_id_input: id, sticker_index_input: 1, option_index_input: 1,
+  })).error, 'story owners cannot vote in their own polls');
+  assert.ok((await outsider.client.rpc('story_poll_results', { story_id_input: id, sticker_index_input: 1 })).error,
+    'outsiders cannot inspect poll results');
+  assert.ok((await outsider.client.rpc('vote_story_poll', {
+    story_id_input: id, sticker_index_input: 1, option_index_input: 0,
+  })).error, 'outsiders cannot vote in the poll');
+  assert.ok((await bob.client.from('story_poll_votes').insert({
+    story_id: id, sticker_index: 1, user_id: bob.id, option_index: 0,
+  })).error, 'clients cannot bypass the vote function');
+  assert.ok((await bob.client.rpc('vote_story_poll', {
+    story_id_input: id, sticker_index_input: 0, option_index_input: 0,
+  })).error, 'text sticker indices cannot be used as polls');
   const bobUrl = result(await bob.client.storage.from('story-media').createSignedUrl(path, 60));
   assert.ok(bobUrl.signedUrl);
   assert.ok((await outsider.client.storage.from('story-media').download(path)).error);

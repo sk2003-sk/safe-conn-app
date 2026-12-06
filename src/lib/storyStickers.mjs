@@ -6,13 +6,32 @@ export function normalizeStoryStickers(value) {
   if (!Array.isArray(value) || value.length > MAX_STORY_STICKERS) return null;
   const stickers = [];
   for (const item of value) {
-    if (!item || typeof item !== 'object' || Array.isArray(item) || typeof item.text !== 'string') return null;
-    const text = item.text.trim();
-    if (!text || text.length > MAX_STORY_STICKER_LENGTH) return null;
+    if (!item || typeof item !== 'object' || Array.isArray(item)) return null;
     const x = Number(item.x);
     const y = Number(item.y);
     if (!Number.isFinite(x) || !Number.isFinite(y) || x < 0 || x > 100 || y < 0 || y > 100) return null;
-    stickers.push({ text, x, y });
+    if (item.type === 'poll') {
+      if (typeof item.question !== 'string' || !Array.isArray(item.options)
+        || item.options.length < 2 || item.options.length > 4
+        || item.options.some((option) => typeof option !== 'string' || !option.trim() || option.trim().length > 40)) return null;
+      const question = item.question.trim();
+      const options = item.options.map((option) => option.trim());
+      if (!question || question.length > MAX_STORY_STICKER_LENGTH
+        || new Set(options.map((option) => option.toLocaleLowerCase())).size !== options.length) return null;
+      stickers.push({ type: 'poll', question, options, x, y });
+      continue;
+    }
+    if (item.type != null && item.type !== 'text') return null;
+    if (typeof item.text !== 'string') return null;
+    const text = item.text.trim();
+    if (!text || text.length > MAX_STORY_STICKER_LENGTH) return null;
+    stickers.push({ type: 'text', text, x, y });
   }
   return stickers;
+}
+
+export function storyStickersModerationText(stickers) {
+  return stickers.flatMap((sticker) => sticker.type === 'poll'
+    ? [sticker.question, ...sticker.options]
+    : [sticker.text]).join('\n');
 }

@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import {
   authenticatePublisher, moderateForPublish, publishContent, PublishError, storedImageForModeration, validatePublishMedia,
 } from '@/lib/serverPublish';
-import { normalizeStoryStickers } from '@/lib/storyStickers.mjs';
+import { normalizeStoryStickers, storyStickersModerationText } from '@/lib/storyStickers.mjs';
 
 export const runtime = 'nodejs';
 
@@ -32,7 +32,7 @@ export async function POST(request: NextRequest) {
     const verifiedImages = media.fileType === 'image' && media.fileUrl
       ? [await storedImageForModeration({ kind, userId: user.id, fileUrl: media.fileUrl })]
       : images;
-    const stickerText = stickers.map(({ text }) => text).join('\n');
+    const stickerText = storyStickersModerationText(stickers);
     const verdict = await moderateForPublish(kind === 'post' ? caption : stickerText, verifiedImages);
     if (verdict.flagged) {
       return NextResponse.json({ message: 'This content may break the community rules.', flagged: true, reasons: verdict.reasons }, { status: 422 });

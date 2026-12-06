@@ -80,11 +80,22 @@ export interface Story {
   stickers?: StorySticker[];
 }
 
-export interface StorySticker {
+export interface StoryTextSticker {
+  type?: 'text';
   text: string;
   x: number;
   y: number;
 }
+
+export interface StoryPollSticker {
+  type: 'poll';
+  question: string;
+  options: string[];
+  x: number;
+  y: number;
+}
+
+export type StorySticker = StoryTextSticker | StoryPollSticker;
 
 export interface StoryHighlight {
   id: string;

@@ -130,6 +130,14 @@ Lint, TypeScript, and the production build pass. The additive `saved_collections
 - More Story sticker types (polls, location, music), legacy asset migration, and signed-in hosted UI verification remain pending.
 - Pushed as commit `97a4c55` to `codex/phase-2-direct-chat`. Production Vercel deployment `dpl_BUS4Pj9L8ZTMYBZENQ2YrqwUmpM8` is Ready at [sma-app-3.vercel.app](https://sma-app-3.vercel.app); `/auth/login` returned 200 and anonymous `/stories` redirected to sign-in with 307.
 
+## Phase 5 — Story poll stickers
+
+- Added a Story poll composer with a moderated question and two answer choices. Viewers can vote, change their answer, and see aggregate percentages; Story owners see results but cannot vote.
+- Added an audience- and expiry-checked `vote_story_poll` RPC and aggregate-only `story_poll_results` RPC. Vote rows are RLS protected; browser clients cannot insert/update/delete directly. Invalid sticker or option indices are rejected.
+- The production additive migration created `story_poll_votes`, its RLS policy, and the vote/result functions. Follow-up SQL hardened missing/non-poll index validation; production functions were verified as `SECURITY DEFINER`.
+- Local Supabase integration passes 12 cases, including vote replacement, owner and outsider rejection, aggregate results, and direct-write denial. One SMTP-dependent recovery test is skipped. The full frontend suite passes 27 smoke checks, with one signed-in SSR test skipped without credentials.
+- The first database runs raced the just-reset local Realtime container; service logs showed replication readiness after startup. The suite passed once the container was ready.
+
 ## Phase 6 — Explore media filters
 
 - Added combined Explore media filters for all posts, photos, videos, and text posts alongside topic search.

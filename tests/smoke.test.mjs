@@ -4,7 +4,7 @@ import { mergeStoryViews, newestActivityTime } from '../src/lib/activityProgress
 import { filterExplorePosts, rankExplorePosts, rankHashtags, matchesHashtag } from '../src/lib/trendingHashtags.mjs';
 import { groupActiveStories, storyReplyBody, STORY_LIFETIME_MS } from '../src/lib/storyTimeline.mjs';
 import { parseSavedPosts, sharedContentFromSearch, toggleSavedPost } from '../src/lib/postNavigation.mjs';
-import { normalizeStoryStickers } from '../src/lib/storyStickers.mjs';
+import { normalizeStoryStickers, storyStickersModerationText } from '../src/lib/storyStickers.mjs';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { createRequire } from 'node:module';
@@ -129,13 +129,18 @@ test('story reply labels stay separate from new and legacy message text', () => 
 
 test('story text stickers are normalized and bounded before publication', () => {
   assert.deepEqual(normalizeStoryStickers([{ text: '  Hello  ', x: 50, y: 48 }]), [
-    { text: 'Hello', x: 50, y: 48 },
+    { type: 'text', text: 'Hello', x: 50, y: 48 },
   ]);
   assert.deepEqual(normalizeStoryStickers(undefined), []);
   assert.equal(normalizeStoryStickers([{ text: ' ', x: 50, y: 50 }]), null);
   assert.equal(normalizeStoryStickers([{ text: 'x'.repeat(121), x: 50, y: 50 }]), null);
   assert.equal(normalizeStoryStickers([{ text: 'unsafe position', x: 101, y: 50 }]), null);
   assert.equal(normalizeStoryStickers(Array.from({ length: 9 }, () => ({ text: 'x', x: 50, y: 50 }))), null);
+  const poll = normalizeStoryStickers([{ type: 'poll', question: ' Coffee or tea? ', options: [' Coffee ', 'Tea'], x: 50, y: 76 }]);
+  assert.deepEqual(poll, [{ type: 'poll', question: 'Coffee or tea?', options: ['Coffee', 'Tea'], x: 50, y: 76 }]);
+  assert.equal(normalizeStoryStickers([{ type: 'poll', question: 'Pick', options: ['Same', ' same '], x: 50, y: 76 }]), null);
+  assert.equal(normalizeStoryStickers([{ type: 'poll', question: 'Pick', options: ['Only one'], x: 50, y: 76 }]), null);
+  assert.equal(storyStickersModerationText(poll), 'Coffee or tea?\nCoffee\nTea');
 });
 
 test('read and watched account progress merges without reopening older items', () => {
