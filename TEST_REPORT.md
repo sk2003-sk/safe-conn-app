@@ -118,6 +118,6 @@ Production schema and RPC deployment is verified in Supabase: the vote table exi
 
 ## Manually entered Story place stickers
 
-ESLint, production webpack build, TypeScript, and 27 runnable HTTP smoke checks pass; one authenticated SSR check is skipped without credentials. Local Supabase integration passes 12 cases with one SMTP-dependent recovery test skipped. A new place label is normalized, included in server moderation, persisted in the existing sticker JSONB payload, and rendered as a map-pin badge. The workflow never requests device geolocation. This UI-only deployment is pending.
+ESLint, production webpack build, TypeScript, and 27 runnable HTTP smoke checks pass; one authenticated SSR check is skipped without credentials. Local Supabase integration passes 12 cases with one SMTP-dependent recovery test skipped. A new place label is normalized, included in server moderation, persisted in the existing sticker JSONB payload, and rendered as a map-pin badge. The signed-in production composer exposes the place field and privacy note; no Story was published during verification. Deployment `dpl_3hA8dDy2ioCcRjvjatEumJhd1ne1` is Ready; login returned 200 and anonymous `/stories` returned the expected 307 redirect.
 
 Vercel deployment `dpl_yRRZn74YRpuH5nSsX65tRwVXnHGZ` is Ready. Live login returned 200 and anonymous `/explore` returned the expected 307 sign-in redirect.

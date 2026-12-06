@@ -143,7 +143,8 @@ Lint, TypeScript, and the production build pass. The additive `saved_collections
 
 - Added a manually entered place label with a map-pin style in Story preview and playback. Place text is moderated on the server like other sticker text. The editor clearly states it does not request device location; no GPS coordinates are collected.
 - No database migration was needed because place stickers use the existing validated JSONB sticker array. Integration verifies place sticker persistence for an eligible Story viewer; smoke assertions cover normalization and moderation text.
-- `npm test` passes with 27 smoke assertions (one signed-in SSR skip); Supabase integration passes 12 cases (one SMTP recovery skip). The Story poll release remains deployed while this UI-only batch awaits deployment.
+- `npm test` passes with 27 smoke assertions (one signed-in SSR skip); Supabase integration passes 12 cases (one SMTP recovery skip). Signed-in production composer shows the place label field and confirms no device location request; no Story was published during verification.
+- Pushed as commit `85f52a2` to `codex/phase-2-direct-chat`. Production deployment `dpl_3hA8dDy2ioCcRjvjatEumJhd1ne1` is Ready at [sma-app-3.vercel.app](https://sma-app-3.vercel.app); login returned 200 and anonymous `/stories` redirected with 307.
 
 ## Phase 6 — Explore media filters
 
