@@ -91,4 +91,4 @@ Lint, TypeScript, and the production build pass. The additive `saved_collections
 - The manager receives archived Stories from the server-rendered history query so users can edit existing selections even when a Highlight contains Stories outside the currently displayed history page.
 - The isolated Supabase integration suite verifies owner updates/deletes and rejects outsider edits. All 11 database cases passed; one SMTP-dependent recovery-email case is skipped because the disposable stack has no local SMTP service.
 - ESLint, production webpack build, TypeScript, and 24 runnable HTTP smoke checks passed. One signed-in SSR smoke case remains skipped without test credentials.
-- Signed-in hosted create/edit/remove interaction verification remains open. No schema migration was needed.
+- No schema migration was needed. Vercel deployment `dpl_26GgruJk6rQUC6uWUnf7kZfeCVGj` is Ready at [sma-app-3.vercel.app](https://sma-app-3.vercel.app); production login returned 200 and anonymous Story History redirected to sign-in with 307. Signed-in create/edit/remove interaction verification remains open.

@@ -63,3 +63,5 @@ ESLint, TypeScript, the production webpack build, and all 24 runnable HTTP smoke
 ## Highlight editing and integration regression update
 
 ESLint, the production webpack build, TypeScript, and all 24 runnable HTTP smoke tests passed. One authenticated SSR smoke check is skipped when credentials are not configured. The database integration suite runs sequentially against an isolated local Supabase project: 11 passed, 0 failed, and one password-recovery email check was skipped because a local SMTP capture service is unavailable. Coverage includes server-enforced publishing RLS, account approval and blocking, bookmarks, Story visibility/Highlights, owner-only Highlight updates/deletes, realtime chat and private media. A signed-in hosted UI interaction check remains pending.
+
+The production deployment `dpl_26GgruJk6rQUC6uWUnf7kZfeCVGj` is Ready on [sma-app-3.vercel.app](https://sma-app-3.vercel.app). Vercel-protected live smoke checks returned 200 for `/auth/login` and 307 for anonymous `/settings/story-history`.
