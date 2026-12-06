@@ -141,6 +141,10 @@ test('story text stickers are normalized and bounded before publication', () => 
   assert.equal(normalizeStoryStickers([{ type: 'poll', question: 'Pick', options: ['Same', ' same '], x: 50, y: 76 }]), null);
   assert.equal(normalizeStoryStickers([{ type: 'poll', question: 'Pick', options: ['Only one'], x: 50, y: 76 }]), null);
   assert.equal(storyStickersModerationText(poll), 'Coffee or tea?\nCoffee\nTea');
+  const place = normalizeStoryStickers([{ type: 'location', location: '  Wellington  ', x: 50, y: 26 }]);
+  assert.deepEqual(place, [{ type: 'location', location: 'Wellington', x: 50, y: 26 }]);
+  assert.equal(storyStickersModerationText(place), 'Wellington');
+  assert.equal(normalizeStoryStickers([{ type: 'location', location: ' '.repeat(2), x: 50, y: 26 }]), null);
 });
 
 test('read and watched account progress merges without reopening older items', () => {

@@ -192,6 +192,7 @@ test('private stories require both follows and keep the archive owner-only', asy
     stickers: [
       { type: 'text', text: 'Weekend', x: 50, y: 48 },
       { type: 'poll', question: 'Coffee or tea?', options: ['Coffee', 'Tea'], x: 50, y: 76 },
+      { type: 'location', location: 'Wellington', x: 50, y: 26 },
     ],
   }).select('id').single());
   const storiesFor = (client, storyId) => client.from('stories').select('id,stickers').eq('id', storyId);
@@ -202,6 +203,7 @@ test('private stories require both follows and keep the archive owner-only', asy
   assert.deepEqual(result(await storiesFor(bob.client, id)), [{ id, stickers: [
     { type: 'text', text: 'Weekend', x: 50, y: 48 },
     { type: 'poll', question: 'Coffee or tea?', options: ['Coffee', 'Tea'], x: 50, y: 76 },
+    { type: 'location', location: 'Wellington', x: 50, y: 26 },
   ] }]);
   const initialPoll = result(await bob.client.rpc('story_poll_results', { story_id_input: id, sticker_index_input: 1 }));
   assert.deepEqual(initialPoll, { counts: [0, 0], total: 0, myVote: null });

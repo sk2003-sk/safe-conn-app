@@ -2567,6 +2567,42 @@ select.input option {
   background: var(--panel-soft);
 }
 
+.story-location-editor {
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--panel-soft);
+}
+
+.story-location-sticker {
+  position: absolute;
+  left: 50%;
+  z-index: 4;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 86%;
+  padding: 8px 13px;
+  border: 1px solid rgba(255, 255, 255, 0.45);
+  border-radius: 999px;
+  background: linear-gradient(125deg, #9c45c8, #d13b70 55%, #e86a51);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+  box-shadow: 0 7px 22px rgba(0, 0, 0, 0.3);
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+
+.story-viewer-location {
+  z-index: 5;
+  font-size: 15px;
+}
+
 .story-poll-preview,
 .story-poll-sticker {
   position: absolute;

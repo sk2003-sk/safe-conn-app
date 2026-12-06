@@ -139,6 +139,12 @@ Lint, TypeScript, and the production build pass. The additive `saved_collections
 - The first database runs raced the just-reset local Realtime container; service logs showed replication readiness after startup. The suite passed once the container was ready.
 - Pushed as commit `224dbbc` to `codex/phase-2-direct-chat`. Production Vercel deployment `dpl_5GgxgQ6GRterZxfK6MJitavNos63` is Ready at [sma-app-3.vercel.app](https://sma-app-3.vercel.app); live login returned 200 and anonymous `/stories` redirected with 307.
 
+## Phase 5 — Story place stickers
+
+- Added a manually entered place label with a map-pin style in Story preview and playback. Place text is moderated on the server like other sticker text. The editor clearly states it does not request device location; no GPS coordinates are collected.
+- No database migration was needed because place stickers use the existing validated JSONB sticker array. Integration verifies place sticker persistence for an eligible Story viewer; smoke assertions cover normalization and moderation text.
+- `npm test` passes with 27 smoke assertions (one signed-in SSR skip); Supabase integration passes 12 cases (one SMTP recovery skip). The Story poll release remains deployed while this UI-only batch awaits deployment.
+
 ## Phase 6 — Explore media filters
 
 - Added combined Explore media filters for all posts, photos, videos, and text posts alongside topic search.

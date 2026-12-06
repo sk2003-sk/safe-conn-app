@@ -158,6 +158,9 @@ export default function StoryViewer({
           {story.stickers?.map((sticker, stickerIndex) => sticker.type === 'poll' ? (
             <StoryPoll key={`${story.id}-poll-${stickerIndex}`} storyId={story.id} stickerIndex={stickerIndex}
               sticker={sticker} isOwner={story.userId === viewerId} onInteract={() => setPollInteractingStoryId(story.id)} />
+          ) : sticker.type === 'location' ? (
+            <span key={`${story.id}-place-${stickerIndex}`} className="story-location-sticker story-viewer-location"
+              style={{ left: `${sticker.x}%`, top: `${sticker.y}%` }}><Icon name="pin" size={15} />{sticker.location}</span>
           ) : (
             <span key={`${story.id}-sticker-${stickerIndex}`} className="story-text-sticker story-viewer-sticker"
               style={{ left: `${sticker.x}%`, top: `${sticker.y}%` }}>{sticker.text}</span>

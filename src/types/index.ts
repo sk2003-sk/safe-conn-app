@@ -95,7 +95,14 @@ export interface StoryPollSticker {
   y: number;
 }
 
-export type StorySticker = StoryTextSticker | StoryPollSticker;
+export interface StoryLocationSticker {
+  type: 'location';
+  location: string;
+  x: number;
+  y: number;
+}
+
+export type StorySticker = StoryTextSticker | StoryPollSticker | StoryLocationSticker;
 
 export interface StoryHighlight {
   id: string;

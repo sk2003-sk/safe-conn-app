@@ -21,6 +21,13 @@ export function normalizeStoryStickers(value) {
       stickers.push({ type: 'poll', question, options, x, y });
       continue;
     }
+    if (item.type === 'location') {
+      if (typeof item.location !== 'string') return null;
+      const location = item.location.trim();
+      if (!location || location.length > 120) return null;
+      stickers.push({ type: 'location', location, x, y });
+      continue;
+    }
     if (item.type != null && item.type !== 'text') return null;
     if (typeof item.text !== 'string') return null;
     const text = item.text.trim();
@@ -31,7 +38,9 @@ export function normalizeStoryStickers(value) {
 }
 
 export function storyStickersModerationText(stickers) {
-  return stickers.flatMap((sticker) => sticker.type === 'poll'
-    ? [sticker.question, ...sticker.options]
-    : [sticker.text]).join('\n');
+  return stickers.flatMap((sticker) => {
+    if (sticker.type === 'poll') return [sticker.question, ...sticker.options];
+    if (sticker.type === 'location') return [sticker.location];
+    return [sticker.text];
+  }).join('\n');
 }
