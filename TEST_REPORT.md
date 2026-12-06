@@ -69,3 +69,5 @@ The production deployment `dpl_26GgruJk6rQUC6uWUnf7kZfeCVGj` is Ready on [sma-ap
 ## Full-screen Highlight playback update
 
 ESLint, production webpack build, TypeScript and 24 runnable HTTP smoke checks passed after replacing the profile Highlight grid with a Story-style player. The player supports timed photos, video end advance, progress segments, tap navigation and keyboard controls. The existing local database suite remains green from the preceding batch; this UI-only update adds no schema changes. One authenticated SSR smoke case remains skipped without credentials.
+
+Vercel production deployment `dpl_Cqv2fSnsKWPnXSNEQ5B1NAp422Wk` is Ready. Live login returned 200; an anonymous profile request correctly redirected to sign-in with 307.

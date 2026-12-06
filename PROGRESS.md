@@ -98,3 +98,4 @@ Lint, TypeScript, and the production build pass. The additive `saved_collections
 - Replaced the profile Highlight media grid with a responsive Story-style viewer using full-screen image/video playback, progress segments, timed photo advance, video-end advance, tap navigation, and keyboard controls.
 - The viewer receives only the audience-scoped Highlights already loaded by the profile's server-rendered Supabase query. No new database policy or migration was needed.
 - Lint, production webpack build, TypeScript, and all 24 runnable HTTP smoke checks pass. The signed-in viewer interaction still needs hosted browser verification.
+- Vercel deployment `dpl_Cqv2fSnsKWPnXSNEQ5B1NAp422Wk` is Ready on [sma-app-3.vercel.app](https://sma-app-3.vercel.app); production login returned 200 and an anonymous profile request redirected to sign-in (307).
