@@ -137,6 +137,7 @@ Lint, TypeScript, and the production build pass. The additive `saved_collections
 - The production additive migration created `story_poll_votes`, its RLS policy, and the vote/result functions. Follow-up SQL hardened missing/non-poll index validation; production functions were verified as `SECURITY DEFINER`.
 - Local Supabase integration passes 12 cases, including vote replacement, owner and outsider rejection, aggregate results, and direct-write denial. One SMTP-dependent recovery test is skipped. The full frontend suite passes 27 smoke checks, with one signed-in SSR test skipped without credentials.
 - The first database runs raced the just-reset local Realtime container; service logs showed replication readiness after startup. The suite passed once the container was ready.
+- Pushed as commit `224dbbc` to `codex/phase-2-direct-chat`. Production Vercel deployment `dpl_5GgxgQ6GRterZxfK6MJitavNos63` is Ready at [sma-app-3.vercel.app](https://sma-app-3.vercel.app); live login returned 200 and anonymous `/stories` redirected with 307.
 
 ## Phase 6 — Explore media filters
 
