@@ -245,4 +245,13 @@ Lint, TypeScript, and the production build pass. The additive `saved_collections
 - `npm test` passed: lint, optimized webpack build, TypeScript, and 28 smoke cases; one credential-dependent signed-in SSR case was skipped. The Supabase integration suite could not start because this environment has no disposable local Supabase test key.
 - Applied `20261206_notes.sql` to production. SQL verification confirmed the Notes table and RLS, denied client INSERT/UPDATE, owner DELETE permission, server-role INSERT/UPDATE, Realtime publication, and the mutual-follow policy/function.
 - Pushed implementation commit `3d991dd` to `codex/phase-2-direct-chat` and deployed production as `dpl_F3W2voEqLtMUt1ufPvmtgTrGMQ1L` (`READY`) at [sma-app-3.vercel.app](https://sma-app-3.vercel.app). A signed-in production feed rendered the Notes section and opened the composer; no Note was published during verification.
-- Production calling still requires a TURN/SFU provider and credentials, and broadcast/Live workflows remain unimplemented.
+- Production calling still requires a TURN/SFU provider and credentials; Live streaming remains unimplemented.
+
+## Phase 8 — moderated broadcast channels
+
+- Added a server-rendered `/channels` page and navigation entry. Members can create channels, join or leave visible channels, and read recent updates with Realtime refresh.
+- Channel owners can publish text updates only through authenticated `/api/publish`; the endpoint applies moderation and confirms channel ownership before writing with the service role. Database grants deny client table writes; RLS restricts update reads to members and respects profile visibility.
+- Added `db/migrations/20261206_broadcast_channels.sql` and mirrored its schema in `db/schema.sql`. Applied the migration to production. SQL checks confirmed all three tables and Realtime publication, denied authenticated INSERT/UPDATE/DELETE for messages, service-role INSERT and authenticated channel-create RPC access.
+- `npm test` passed lint, production build, typecheck and 30 smoke cases; one signed-in SSR test was skipped without credentials. The database integration suite could not run because disposable local Supabase keys are unavailable.
+- Pushed `0559d7d` to `codex/phase-2-direct-chat` and deployed as `dpl_2mcHzFd7gP7yjTEHVCZ5uD1JiW8X` (`READY`) at [sma-app-3.vercel.app](https://sma-app-3.vercel.app). The signed-in production `/channels` page and create form rendered; no production channel or message was created.
+- Calls remain dependent on a provisioned TURN/SFU service and credentials. Live video, licensed audio, richer AI ranking, creator/admin workflows, and comprehensive accessibility/performance/restore audits remain on the roadmap.
