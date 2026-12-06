@@ -6,7 +6,7 @@
 | 2 | Fix reproducible regressions, enforce existing security rules at data boundaries, verify migration compatibility, run local regression suites and verify fixes in a hosted environment. | In progress — server-side moderation publisher deployed and production direct-write policies removed; signed-in publishing verification pending. |
 | 3 | Complete account, profile and relationship flows. | In progress — private accounts, approvals, blocking and reporting rolled out; richer customization remains. |
 | 4 | Complete feed, posts, engagement and saved content. | In progress — synced bookmarks and private collections implemented; hosted collection schema rollout remains. |
-| 5 | Complete Stories, highlights, Reels and media workflows. | In progress — Highlights creation, audience-aware archive reads, profile viewing and owner edit/removal are implemented; stickers, polished playback and Reels remain. |
+| 5 | Complete Stories, highlights, Reels and media workflows. | In progress — Highlights creation, audience-aware archive reads, full-screen playback and owner edit/removal are implemented; stickers and Reels remain. |
 | 6 | Complete Explore, search, trends and recommendations. | Pending |
 | 7 | Complete messaging and notifications. | Pending |
 | 8 | Build Notes, broadcast channels, calls and Live. | Pending |

@@ -3502,11 +3502,19 @@ h3,
 .profile-highlight { display:grid; justify-items:center; gap:6px; border:0; background:none; color:inherit; font:inherit; font-size:12px; cursor:pointer; }
 .profile-highlight-cover { width:68px; height:68px; overflow:hidden; border:2px solid var(--line); border-radius:50%; padding:3px; }
 .profile-highlight-cover :is(img,video) { width:100%; height:100%; border-radius:50%; object-fit:cover; }
-.highlight-overlay { position:fixed; inset:0; z-index:100; display:grid; place-items:center; padding:20px; background:#000a; }
-.highlight-viewer { width:min(760px,100%); max-height:90vh; overflow:auto; padding:18px; border-radius:18px; background:var(--panel); }
-.highlight-viewer > header { display:flex; align-items:center; justify-content:space-between; }
-.highlight-viewer-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:10px; }
-.highlight-viewer-grid :is(img,video) { width:100%; max-height:50vh; object-fit:contain; background:var(--bg); border-radius:10px; }
+.highlight-overlay { position:fixed; inset:0; z-index:120; display:grid; place-items:center; padding:20px; background:rgba(0,0,0,.96); animation:highlight-viewer-in 180ms ease-out; }
+.highlight-viewer { position:relative; width:min(420px,100%); height:min(760px,92dvh); overflow:hidden; padding:0; border-radius:18px; color:#fff; background:#120e0a; box-shadow:0 40px 120px -30px rgba(0,0,0,.7); }
+.highlight-viewer-head { position:absolute; z-index:3; inset:20px 14px auto; display:flex; align-items:center; justify-content:space-between; color:white; text-shadow:0 1px 6px #000b; }
+.highlight-viewer-head h2 { margin:0; font-size:14px; }
+.highlight-viewer-close { color:white; background:#0007; }
+.highlight-viewer-stage { position:absolute; inset:0; display:flex; align-items:stretch; }
+.highlight-viewer-stage :is(img,video) { width:100%; height:100%; object-fit:contain; background:#120e0a; }
+.highlight-viewer-nav { position:absolute; z-index:2; top:0; bottom:0; width:50%; border:0; background:transparent; cursor:pointer; }
+.highlight-viewer-nav.previous { left:0; }
+.highlight-viewer-nav.next { right:0; }
+.highlight-viewer-count { position:absolute; z-index:3; right:14px; bottom:14px; padding:4px 8px; border-radius:99px; color:white; background:#0008; font-size:11px; pointer-events:none; }
+@keyframes highlight-viewer-in { from { opacity:0; } to { opacity:1; } }
+@media (prefers-reduced-motion: reduce) { .highlight-overlay { animation:none; } }
 
 .story-reply {
   position: absolute;

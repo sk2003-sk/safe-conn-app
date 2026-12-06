@@ -25,6 +25,7 @@ import { EmptyState } from '@/components/ui/EmptyState';
 import { Icon } from '@/components/ui/Icon';
 import { FollowButton } from '@/components/User/FollowButton';
 import { FollowListDialog } from '@/components/User/FollowListDialog';
+import { StoryHighlightViewer } from '@/components/Story/StoryHighlightViewer';
 
 export default function ProfileContent({ route, initialProfile, initialPosts, initialHighlights = [], initialUser }: {
   route: string; initialProfile: UserProfile | null; initialPosts: Post[]; initialHighlights?: StoryHighlight[]; initialUser: UserProfile;
@@ -567,14 +568,7 @@ export default function ProfileContent({ route, initialProfile, initialPosts, in
         </section>
       </div>
 
-      {activeHighlight ? <div className="highlight-overlay" role="dialog" aria-modal="true" aria-label={`${activeHighlight.title} highlight`} onClick={() => setActiveHighlight(null)}>
-        <section className="highlight-viewer" onClick={(event) => event.stopPropagation()}>
-          <header><h2>{activeHighlight.title}</h2><button className="icon-btn" type="button" aria-label="Close highlight" onClick={() => setActiveHighlight(null)}>×</button></header>
-          <div className="highlight-viewer-grid">{activeHighlight.stories.map((story) => story.fileType === 'video'
-            ? <video key={story.id} src={story.fileUrl} controls playsInline />
-            : <img key={story.id} src={story.fileUrl} alt="Story highlight" />)}</div>
-        </section>
-      </div> : null}
+      {activeHighlight ? <StoryHighlightViewer highlight={activeHighlight} onClose={() => setActiveHighlight(null)} /> : null}
 
       <input ref={avatarInputRef} type="file" hidden accept="image/*" onChange={pickAvatar} />
 
