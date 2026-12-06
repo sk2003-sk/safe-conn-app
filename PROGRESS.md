@@ -152,6 +152,7 @@ Lint, TypeScript, and the production build pass. The additive `saved_collections
 - Trimmed clips continue through the existing client and server moderation checks and `/api/publish` flow. Browsers without capture/export support retain the original clip for publishing. No schema change was required.
 - `npm test` passes: lint, production webpack build, TypeScript and 28 runnable HTTP smoke checks; one signed-in SSR check is skipped without test credentials. Pure tests cover trim normalization and bounded progress.
 - Licensed audio and hosted browser-specific trim verification remain open.
+- Pushed as commit `1e51f63` to `codex/phase-2-direct-chat`. Production deployment `dpl_zx9sGSYZ7CJTjNN72Avrz8itg5eF` is Ready at [sma-app-3.vercel.app](https://sma-app-3.vercel.app); login returned 200 and anonymous `/reels` redirected to sign-in with 307.
 
 ## Phase 6 — Explore media filters
 

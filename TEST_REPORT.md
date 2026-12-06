@@ -127,3 +127,5 @@ Vercel deployment `dpl_yRRZn74YRpuH5nSsX65tRwVXnHGZ` is Ready. Live login return
 Added start/end selection and local video trim export to the post composer. When browser `captureStream` and `MediaRecorder` are available, the resulting clip includes the selected video segment and original audio; otherwise the unmodified source remains publishable. The edited file follows the existing moderation and `/api/publish` checks. No database migration was needed.
 
 `npm test` passed: ESLint, optimized webpack build, TypeScript, and 28 HTTP smoke checks; the credential-dependent signed-in SSR check was skipped. New pure assertions cover trim bounds and export progress. Browser-specific capture/export and signed-in hosted interaction have not yet been verified.
+
+Production deployment `dpl_zx9sGSYZ7CJTjNN72Avrz8itg5eF` is Ready. Live `/auth/login` returned 200; anonymous `/reels` returned the expected 307 sign-in redirect.
