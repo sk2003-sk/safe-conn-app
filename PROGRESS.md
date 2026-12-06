@@ -226,3 +226,10 @@ Lint, TypeScript, and the production build pass. The additive `saved_collections
 - Production migration succeeded. SQL checks confirmed the table and RPC exist, participants have SELECT, direct INSERT is denied, and the table is in `supabase_realtime`.
 - `npm test` passed: lint, production build, typecheck and 28 HTTP smoke cases; one authenticated SSR case was skipped without credentials. Database integration assertions were added for member-only receipts and direct-write denial but could not run because Docker/local Supabase was unavailable.
 - Commit `e7b9dff` was pushed to `codex/phase-2-direct-chat`; Vercel production deployment `dpl_BY5ZmnwXvFQNtHjBnVfMW1XRtmTB` is Ready. Live login returned 200, anonymous `/chat` redirected with 307, and local `/auth/login` returned 200.
+
+## Phase 7 — Sent, Delivered and Seen status
+
+- Extended each private chat read-state row with `last_delivered_at`; reading a conversation also advances delivery progress. Added `mark_chat_delivered`, which verifies membership and clamps delivery progress to the latest incoming message.
+- The UI advances delivery status when incoming messages load. It shows Sent when there is no recipient receipt, Delivered after another member has loaded it, and Seen after they open the conversation. Group chats show how many recipients have received or read the latest outgoing message.
+- Production migration succeeded. SQL checks confirmed `last_read_at` is nullable, `last_delivered_at` and `mark_chat_delivered` exist, authenticated users can call the RPC, and direct receipt inserts remain denied.
+- `npm test` passed: lint, production build, typecheck and 28 HTTP smoke cases; one authenticated SSR case skipped without test credentials. The added integration assertions cover forward-timestamp clamping, read/delivery state, member privacy and direct-write denial; local Supabase integration could not run because Docker is unavailable.

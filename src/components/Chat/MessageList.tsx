@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, Fragment } from 'react';
 import { useUnreadActivity } from '@/contexts/UnreadActivityContext';
-import { listenToChatReadStates, listenToMessages, markChatRead, messageText, type ChatReadState } from '@/lib/chatService';
+import { listenToChatReadStates, listenToMessages, markChatDelivered, markChatRead, messageText, type ChatReadState } from '@/lib/chatService';
 import { clockTime } from '@/lib/storage';
 import type { ChatMessage, UserProfile } from '@/types';
 import { Avatar } from '@/components/ui/Avatar';
@@ -74,6 +74,13 @@ export default function MessageList({
   const latestIncoming = messages.findLast((message) => message.senderId !== currentUid)?.timestamp;
   useEffect(() => {
     if (!latestIncoming) return;
+    void markChatDelivered(chatId, latestIncoming).catch((deliveryError) => {
+      console.error('Could not sync message delivery status', deliveryError);
+    });
+  }, [chatId, latestIncoming]);
+
+  useEffect(() => {
+    if (!latestIncoming) return;
     const read = () => {
       if (document.visibilityState === 'visible') {
         markRead({ chatId, through: latestIncoming });
@@ -122,9 +129,11 @@ export default function MessageList({
           const { text, isStoryReply } = storyReplyBody(messageText(message), storyId);
           const safe = Boolean(message.aiResponse);
           const sender = memberProfiles[message.senderId];
-          const readers = own && index === latestOwnMessageIndex
-            ? readStates.filter((state) => state.user_id !== currentUid && state.last_read_at >= message.timestamp)
+          const recipients = own && index === latestOwnMessageIndex
+            ? readStates.filter((state) => state.user_id !== currentUid)
             : [];
+          const readers = recipients.filter((state) => state.last_read_at && state.last_read_at >= message.timestamp);
+          const deliveredCount = recipients.filter((state) => state.last_delivered_at && state.last_delivered_at >= message.timestamp).length;
 
           return (
             <Fragment key={`${message.timestamp}-${index}`}>
@@ -143,7 +152,7 @@ export default function MessageList({
                   <div className={`msg-meta${safe ? ' safe' : ''}`}>
                     {safe ? <Icon name="shield" size={10} /> : null}
                     <span suppressHydrationWarning>{clockTime(message.timestamp)}</span>
-                    {readers.length ? (
+                    {own && index === latestOwnMessageIndex ? readers.length ? (
                       <span className="msg-seen" aria-label={`Seen by ${readers.length} ${readers.length === 1 ? 'member' : 'members'}`}>
                         {readers.length === 1
                           ? `Seen by ${memberProfiles[readers[0].user_id]?.username
@@ -151,7 +160,9 @@ export default function MessageList({
                             : memberProfiles[readers[0].user_id]?.name || 'member'}`
                           : `Seen by ${readers.length}`}
                       </span>
-                    ) : null}
+                    ) : deliveredCount ? (
+                      <span className="msg-seen">{isGroup ? `Delivered to ${deliveredCount}` : 'Delivered'}</span>
+                    ) : <span className="msg-seen">Sent</span> : null}
                   </div>
                 </div>
               </div>

@@ -374,9 +374,13 @@ test('group chats validate membership, keep chats private, and deliver messages 
   assert.deepEqual(result(await alice.client.from('messages').select('content').eq('chat_id', chatId)), [{ content: 'Group hello' }]);
   assert.deepEqual(result(await outsider.client.from('messages').select('content').eq('chat_id', chatId)), [{ content: 'Group hello' }]);
   assert.deepEqual(result(await mallory.client.from('messages').select('content').eq('chat_id', chatId)), []);
+  result(await outsider.client.rpc('mark_chat_delivered', {
+    target_chat_id: chatId, delivered_through: new Date(Date.now() + 60_000).toISOString(),
+  }));
   result(await outsider.client.rpc('mark_chat_read', { target_chat_id: chatId, read_through: sentMessage.created_at }));
-  assert.deepEqual(result(await alice.client.from('chat_read_states').select('user_id,last_read_at').eq('chat_id', chatId)), [
-    { user_id: outsider.id, last_read_at: sentMessage.created_at },
+  assert.deepEqual(result(await alice.client.from('chat_read_states')
+    .select('user_id,last_read_at,last_delivered_at').eq('chat_id', chatId)), [
+    { user_id: outsider.id, last_read_at: sentMessage.created_at, last_delivered_at: sentMessage.created_at },
   ]);
   assert.equal((await mallory.client.rpc('mark_chat_read', { target_chat_id: chatId, read_through: sentMessage.created_at })).error?.code, '42501');
   assert.equal((await bob.client.from('chat_read_states').insert({

@@ -175,3 +175,9 @@ Production deployment `dpl_WAtgmtfikvd2WMuR6oaoy7j5VxcX` is Ready. Live `/auth/l
 Production SQL checks all passed: `chat_read_states` and `mark_chat_read` exist; authenticated participants can read receipt rows but cannot insert directly; and Realtime publication is enabled. The RPC clamps the read timestamp to the latest incoming message. No production messages were created for verification.
 
 Commit `e7b9dff` was pushed to `codex/phase-2-direct-chat` and deployed as `dpl_BY5ZmnwXvFQNtHjBnVfMW1XRtmTB`. Live login returned 200 and anonymous `/chat` redirected with 307. The local app returned 200 at `/auth/login`.
+
+## Sent, Delivered and Seen status
+
+`npm test` passed: lint, production webpack build, TypeScript and 28 HTTP smoke cases passed; one signed-in SSR case was skipped because test credentials were unavailable. The new database integration assertions validate recipient delivery/read tracking, future timestamp clamping, outsider denial and direct-write denial. They could not execute because Docker and the disposable Supabase stack were unavailable.
+
+Production migration verification confirmed `last_read_at` is nullable, `last_delivered_at` exists, authenticated members can execute `mark_chat_delivered`, and authenticated users cannot insert receipt rows directly. No production messages or read markers were created for the verification.

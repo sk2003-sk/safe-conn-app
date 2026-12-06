@@ -13,7 +13,8 @@ interface ChatRow {
 
 export interface ChatReadState {
   user_id: string;
-  last_read_at: string;
+  last_read_at: string | null;
+  last_delivered_at: string | null;
 }
 
 function mapChat(row: ChatRow, messages?: ChatMessage[]): Chat {
@@ -142,6 +143,14 @@ export async function markChatRead(chatId: string, through: string) {
   if (error) throw new Error(error.message);
 }
 
+export async function markChatDelivered(chatId: string, through: string) {
+  const { error } = await supabase.rpc('mark_chat_delivered', {
+    target_chat_id: chatId,
+    delivered_through: through,
+  });
+  if (error) throw new Error(error.message);
+}
+
 export function listenToChatReadStates(
   chatId: string,
   onData: (states: ChatReadState[]) => void,
@@ -151,7 +160,7 @@ export function listenToChatReadStates(
   const load = async () => {
     const { data, error } = await supabase
       .from('chat_read_states')
-      .select('user_id,last_read_at')
+      .select('user_id,last_read_at,last_delivered_at')
       .eq('chat_id', chatId);
     if (!active) return;
     if (error) {
