@@ -87,3 +87,5 @@ Vercel deployment `dpl_CQLXNPXSi9tb8smyuzSaE2ftHPVt` is Ready. Live login return
 ## Explore media filters update
 
 Added client-side filters for all media, photos, videos, and text posts that combine with exact hashtag search. Pure helper assertions cover each filter. ESLint, webpack build, TypeScript and 26 runnable smoke tests pass; one credential-dependent SSR smoke test remains skipped.
+
+Vercel production deployment `dpl_EktdECrfweb3CzhqMrUxW44V1xxm` is Ready. Live login returned 200 and anonymous `/explore` returned the expected 307 sign-in redirect.

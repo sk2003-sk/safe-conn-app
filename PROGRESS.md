@@ -120,3 +120,4 @@ Lint, TypeScript, and the production build pass. The additive `saved_collections
 
 - Added combined Explore media filters for all posts, photos, videos, and text posts alongside topic search.
 - Added pure tests for media filter results. Lint, production webpack build, TypeScript, and 26 runnable HTTP smoke checks pass. Richer facets and recommendation ranking remain open.
+- Vercel deployment `dpl_EktdECrfweb3CzhqMrUxW44V1xxm` is Ready on [sma-app-3.vercel.app](https://sma-app-3.vercel.app); production login returned 200 and anonymous `/explore` redirected with 307.
