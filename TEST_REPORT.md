@@ -183,3 +183,5 @@ Commit `e7b9dff` was pushed to `codex/phase-2-direct-chat` and deployed as `dpl_
 Production migration verification confirmed `last_read_at` is nullable, `last_delivered_at` exists, authenticated members can execute `mark_chat_delivered`, and authenticated users cannot insert receipt rows directly. No production messages or read markers were created for the verification.
 
 Commit `b295880` was pushed and deployed as `dpl_YXaw1HnXa1GcTCtWMgDRnsz9SoMy`. Live `/auth/login` returned 200 and anonymous `/chat` redirected with 307; local `/auth/login` returned 200.
+
+Reliable audio/video calls remain unimplemented pending a provisioned TURN/SFU service and its project configuration.
