@@ -7,6 +7,7 @@ import { parseSavedPosts, sharedContentFromSearch, toggleSavedPost } from '../sr
 import { normalizeStoryStickers, storyStickersModerationText } from '../src/lib/storyStickers.mjs';
 import { normalizeVideoTrim, videoTrimProgress } from '../src/lib/videoTrim.mjs';
 import { normalizeNoteText } from '../src/lib/noteContent.mjs';
+import { authenticatorDestination, authenticatorPath } from '../src/lib/mfaNavigation.mjs';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { createRequire } from 'node:module';
@@ -51,7 +52,7 @@ after(async () => {
 
 const pages = {
   entry: ['/'],
-  authentication: ['/auth/login', '/auth/signup', '/auth/reset'],
+  authentication: ['/auth/login', '/auth/signup', '/auth/reset', '/auth/verify'],
 };
 
 const protectedPages = {
@@ -97,6 +98,17 @@ test('shared post and story links survive sign-in and reject other destinations'
   }
   for (const invalid of ['https://example.test', '//example.test', '/auth/reset', '/p/wrong', path + '/extra']) {
     assert.equal(sharedContentFromSearch(new URLSearchParams({ next: invalid }).toString()), null);
+  }
+});
+
+test('two-step verification preserves only supported local destinations', () => {
+  for (const page of ['/auth/reset', '/settings/story-history', '/channels', '/p/00000000-0000-4000-8000-000000000001']) {
+    const destination = new URL(authenticatorPath(page), origin);
+    assert.equal(destination.pathname, '/auth/verify');
+    assert.equal(destination.searchParams.get('next'), page);
+  }
+  for (const page of ['https://example.test', '//example.test', '/\\example.test', '/auth/verify', '/profile/..', '/settings\n', '/posts?next=wrong', '/chat/invalid']) {
+    assert.equal(authenticatorDestination(page), '/posts', JSON.stringify(page));
   }
 });
 
@@ -470,4 +482,126 @@ test('signed-in SSR renders social routes and keeps creator insights scoped to t
   const primaryNav = settings.split('<nav class="tabbar"')[1]?.split('</nav>')[0];
   const sidebar = settings.split('<aside class="side"')[1]?.split('</aside>')[0];
   assert.ok(primaryNav?.includes('href="/settings"') && sidebar?.includes('href="/settings"'));
+});
+
+test('an enrolled authenticator gates pages, APIs, app tables, private Storage and RPCs', {
+  skip: !process.env.SMA_TEST_SUPABASE_URL || !process.env.SMA_TEST_SUPABASE_SERVICE_ROLE_KEY,
+}, async () => {
+  const { createHmac, randomUUID } = await import('node:crypto');
+  const { createServerClient } = await import('@supabase/ssr');
+  const { createClient } = await import('@supabase/supabase-js');
+  const url = new URL(process.env.SMA_TEST_SUPABASE_URL);
+  assert.ok(['127.0.0.1', 'localhost', '[::1]'].includes(url.hostname));
+  const key = process.env.SMA_TEST_SUPABASE_KEY;
+  assert.ok(key);
+  const admin = createClient(url.href, process.env.SMA_TEST_SUPABASE_SERVICE_ROLE_KEY);
+  const cookies = new Map();
+  const client = createServerClient(url.href, key, {
+    cookies: {
+      getAll: () => [...cookies].map(([name, value]) => ({ name, value })),
+      setAll: (items) => items.forEach(({ name, value }) => cookies.set(name, value)),
+    },
+  });
+
+  function expectData({ data, error }) {
+    // Avoid printing Auth response bodies, which can include test credentials.
+    assert.equal(error?.code, undefined, error?.message);
+    assert.ok(!error, error?.message);
+    return data;
+  }
+  function currentCookie() {
+    return [...cookies].filter(([, value]) => value).map(([name, value]) => `${name}=${value}`).join('; ');
+  }
+  function totp(secret, offset = 0) {
+    const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
+    const bits = Array.from(secret.replace(/=+$/, ''), (char) => {
+      assert.ok(alphabet.includes(char), 'invalid authenticator seed format');
+      return alphabet.indexOf(char).toString(2).padStart(5, '0');
+    }).join('');
+    const hmacKey = Buffer.from(bits.match(/[01]{8}/g).map((byte) => parseInt(byte, 2)));
+    const counter = Buffer.alloc(8);
+    counter.writeBigUInt64BE(BigInt(Math.floor(Date.now() / 30_000) + offset));
+    const digest = createHmac('sha1', hmacKey).update(counter).digest();
+    const value = digest.readUInt32BE(digest.at(-1) & 15) & 0x7fffffff;
+    return String(value % 1_000_000).padStart(6, '0');
+  }
+
+  const email = `authenticator-${randomUUID()}@example.com`;
+  const password = randomUUID();
+  const { user } = expectData(await client.auth.signUp({ email, password }));
+  let mediaPath;
+  try {
+    expectData(await client.rpc('reserve_username', { candidate: `mfa_${randomUUID().replaceAll('-', '').slice(0, 14)}` }));
+    assert.equal(expectData(await client.rpc('session_meets_mfa')), true);
+
+    const path = `${user.id}/stories/mfa-fixture.png`;
+    const png = await readFile('public/icons/icon-192.png');
+    expectData(await client.storage.from('story-media').upload(path, png, { contentType: 'image/png' }));
+    mediaPath = path;
+    const story = expectData(await admin.from('stories').insert({
+      user_id: user.id, file_url: `story-media:${mediaPath}`, file_type: 'image',
+    }).select('id').single());
+    const mediaUrl = `/api/story-media/${story.id}`;
+
+    const factor = expectData(await client.auth.mfa.enroll({ factorType: 'totp', friendlyName: 'Test phone' }));
+    assert.ok(factor.totp.qr_code.startsWith('data:image/svg+xml;utf-8,'), 'SDK supplies an SVG data URI');
+    assert.equal(expectData(await client.rpc('session_meets_mfa')), true, 'unverified enrollment does not gate access');
+    expectData(await client.auth.mfa.challengeAndVerify({ factorId: factor.id, code: totp(factor.totp.secret, -1) }));
+    assert.equal(expectData(await client.auth.mfa.getAuthenticatorAssuranceLevel()).currentLevel, 'aal2');
+    expectData(await client.auth.signOut({ scope: 'local' }));
+
+    const signedIn = expectData(await client.auth.signInWithPassword({ email, password }));
+    assert.equal(expectData(await client.auth.mfa.getAuthenticatorAssuranceLevel()).currentLevel, 'aal1');
+    assert.equal(expectData(await client.rpc('session_meets_mfa')), false);
+    assert.deepEqual(expectData(await client.from('stories').select('id').eq('id', story.id)), []);
+    assert.deepEqual(expectData(await client.rpc('get_my_profile')), []);
+    const write = await client.rpc('create_broadcast_channel', { channel_name: 'Verification fixture' });
+    assert.equal(write.error?.code, '42501');
+    assert.ok((await client.storage.from('story-media').createSignedUrl(mediaPath, 30)).error);
+    assert.ok((await client.auth.mfa.unenroll({ factorId: factor.id })).error);
+
+    const beforeVerification = await fetch(origin + '/settings/story-history', {
+      redirect: 'manual', headers: { cookie: currentCookie() },
+    });
+    assert.equal(beforeVerification.status, 307);
+    assert.match(beforeVerification.headers.get('cache-control'), /no-store/);
+    const verificationUrl = new URL(beforeVerification.headers.get('location'), origin);
+    assert.equal(verificationUrl.pathname, '/auth/verify');
+    assert.equal(verificationUrl.searchParams.get('next'), '/settings/story-history');
+    await beforeVerification.body.cancel();
+    const mediaBefore = await fetch(origin + mediaUrl, { headers: { cookie: currentCookie() } });
+    assert.equal(mediaBefore.status, 403);
+    for (const route of ['/api/publish', '/api/moderation']) {
+      const response = await fetch(origin + route, {
+        method: 'POST', headers: { Authorization: `Bearer ${signedIn.session.access_token}` }, body: '{',
+      });
+      assert.equal(response.status, 403, route);
+      assert.match((await response.json()).message, /Verify your authenticator/);
+    }
+
+    const verified = expectData(await client.auth.mfa.challengeAndVerify({ factorId: factor.id, code: totp(factor.totp.secret) }));
+    assert.equal(expectData(await client.rpc('session_meets_mfa')), true);
+    assert.deepEqual(expectData(await client.from('stories').select('id').eq('id', story.id)), [{ id: story.id }]);
+    assert.equal(expectData(await client.rpc('get_my_profile'))[0].id, user.id);
+    assert.ok(expectData(await client.storage.from('story-media').createSignedUrl(mediaPath, 30)).signedUrl);
+    const protectedPage = await fetch(origin + '/settings/story-history', { headers: { cookie: currentCookie() }, redirect: 'manual' });
+    assert.equal(protectedPage.status, 200);
+    assert.match(await protectedPage.text(), /Story history/i);
+    const mediaAfter = await fetch(origin + mediaUrl, { headers: { cookie: currentCookie() } });
+    assert.equal(mediaAfter.status, 200);
+    await mediaAfter.body.cancel();
+    const publish = await fetch(origin + '/api/publish', {
+      method: 'POST', headers: { Authorization: `Bearer ${verified.access_token}` }, body: '{',
+    });
+    assert.equal(publish.status, 400, 'verified requests pass authorization before payload parsing');
+    await publish.body.cancel();
+    expectData(await client.auth.mfa.unenroll({ factorId: factor.id }));
+    expectData(await client.auth.signOut({ scope: 'local' }));
+    expectData(await client.auth.signInWithPassword({ email, password }));
+    assert.equal(expectData(await client.auth.mfa.getAuthenticatorAssuranceLevel()).currentLevel, 'aal1');
+    assert.equal(expectData(await client.rpc('session_meets_mfa')), true, 'removal returns the account to standard sign-in');
+  } finally {
+    if (mediaPath) await admin.storage.from('story-media').remove([mediaPath]);
+    await admin.auth.admin.deleteUser(user.id);
+  }
 });

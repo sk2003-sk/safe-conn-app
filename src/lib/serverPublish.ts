@@ -1,7 +1,8 @@
 import { createClient } from '@supabase/supabase-js';
 import OpenAI from 'openai';
 import { localModeration } from '@/lib/moderationFallback';
-import { key, url } from '@/lib/supabaseConfig';
+import { bearerAccess } from '@/lib/serverAuth';
+import { url } from '@/lib/supabaseConfig';
 import type { StorySticker } from '@/types';
 
 const MAX_TEXT = 4000;
@@ -34,11 +35,10 @@ function serviceClient() {
 
 export async function authenticatePublisher(accessToken: string | null) {
   if (!accessToken) throw new PublishError('Sign in to publish.', 401);
-  const { data, error } = await createClient(url, key, {
-    auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
-  }).auth.getUser(accessToken);
-  if (error || !data.user) throw new PublishError('Your session expired. Sign in again.', 401);
-  return data.user;
+  const access = await bearerAccess(accessToken);
+  if (access.status === 'challenge') throw new PublishError('Verify your authenticator before publishing.', 403);
+  if (access.status !== 'allowed') throw new PublishError('Your session expired. Sign in again.', 401);
+  return access.user;
 }
 
 export function validatePublishMedia(input: {

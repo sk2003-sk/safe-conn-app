@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { createClient } from '@supabase/supabase-js';
 import OpenAI from 'openai';
 import { localModeration } from '@/lib/moderationFallback';
+import { bearerAccess } from '@/lib/serverAuth';
 
 const CATEGORY_LABELS: Record<string, string> = {
   harassment: 'Harassment',
@@ -22,21 +22,6 @@ const CATEGORY_LABELS: Record<string, string> = {
 const MAX_TEXT = 4000;
 const MAX_IMAGE_CHARS = 8 * 1024 * 1024;
 
-const supabaseAuth =
-  process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY
-    ? createClient(process.env.NEXT_PUBLIC_SUPABASE_URL, process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY, {
-        auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
-      })
-    : null;
-
-async function requireUser(req: NextRequest) {
-  const match = req.headers.get('authorization')?.match(/^Bearer\s+(.+)$/i);
-  if (!supabaseAuth || !match) return false;
-
-  const { data, error } = await supabaseAuth.auth.getUser(match[1].trim());
-  return !error && Boolean(data.user);
-}
-
 let keyRejected = false;
 
 function labelFor(category: string) {
@@ -50,7 +35,12 @@ function apiKey() {
 }
 
 export async function POST(req: NextRequest) {
-  if (!(await requireUser(req))) {
+  const token = req.headers.get('authorization')?.match(/^Bearer\s+(.+)$/i)?.[1]?.trim() ?? null;
+  const access = await bearerAccess(token);
+  if (access.status === 'challenge') {
+    return NextResponse.json({ message: 'Verify your authenticator before using the safety check.' }, { status: 403 });
+  }
+  if (access.status !== 'allowed') {
     return NextResponse.json(
       { message: 'Sign in to use the safety check.' },
       { status: 401, headers: { 'WWW-Authenticate': 'Bearer' } },

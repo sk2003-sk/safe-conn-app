@@ -229,6 +229,28 @@ create index if not exists notifications_user_idx
 -- ---------------------------------------------------------------- helpers
 
 -- Username checks need to work before the visitor has an account (signup step 2).
+-- Accounts with a verified Auth factor must complete it in the current session.
+-- Keep Auth's private enrollment table behind this caller-specific boolean.
+create or replace function public.session_meets_mfa()
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select case
+    when auth.uid() is null then false
+    when auth.jwt() ->> 'aal' = 'aal2' then true
+    else not exists (
+      select 1 from auth.mfa_factors
+      where user_id = auth.uid() and status = 'verified'
+    )
+  end;
+$$;
+
+revoke all on function public.session_meets_mfa() from public, anon;
+grant execute on function public.session_meets_mfa() to authenticated;
+
 create or replace function public.username_taken(candidate text)
 returns boolean
 language sql
@@ -257,6 +279,9 @@ declare
   holder uuid;
   cleaned text := lower(trim(both '@' from candidate));
 begin
+  if not public.session_meets_mfa() then
+    raise insufficient_privilege using message = 'Complete sign-in verification first.';
+  end if;
   if uid is null then
     raise exception 'You must be signed in to choose a username.';
   end if;
@@ -301,7 +326,7 @@ stable
 as $$
   select *
   from public.profiles
-  where id = auth.uid();
+  where id = auth.uid() and (select public.session_meets_mfa());
 $$;
 
 revoke all on function public.get_my_profile() from public;
@@ -314,7 +339,7 @@ security definer
 set search_path = public
 stable
 as $$
-  select exists (
+  select (select public.session_meets_mfa()) and exists (
     select 1 from public.chats
     where id = cid
       and auth.uid() = any (participants)
@@ -336,7 +361,8 @@ security definer
 set search_path = public
 stable
 as $$
-  select auth.uid() = profile_id
+  select (select public.session_meets_mfa()) and (
+    auth.uid() = profile_id
     or exists (
       select 1 from public.profiles p
       where p.id = profile_id
@@ -352,7 +378,8 @@ as $$
             where f.follower_id = auth.uid() and f.following_id = profile_id
           )
         )
-    );
+    )
+  );
 $$;
 
 revoke all on function public.can_view_profile(uuid) from public;
@@ -365,7 +392,7 @@ security definer
 set search_path = public
 stable
 as $$
-  select exists (
+  select (select public.session_meets_mfa()) and exists (
     select 1 from public.stories s
     where s.id = story_id_input and (
       auth.uid() = s.user_id
@@ -407,6 +434,9 @@ declare
   stickers jsonb;
   poll jsonb;
 begin
+  if not public.session_meets_mfa() then
+    raise insufficient_privilege using message = 'Complete sign-in verification first.';
+  end if;
   if voter is null then raise insufficient_privilege using message = 'Sign in to vote.'; end if;
   if sticker_index_input is null or sticker_index_input < 0 or sticker_index_input > 7
     or option_index_input is null or option_index_input < 0 or option_index_input > 3 then
@@ -446,6 +476,9 @@ declare
   my_vote integer;
   option_count integer;
 begin
+  if not public.session_meets_mfa() then
+    raise insufficient_privilege using message = 'Complete sign-in verification first.';
+  end if;
   if auth.uid() is null then raise insufficient_privilege using message = 'Sign in to view poll results.'; end if;
   if not public.can_view_story(story_id_input) then
     raise insufficient_privilege using message = 'This story is not available to your account.';
@@ -493,6 +526,9 @@ declare
   requester_id uuid := auth.uid();
   target_visibility text;
 begin
+  if not public.session_meets_mfa() then
+    raise insufficient_privilege using message = 'Complete sign-in verification first.';
+  end if;
   if requester_id is null then raise insufficient_privilege using message = 'Sign in to follow people.'; end if;
   if target_id_input is null or target_id_input = requester_id then raise invalid_parameter_value using message = 'Choose another account.'; end if;
   select account_visibility into target_visibility from public.profiles where id = target_id_input;
@@ -516,6 +552,9 @@ set search_path = public
 as $$
 declare target uuid := auth.uid();
 begin
+  if not public.session_meets_mfa() then
+    raise insufficient_privilege using message = 'Complete sign-in verification first.';
+  end if;
   if target is null then raise insufficient_privilege using message = 'Sign in to approve requests.'; end if;
   if not exists (select 1 from public.follow_requests where requester_id = requester_id_input and target_id = target) then return false; end if;
   delete from public.follow_requests where requester_id = requester_id_input and target_id = target;
@@ -531,6 +570,9 @@ security definer
 set search_path = public
 as $$
 begin
+  if not public.session_meets_mfa() then
+    raise insufficient_privilege using message = 'Complete sign-in verification first.';
+  end if;
   delete from public.follow_requests where requester_id = requester_id_input and target_id = auth.uid();
   return found;
 end;
@@ -543,6 +585,9 @@ security definer
 set search_path = public
 as $$
 begin
+  if not public.session_meets_mfa() then
+    raise insufficient_privilege using message = 'Complete sign-in verification first.';
+  end if;
   delete from public.follow_requests where requester_id = auth.uid() and target_id = target_id_input;
   return found;
 end;
@@ -888,22 +933,37 @@ drop policy if exists "story highlights read audience" on public.story_highlight
 create policy "story highlights read audience" on public.story_highlights
   for select to authenticated using (public.can_view_profile(user_id));
 
+-- The highlight write policies verify ownership outside the Story read policy,
+-- which also queries Highlights. This keeps those policies from recursing.
+create or replace function public.owns_highlight_stories(selected_ids uuid[])
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select (select public.session_meets_mfa()) and not exists (
+    select 1 from unnest(selected_ids) as selected(id)
+    where not exists (
+      select 1 from public.stories s
+      where s.id = selected.id and s.user_id = (select auth.uid())
+    )
+  );
+$$;
+
+revoke all on function public.owns_highlight_stories(uuid[]) from public, anon;
+grant execute on function public.owns_highlight_stories(uuid[]) to authenticated;
+
 drop policy if exists "story highlights insert own" on public.story_highlights;
 create policy "story highlights insert own" on public.story_highlights
   for insert to authenticated with check (
-    auth.uid() = user_id and not exists (
-      select 1 from unnest(story_ids) sid
-      where not exists (select 1 from public.stories s where s.id = sid and s.user_id = auth.uid())
-    )
+    (select auth.uid()) = user_id and public.owns_highlight_stories(story_ids)
   );
 
 drop policy if exists "story highlights update own" on public.story_highlights;
 create policy "story highlights update own" on public.story_highlights
-  for update to authenticated using (auth.uid() = user_id) with check (
-    auth.uid() = user_id and not exists (
-      select 1 from unnest(story_ids) sid
-      where not exists (select 1 from public.stories s where s.id = sid and s.user_id = auth.uid())
-    )
+  for update to authenticated using ((select auth.uid()) = user_id) with check (
+    (select auth.uid()) = user_id and public.owns_highlight_stories(story_ids)
   );
 
 drop policy if exists "story highlights delete own" on public.story_highlights;
@@ -925,7 +985,8 @@ security definer
 set search_path = ''
 stable
 as $$
-  select auth.uid() = note_owner
+  select (select public.session_meets_mfa()) and (
+    auth.uid() = note_owner
     or (
       exists (
       select 1
@@ -938,7 +999,8 @@ as $$
       where (b.blocker_id = auth.uid() and b.blocked_id = note_owner)
          or (b.blocker_id = note_owner and b.blocked_id = auth.uid())
       )
-    );
+    )
+  );
 $$;
 revoke all on function public.can_view_note(uuid) from public, anon;
 grant execute on function public.can_view_note(uuid) to authenticated;
@@ -1029,6 +1091,9 @@ declare
   pair uuid[];
   chat_id uuid;
 begin
+  if not public.session_meets_mfa() then
+    raise insufficient_privilege using message = 'Complete sign-in verification first.';
+  end if;
   if caller_id is null then
     raise insufficient_privilege using message = 'Sign in to start a chat.';
   end if;
@@ -1072,6 +1137,9 @@ declare
   chat_id uuid;
   normalized_title text := pg_catalog.btrim(coalesce(group_title, ''));
 begin
+  if not public.session_meets_mfa() then
+    raise insufficient_privilege using message = 'Complete sign-in verification first.';
+  end if;
   if caller_id is null then
     raise insufficient_privilege using message = 'Sign in to create a group chat.';
   end if;
@@ -1127,6 +1195,9 @@ declare
   latest_incoming timestamptz;
   safe_read_through timestamptz;
 begin
+  if not public.session_meets_mfa() then
+    raise insufficient_privilege using message = 'Complete sign-in verification first.';
+  end if;
   if caller_id is null then
     raise insufficient_privilege using message = 'Sign in to update read status.';
   end if;
@@ -1165,6 +1236,9 @@ declare
   latest_incoming timestamptz;
   safe_delivered_through timestamptz;
 begin
+  if not public.session_meets_mfa() then
+    raise insufficient_privilege using message = 'Complete sign-in verification first.';
+  end if;
   if caller_id is null then
     raise insufficient_privilege using message = 'Sign in to update delivery status.';
   end if;
@@ -1440,7 +1514,7 @@ alter table public.broadcast_messages enable row level security;
 
 create or replace function public.is_broadcast_member(channel_input uuid)
 returns boolean language sql security definer set search_path = '' stable as $$
-  select exists (
+  select (select public.session_meets_mfa()) and exists (
     select 1 from public.broadcast_channel_members m
     where m.channel_id = channel_input and m.user_id = auth.uid()
   );
@@ -1456,6 +1530,9 @@ declare
   normalized_description text := pg_catalog.btrim(coalesce(channel_description, ''));
   new_channel uuid;
 begin
+  if not public.session_meets_mfa() then
+    raise insufficient_privilege using message = 'Complete sign-in verification first.';
+  end if;
   if caller is null then raise insufficient_privilege using message = 'Sign in to create a channel.'; end if;
   if pg_catalog.char_length(normalized_name) not between 1 and 60 then
     raise invalid_parameter_value using message = 'Channel names must be between 1 and 60 characters.';
@@ -1479,6 +1556,9 @@ declare
   caller uuid := auth.uid();
   owner uuid;
 begin
+  if not public.session_meets_mfa() then
+    raise insufficient_privilege using message = 'Complete sign-in verification first.';
+  end if;
   if caller is null then raise insufficient_privilege using message = 'Sign in to join a channel.'; end if;
   select owner_id into owner from public.broadcast_channels where id = channel_input;
   if owner is null then raise no_data_found using message = 'Channel not found.'; end if;
@@ -1496,6 +1576,9 @@ returns boolean language plpgsql security definer set search_path = '' as $$
 declare
   caller uuid := auth.uid();
 begin
+  if not public.session_meets_mfa() then
+    raise insufficient_privilege using message = 'Complete sign-in verification first.';
+  end if;
   if caller is null then raise insufficient_privilege using message = 'Sign in to leave a channel.'; end if;
   delete from public.broadcast_channel_members
     where channel_id = channel_input and user_id = caller and role = 'member';
@@ -1539,3 +1622,32 @@ do $$ begin
     alter publication supabase_realtime add table public.broadcast_messages;
   end if;
 end $$;
+
+-- Restrictive policies also cover direct database requests and Realtime reads.
+do $$
+declare
+  app_table text;
+begin
+  foreach app_table in array array[
+    'profiles', 'posts', 'post_likes', 'post_comments', 'follows', 'follow_requests',
+    'user_blocks', 'reports', 'saved_posts', 'saved_collections', 'stories', 'notes',
+    'story_highlights', 'story_poll_votes', 'chats', 'messages', 'chat_read_states',
+    'notifications', 'broadcast_channels', 'broadcast_channel_members', 'broadcast_messages'
+  ]
+  loop
+    execute format('drop policy if exists "require verified session" on public.%I', app_table);
+    execute format(
+      'create policy "require verified session" on public.%I as restrictive
+        for all to authenticated using ((select public.session_meets_mfa()))
+        with check ((select public.session_meets_mfa()))',
+      app_table
+    );
+  end loop;
+end;
+$$;
+
+drop policy if exists "require verified session for app media" on storage.objects;
+create policy "require verified session for app media" on storage.objects as restrictive
+  for all to authenticated
+  using (bucket_id not in ('media', 'story-media', 'chat-media') or (select public.session_meets_mfa()))
+  with check (bucket_id not in ('media', 'story-media', 'chat-media') or (select public.session_meets_mfa()));

@@ -46,7 +46,7 @@ export function AppShell({ children, initialUser }: { children: ReactNode; initi
   const isAuthRoute = pathname.startsWith('/auth');
   // Password recovery signs the user in before the new password is saved,
   // so /auth/reset must stay reachable while a session exists.
-  const reachableWhileSignedIn = pathname === '/auth/signup' || pathname === '/auth/reset';
+  const reachableWhileSignedIn = pathname === '/auth/signup' || pathname === '/auth/reset' || pathname === '/auth/verify';
 
   useEffect(() => {
     if (!ready) return;

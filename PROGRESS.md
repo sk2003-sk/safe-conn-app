@@ -277,3 +277,10 @@ Lint, TypeScript, and the production build pass. The additive `saved_collections
 - The Messages list and conversation sidebar use the existing note permissions, composer and storage.
 - Signed-in HTTP coverage checks the new placement, Home exclusion and note audience rules.
 - Pushed `24a7261` and deployed it as `dpl_9KH4CSrWpdLXbKVhdsXKLCoztdCf`. The signed-in production browser confirmed Notes is absent from Home, appears above search in Messages and opens the composer.
+
+## Phase 9 follow-up — two-step sign-in enforcement
+
+- Added an authenticator challenge to sign-in and password recovery, a safe return route, and server checks for protected pages and app APIs. Enrollment uses the SDK's QR image and lets members retry a settings load.
+- Added restrictive policies for 21 app tables and the app's Storage buckets. Added verification checks to privileged database functions while preserving their deployed bodies, including existing production differences. Fixed circular Story and Highlight write checks with an ownership-only function.
+- Verified with disposable Supabase. All 35 HTTP smoke and 16 database integration tests passed, including real authenticator enrollment and verification, private Story media, Highlight ownership, Realtime delivery and a password recovery email request.
+- Confirmed the hosted TOTP provider is enabled and ran the database migration inside a rollback-only production transaction before release.

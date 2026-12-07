@@ -52,7 +52,7 @@ export function isValidPassword(input: string) {
   return input.length >= MIN_PASSWORD_LENGTH;
 }
 
-export async function signInWithEmail(email: string, password: string): Promise<{ user: AuthUser }> {
+export async function signInWithEmail(email: string, password: string) {
   const { data, error } = await supabase.auth.signInWithPassword({
     email: normalizeEmail(email),
     password,
@@ -61,7 +61,10 @@ export async function signInWithEmail(email: string, password: string): Promise<
     console.error('Email sign-in failed', error);
     throw new Error(messageFor(error, 'Could not sign you in.'));
   }
-  return { user: { uid: data.user.id, email: data.user.email ?? null } };
+  return {
+    user: { uid: data.user.id, email: data.user.email ?? null },
+    requiresAuthenticator: Boolean(data.user.factors?.some((factor) => factor.status === 'verified')),
+  };
 }
 
 export async function signUpWithEmail(email: string, password: string): Promise<{ user: AuthUser }> {
@@ -94,6 +97,12 @@ export async function sendPasswordReset(email: string) {
 }
 
 export async function updatePassword(password: string) {
+  const { data: user, error: userError } = await supabase.auth.getUser();
+  if (userError || !user.user) throw new Error('Open a valid password reset link first.');
+  if (user.user.factors?.some((factor) => factor.status === 'verified')) {
+    const { data, error } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+    if (error || data.currentLevel !== 'aal2') throw new Error('Verify your authenticator before updating your password.');
+  }
   const { error } = await supabase.auth.updateUser({ password });
   if (error) {
     console.error('Password update failed', error);

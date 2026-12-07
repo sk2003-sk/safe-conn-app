@@ -25,6 +25,14 @@ export function AuthProvider({ children, initialUser }: { children: ReactNode; i
         return;
       }
 
+      const { data: assurance, error: assuranceError } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+      if (!current()) return;
+      if (assuranceError || (assurance.nextLevel === 'aal2' && assurance.currentLevel !== 'aal2')) {
+        setUser(null);
+        setReady(true);
+        return;
+      }
+
       if (serverUser?.uid === user.uid && !useAuthStore.getState().user) {
         setUser(serverUser);
         setReady(true);

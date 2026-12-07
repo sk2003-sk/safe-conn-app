@@ -10,6 +10,7 @@ import {
   signInWithEmail,
 } from '@/lib/authService';
 import { ensureUser } from '@/lib/userService';
+import { authenticatorPath } from '@/lib/mfaNavigation.mjs';
 import { sharedContentFromSearch } from '@/lib/postNavigation.mjs';
 import { useAuthStore } from '@/store/useAuthStore';
 import { toast } from '@/store/useToast';
@@ -52,6 +53,10 @@ export default function Login() {
     setLoading(true);
     try {
       const credential = await signInWithEmail(email, password);
+      if (credential.requiresAuthenticator) {
+        window.location.replace(authenticatorPath(sharedContent ?? '/posts'));
+        return;
+      }
       const profile = await ensureUser(credential.user);
       setUser(profile);
       toast.success('Welcome back.');

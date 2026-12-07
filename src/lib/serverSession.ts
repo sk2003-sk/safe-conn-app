@@ -11,7 +11,10 @@ export const getServerIdentity = cache(async () => {
     cookies: { getAll: () => cookieStore.getAll() },
   });
   const { data, error } = await client.auth.getClaims();
-  return { client, uid: error ? null : data?.claims.sub ?? null, metadata: data?.claims.user_metadata };
+  return {
+    client, uid: error ? null : data?.claims.sub ?? null,
+    metadata: data?.claims.user_metadata, assuranceLevel: data?.claims.aal,
+  };
 });
 
 export const getServerSession = cache(async () => {

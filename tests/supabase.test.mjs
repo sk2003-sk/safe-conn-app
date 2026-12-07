@@ -84,9 +84,10 @@ test('notes require mutual follows, expire after 24 hours, and reject direct wri
   assert.deepEqual(result(await bob.client.from('notes').select('id').eq('id', note.id)), [{ id: note.id }]);
   assert.deepEqual(result(await outsider.client.from('notes').select('id').eq('id', note.id)), []);
 
+  const fixtureTime = Date.now();
   result(await admin.from('notes').insert({ user_id: mallory.id, text: 'Expired note',
-    created_at: new Date(Date.now() - 25 * 60 * 60 * 1000).toISOString(),
-    expires_at: new Date(Date.now() - 60 * 60 * 1000).toISOString() }));
+    created_at: new Date(fixtureTime - 25 * 60 * 60 * 1000).toISOString(),
+    expires_at: new Date(fixtureTime - 60 * 60 * 1000).toISOString() }));
   assert.deepEqual(result(await mallory.client.from('notes').select('id')), []);
 
   result(await bob.client.from('user_blocks').insert({ blocker_id: bob.id, blocked_id: alice.id }));
@@ -314,6 +315,10 @@ test('highlighted archived stories are visible only to the profile audience', as
   const highlight = result(await alice.client.from('story_highlights').insert({
     user_id: alice.id, title: 'Favorites', story_ids: [archived.id],
   }).select('id').single());
+  const foreignStory = await outsider.client.from('story_highlights').insert({
+    user_id: outsider.id, title: 'Someone else’s Story', story_ids: [archived.id],
+  });
+  assert.equal(foreignStory.error?.code, '42501');
   assert.deepEqual(result(await outsider.client.from('story_highlights').select('title').eq('id', highlight.id)), [{ title: 'Favorites' }]);
   assert.deepEqual(result(await outsider.client.from('stories').select('id').eq('id', archived.id)), [{ id: archived.id }]);
   const unauthorizedUpdate = await outsider.client.from('story_highlights').update({ title: 'Tampered' }).eq('id', highlight.id).select('id');
@@ -364,24 +369,24 @@ test('private chat membership, realtime message, and chat media', async () => {
 
   const { session } = result(await bob.client.auth.getSession());
   await bob.client.realtime.setAuth(session.access_token);
-  let signalSubscribed;
+  let signalChangesReady;
   let signalMessage;
-  const subscribed = new Promise((resolve) => { signalSubscribed = resolve; });
+  const changesReady = new Promise((resolve) => { signalChangesReady = resolve; });
   const messageReceived = new Promise((resolve) => { signalMessage = resolve; });
   const channel = bob.client.channel(`chat-${chat.id}`)
+    .on('system', {}, ({ extension, status }) => {
+      if (extension === 'postgres_changes') signalChangesReady(status);
+    })
     .on('postgres_changes', {
       event: 'INSERT', schema: 'public', table: 'messages', filter: `chat_id=eq.${chat.id}`,
     }, ({ new: message }) => signalMessage(message))
     .subscribe((status) => {
-      if (status !== 'CLOSED') signalSubscribed(status);
+      if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') signalChangesReady(status);
     });
-  const status = await Promise.race([subscribed, new Promise((resolve) => {
+  const status = await Promise.race([changesReady, new Promise((resolve) => {
     AbortSignal.timeout(12_000).addEventListener('abort', () => resolve('TIMED_OUT'));
   })]);
-  assert.equal(status, 'SUBSCRIBED');
-  // The local Realtime service reports the channel join before its replication
-  // worker has fully attached; give that worker a short startup window.
-  await new Promise((resolve) => setTimeout(resolve, 250));
+  assert.equal(status, 'ok', 'Postgres Changes must be listening before the test sends a message');
   result(await alice.client.from('messages').insert({ chat_id: chat.id, sender_id: alice.id, content: 'Hello from Alice' }));
   const message = await Promise.race([messageReceived, new Promise((resolve) => {
     AbortSignal.timeout(12_000).addEventListener('abort', () => resolve(null));

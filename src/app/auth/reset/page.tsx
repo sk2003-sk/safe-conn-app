@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { MIN_PASSWORD_LENGTH, isValidPassword, updatePassword } from '@/lib/authService';
 import { supabase } from '@/lib/supabase';
+import { authenticatorPath } from '@/lib/mfaNavigation.mjs';
 import { toast } from '@/store/useToast';
 import { Icon } from '@/components/ui/Icon';
 import { Logo } from '@/components/ui/Logo';
@@ -24,6 +25,18 @@ export default function ResetPasswordPage() {
 
   useEffect(() => {
     let active = true;
+    let request = 0;
+    async function prepareReset() {
+      const current = ++request;
+      const { data, error } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+      if (!active || current !== request) return;
+      if (error || !data.currentLevel) return;
+      if (data.nextLevel === 'aal2' && data.currentLevel !== 'aal2') {
+        window.location.replace(authenticatorPath('/auth/reset'));
+        return;
+      }
+      setPhase('ready');
+    }
 
     const hashParams = new URLSearchParams(window.location.hash.replace(/^#/, ''));
     const queryParams = new URLSearchParams(window.location.search);
@@ -36,7 +49,7 @@ export default function ResetPasswordPage() {
 
     const { data: subscription } = supabase.auth.onAuthStateChange((event, session) => {
       if (!active) return;
-      if (event === 'PASSWORD_RECOVERY' || session) setPhase('ready');
+      if (event === 'PASSWORD_RECOVERY' || session) setTimeout(() => { void prepareReset(); }, 0);
     });
 
     const tokenHash = queryParams.get('token_hash');
@@ -53,7 +66,8 @@ export default function ResetPasswordPage() {
             setPhase('invalid');
             return;
           }
-          setPhase(data.session ? 'ready' : 'invalid');
+          if (data.session) void prepareReset();
+          else setPhase('invalid');
         });
       return () => {
         active = false;
@@ -62,7 +76,7 @@ export default function ResetPasswordPage() {
     }
 
     void supabase.auth.getSession().then(({ data }) => {
-      if (active && data.session) setPhase('ready');
+      if (active && data.session) void prepareReset();
     });
 
     const timer = setTimeout(() => {

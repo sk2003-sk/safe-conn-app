@@ -211,3 +211,9 @@ Production deployment `dpl_Am2W2kSac5H4ZUriWzqVQEQG7irF` is Ready. The signed-in
 Lint, optimized build and TypeScript passed. All 32 HTTP smoke tests passed with disposable local Supabase. The signed-in test confirms Home does not render or serialize Notes, both Messages routes render the viewer's note, and neither Messages route includes a note outside the viewer's audience. All 15 runnable database tests passed. The SMTP-dependent password recovery test was skipped.
 
 Production deployment `dpl_9KH4CSrWpdLXbKVhdsXKLCoztdCf` is Ready. The signed-in browser verified that Home still showed Stories, that Notes appeared above search in Messages, and that the composer opened and closed.
+
+## Two-step sign-in enforcement
+
+All 35 HTTP smoke tests and 16 database integration tests passed on disposable Supabase with TOTP and a local mail capture service enabled. The new test enrolls an Auth factor, signs in again with the password, verifies denial for protected pages, app APIs, private Storage, tables and privileged RPCs, then verifies access after the code is accepted. Removing the factor restores standard sign-in. Highlight tests also verify a member cannot add another member's Story to their own Highlight.
+
+The Realtime integration now waits for the server's Postgres Changes readiness signal before sending its fixture, replacing a timing-dependent delay. The expired Note fixture now uses a single clock reading. Production preflight found differences in ten function bodies, so the migration adds a guard to each deployed body without substituting the repository version. A rollback-only dry run returned 22 restrictive policies and 21 guarded functions, including the new Highlight ownership helper.

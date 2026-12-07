@@ -1,13 +1,19 @@
 import { getServerIdentity } from '@/lib/serverSession';
+import { cookieAccess } from '@/lib/serverAuth';
 import { legacyStoryMediaPath, STORY_ID_PATTERN, STORY_MEDIA_BUCKET, storyMediaPath } from '@/lib/storyMedia';
 import { url } from '@/lib/supabaseConfig';
 
 const privateHeaders = { 'Cache-Control': 'private, no-store' };
 
 export async function GET(request: Request, { params }: { params: Promise<{ storyId: string }> }) {
-  const [{ storyId }, { client, uid }] = await Promise.all([params, getServerIdentity()]);
+  const [{ storyId }, { client, uid, assuranceLevel }] = await Promise.all([params, getServerIdentity()]);
   if (!uid) return new Response(null, { status: 401, headers: privateHeaders });
   if (!STORY_ID_PATTERN.test(storyId)) return new Response(null, { status: 404, headers: privateHeaders });
+  const access = await cookieAccess(client, assuranceLevel);
+  if (access !== 'allowed') {
+    const status = { challenge: 403, unauthenticated: 401, unavailable: 503 }[access];
+    return new Response(null, { status, headers: privateHeaders });
+  }
 
   const { data: story, error } = await client.from('stories').select('user_id,file_url,file_type').eq('id', storyId).maybeSingle();
   if (error) return new Response(null, { status: 503, headers: privateHeaders });
