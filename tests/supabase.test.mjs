@@ -3,6 +3,7 @@ import { readFile } from 'node:fs/promises';
 import { randomUUID } from 'node:crypto';
 import { after, before, test } from 'node:test';
 import { createClient } from '@supabase/supabase-js';
+import { searchChatMessages } from '../src/lib/messageSearch.mjs';
 
 const url = new URL(process.env.API_URL ?? 'http://127.0.0.1:54321');
 assert.ok(['127.0.0.1', 'localhost', '[::1]'].includes(url.hostname), 'Use a disposable local Supabase project');
@@ -542,4 +543,32 @@ test('message replies preserve a same-chat quote and deny cross-chat references'
   assert.deepEqual(result(await readReply(bob.client, reply.id)), [{ id: reply.id, reply_to_id: null, quote: null }]);
   const remaining = result(await bob.client.from('messages').select('chat_id,content').eq('id', reply.id).single());
   assert.deepEqual(remaining, { chat_id: directId, content: 'Direct reply' });
+});
+
+test('message history search is scoped to the conversation and pages past tied timestamps', async () => {
+  const directId = result(await alice.client.rpc('get_or_create_direct_chat', { other_id: bob.id }));
+  const groupId = result(await alice.client.rpc('create_group_chat', {
+    group_title: 'Search fixtures', member_ids: [bob.id, outsider.id],
+  }));
+  const history = Array.from({ length: 22 }, (_, index) => ({
+    id: randomUUID(), chat_id: groupId, sender_id: index % 2 ? alice.id : bob.id,
+    content: `Old search fixture ${index}: Blue café`, created_at: '2024-02-01T13:00:00.765432Z',
+  }));
+  const direct = { id: randomUUID(), chat_id: directId, sender_id: bob.id, content: 'Blue café in a direct chat' };
+  const recent = Array.from({ length: 501 }, () => ({
+    chat_id: groupId, sender_id: outsider.id, content: 'Blue but missing the second term',
+  }));
+  result(await admin.from('messages').insert([...history, direct, ...recent], { defaultToNull: false }));
+
+  const first = await searchChatMessages(bob.client, groupId, 'BLUE, CAFÉ');
+  assert.equal(first.messages.length, 20);
+  assert.ok(first.next);
+  result(await admin.from('messages').insert({ chat_id: groupId, sender_id: alice.id, content: 'New blue café' }));
+  const second = await searchChatMessages(bob.client, groupId, 'BLUE, CAFÉ', { before: first.next });
+  assert.equal(second.next, null);
+  assert.deepEqual([...first.messages, ...second.messages].map(({ id }) => id), history.map(({ id }) => id).sort().reverse());
+  assert.deepEqual((await searchChatMessages(bob.client, directId, 'café blue')).messages.map(({ id }) => id), [direct.id]);
+  assert.deepEqual(await searchChatMessages(outsider.client, directId, 'blue café'), { messages: [], next: null });
+  assert.deepEqual(await searchChatMessages(mallory.client, groupId, 'blue café'), { messages: [], next: null });
+  assert.deepEqual(await searchChatMessages(bob.client, groupId, 'absent term'), { messages: [], next: null });
 });

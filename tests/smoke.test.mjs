@@ -458,9 +458,11 @@ test('signed-in SSR renders social routes and keeps creator insights scoped to t
   assert.ok(conversation.includes('>Server rendered chat fixture<'));
   assert.ok(conversation.includes('>Server rendered message reply<'));
   assert.match(conversation, /class="message-quote"[^>]*aria-label="Go to original message from [^"]+: Server rendered chat fixture"/);
+  assert.match(conversation, /aria-label="Search this conversation"/);
   assert.ok(!feed.includes('class="notes-rail"') && !feed.includes(ownNote), 'Home must not render or serialize Notes');
   for (const messagesPage of [chat, conversation]) {
     assert.match(messagesPage, /<section class="notes-rail" aria-label="Notes">/);
+    assert.match(messagesPage, /aria-label="Search conversations"/);
     assert.ok(messagesPage.includes(ownNote), 'Messages must render the signed-in member’s note');
     assert.ok(!messagesPage.includes(unrelatedNote), 'Messages must not expose a note outside the audience');
   }

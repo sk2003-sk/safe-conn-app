@@ -852,6 +852,75 @@ select.input option {
   white-space: nowrap;
 }
 
+.chat-search-toggle {
+  flex: 0 0 auto;
+}
+
+.chat-message-search {
+  max-height: min(22rem, 40dvh);
+  overflow: auto;
+  padding: 10px clamp(12px, 2vw, 18px);
+  border-bottom: 1px solid var(--line);
+  background: var(--surface);
+
+  form {
+    display: flex;
+    gap: 8px;
+  }
+
+  .rail-search {
+    flex: 1;
+    min-width: 0;
+  }
+}
+
+.chat-search-results {
+  ul {
+    list-style: none;
+    margin: 0 0 8px;
+    padding: 0;
+  }
+
+  li {
+    border-top: 1px solid var(--line);
+    padding: 8px 0;
+    overflow-wrap: anywhere;
+  }
+
+  summary {
+    cursor: pointer;
+    font-size: 13px;
+  }
+
+  time {
+    margin-inline-start: 8px;
+    color: var(--muted-2);
+    font-size: 11px;
+  }
+
+  summary span {
+    display: block;
+    margin-top: 4px;
+  }
+
+  details[open] summary span {
+    display: none;
+  }
+
+  details p {
+    margin: 4px 0 0;
+    white-space: pre-wrap;
+    font-size: 13px;
+  }
+}
+
+.chat-search-status {
+  margin: 8px 0;
+  color: var(--muted-2);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
 .messages {
   flex: 1;
   min-height: 0;

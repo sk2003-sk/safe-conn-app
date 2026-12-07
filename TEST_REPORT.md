@@ -235,3 +235,7 @@ All 36 HTTP smoke tests and 18 integration tests passed on disposable Supabase. 
 The local browser test selected Reply in a signed-in group, confirmed focus moved into the composer, sent the reply, followed the quote to the original and verified the quote and reply after reload.
 
 Production deployment `dpl_EyBj7yWUhZD51hbHLrXoP2sskhw5` is Ready. Catalog verification after migration confirmed the reply field, same-conversation reference, RLS-aware lookup and authenticated-only execution. The live browser check could not run because automatic approval review reached a usage limit.
+
+## Conversation and message search
+
+Lint, the production build and type checking passed. All 36 HTTP smoke tests and 19 Supabase integration tests passed with disposable Supabase. The signed-in SSR test checks the conversation filter and message search controls and still verifies Notes appear in Messages and are absent from Home. The database test calls the same query as the app and checks that only the selected conversation matches, nonmembers receive no results, and old matches remain reachable beyond the 500 most recent messages. Pagination preserves microsecond timestamps and keeps tied results stable when a newer match arrives between pages.

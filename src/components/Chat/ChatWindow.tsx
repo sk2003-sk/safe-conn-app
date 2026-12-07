@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAuthStore } from '@/store/useAuthStore';
 import { useChatUI } from '@/contexts/ChatContext';
@@ -10,6 +10,7 @@ import { getUser } from '@/lib/userService';
 import type { Chat, ChatMessage, ChatReplyQuote, UserProfile } from '@/types';
 import MessageList from './MessageList';
 import MessageInput from './MessageInput';
+import { MessageSearch } from './MessageSearch';
 import { Avatar } from '@/components/ui/Avatar';
 import { Icon } from '@/components/ui/Icon';
 
@@ -27,6 +28,13 @@ export default function ChatWindow({ chatId, initialChat, initialMessages, viewe
   const [memberProfiles, setMemberProfiles] = useState<Record<string, UserProfile | null>>({});
   const [error, setError] = useState('');
   const [replyDraft, setReplyDraft] = useState<ChatReplyQuote | null>(null);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const searchToggle = useRef<HTMLButtonElement>(null);
+
+  function closeSearch() {
+    setSearchOpen(false);
+    searchToggle.current?.focus();
+  }
 
   useEffect(() => {
     if (!userId) return;
@@ -120,7 +128,16 @@ export default function ChatWindow({ chatId, initialChat, initialMessages, viewe
           <Icon name="shield" size={13} />
           AI protected
         </span>
+        <button ref={searchToggle} type="button" className="icon-btn chat-search-toggle"
+          aria-expanded={searchOpen} aria-controls={searchOpen ? 'chat-message-search' : undefined}
+          aria-label={searchOpen ? 'Close message search' : 'Search this conversation'}
+          onClick={() => searchOpen ? closeSearch() : setSearchOpen(true)}>
+          <Icon name={searchOpen ? 'x' : 'search'} size={18} />
+        </button>
       </header>
+
+      {searchOpen ? <MessageSearch chatId={chatId} onClose={closeSearch}
+        senderName={(id) => id === userId ? 'You' : memberProfiles[id]?.name || (isGroup ? 'Member' : name)} /> : null}
 
       <MessageList
         key={chatId}

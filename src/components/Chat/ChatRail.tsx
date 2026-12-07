@@ -22,6 +22,7 @@ export function ChatRail() {
   const { rows, loading, error } = useChats(user?.uid);
 
   const [term, setTerm] = useState('');
+  const [conversationTerm, setConversationTerm] = useState('');
   const [results, setResults] = useState<UserProfile[]>([]);
   const [searching, setSearching] = useState(false);
   const [creating, setCreating] = useState(false);
@@ -100,6 +101,14 @@ export function ChatRail() {
     }
   };
 
+  const conversationQuery = conversationTerm.trim().toLocaleLowerCase();
+  const matchingRows = conversationQuery ? rows.filter(({ displayName, members }) => (
+    displayName.toLocaleLowerCase().includes(conversationQuery) || members.some(({ name, username }) => (
+      name.toLocaleLowerCase().includes(conversationQuery) ||
+      Boolean(username && `@${username.toLocaleLowerCase()}`.includes(conversationQuery))
+    ))
+  )) : rows;
+
   return (
     <div className="rail">
       <div className="rail-search">
@@ -172,6 +181,17 @@ export function ChatRail() {
       ) : null}
 
       <div className="rail-label">Conversations</div>
+      <div className="rail-search">
+        <Icon name="search" size={15} />
+        <input
+          type="search"
+          value={conversationTerm}
+          onChange={(event) => setConversationTerm(event.target.value)}
+          placeholder="Search conversations"
+          aria-label="Search conversations"
+          autoComplete="off"
+        />
+      </div>
 
       <div className="rail-list">
         {loading ? (
@@ -182,8 +202,10 @@ export function ChatRail() {
           <div className="rail-empty">{error}</div>
         ) : rows.length === 0 ? (
           <div className="rail-empty">No conversations yet. Search for a person above.</div>
+        ) : matchingRows.length === 0 ? (
+          <div className="rail-empty" role="status">No conversations match your search.</div>
         ) : (
-          rows.map(({ chat, other, displayName, preview, time }) => (
+          matchingRows.map(({ chat, other, displayName, preview, time }) => (
             <button
               key={chat.id}
               type="button"
