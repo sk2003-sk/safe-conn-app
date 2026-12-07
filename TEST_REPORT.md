@@ -233,3 +233,5 @@ Production deployment `dpl_FMV3LQMSo87PxhzBgrCtFK2iNLjp` is Ready. A separate ca
 All 36 HTTP smoke tests and 18 integration tests passed on disposable Supabase. Smoke checks verify the signed-in response renders a quoted reply. Database checks cover direct and group quotes, denial for outsiders, rejection of cross-chat references and self-references, and keeping a reply after its original is deleted.
 
 The local browser test selected Reply in a signed-in group, confirmed focus moved into the composer, sent the reply, followed the quote to the original and verified the quote and reply after reload.
+
+Production deployment `dpl_EyBj7yWUhZD51hbHLrXoP2sskhw5` is Ready. Catalog verification after migration confirmed the reply field, same-conversation reference, RLS-aware lookup and authenticated-only execution. The live browser check could not run because automatic approval review reached a usage limit.
