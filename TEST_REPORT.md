@@ -245,3 +245,7 @@ Vercel reported production deployment `dpl_4P6ypasxYGyG45R4LoBQXLC36nam` as Read
 ## Message editing
 
 Lint, build and type checking passed with 36 HTTP smoke tests and 20 Supabase integration tests. The authenticated HTTP checks exercise a successful edit, moderation rejection, denial for another sender and rejection of one of two concurrent updates using the same version. They also verify two-step enforcement and the server-rendered Edited label. Database checks cover direct-write denial, protection against spoofed edit timestamps, same-chat authorization, preserved legacy Story context and quoted reply metadata. The production preflight and rollback-only migration check passed.
+
+The local signed-in browser saved an edit, showed the new text in the conversation and rail, found it by searching the updated text, and showed the edit after reload. The conversation filter showed its empty state for a nonmatching term.
+
+Production deployment `dpl_H2ezW5LwjbvRVF1W9LdjRLzR35EW` is Ready. The committed Supabase schema exposes the edit function only to the service role and prevents clients from setting edited timestamps on new messages. Automatic approval review denied observation of the existing signed-in production tab. The edit and search interactions were exercised on the disposable stack.
