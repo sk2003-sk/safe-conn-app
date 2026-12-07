@@ -448,3 +448,51 @@ test('group chats validate membership, keep chats private, and deliver messages 
   assert.equal(result(await alice.client.from('notifications').select('id').eq('chat_id', chatId)).length, 1);
   assert.equal(result(await outsider.client.from('notifications').select('id').eq('chat_id', chatId)).length, 1);
 });
+
+test('private group attachments can be shared only by a member in their own conversation path', async () => {
+  const chatId = result(await alice.client.rpc('create_group_chat', {
+    group_title: 'Group media', member_ids: [bob.id, outsider.id],
+  }));
+  const directId = result(await alice.client.rpc('get_or_create_direct_chat', { other_id: bob.id }));
+  const senderFiles = alice.client.storage.from('chat-media');
+  const outsiderFiles = mallory.client.storage.from('chat-media');
+  const path = `${alice.id}/chats/${chatId}/group-fixture.txt`;
+  const otherChatPath = `${alice.id}/chats/${directId}/direct-fixture.txt`;
+  const options = { contentType: 'text/plain' };
+
+  try {
+    result(await senderFiles.upload(path, 'Private group attachment', options));
+    const shared = result(await alice.client.from('messages').insert({
+      chat_id: chatId, sender_id: alice.id, content: 'Group attachment', file_url: path, file_type: 'document',
+    }).select('id,file_url').single());
+    assert.equal(shared.file_url, path);
+
+    for (const member of [bob, outsider]) {
+      const files = member.client.storage.from('chat-media');
+      const blob = result(await files.download(path));
+      assert.equal(await blob.text(), 'Private group attachment');
+      assert.ok(result(await files.createSignedUrl(path, 60)).signedUrl);
+      assert.deepEqual(result(await member.client.from('messages').select('id').eq('id', shared.id)), [{ id: shared.id }]);
+    }
+
+    assert.ok((await outsiderFiles.download(path)).error);
+    assert.ok((await outsiderFiles.createSignedUrl(path, 60)).error);
+    assert.ok((await outsiderFiles.upload(`${mallory.id}/chats/${chatId}/unauthorized.txt`, 'denied', options)).error);
+    assert.ok((await bob.client.storage.from('chat-media').upload(`${alice.id}/chats/${chatId}/impersonated.txt`, 'denied', options)).error);
+    assert.ok((await bob.client.storage.from('chat-media').update(path, 'modified', options)).error);
+
+    result(await senderFiles.upload(otherChatPath, 'Private direct attachment', options));
+    for (const attachment of [
+      { sender_id: alice.id, chat_id: chatId, file_url: otherChatPath, file_type: 'document', client: alice.client },
+      { sender_id: bob.id, chat_id: chatId, file_url: path, file_type: 'document', client: bob.client },
+      { sender_id: alice.id, chat_id: chatId, file_url: path + '-missing', file_type: 'document', client: alice.client },
+    ]) {
+      const { client, ...message } = attachment;
+      assert.equal((await client.from('messages').insert(message)).error?.code, '42501');
+    }
+    assert.ok((await outsider.client.storage.from('chat-media').download(otherChatPath)).error);
+    assert.ok((await senderFiles.upload(`${alice.id}/chats/unknown/group-fixture.txt`, 'denied', options)).error);
+  } finally {
+    await admin.storage.from('chat-media').remove([path, otherChatPath]);
+  }
+});

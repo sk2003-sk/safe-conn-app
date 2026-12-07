@@ -285,3 +285,10 @@ Lint, TypeScript, and the production build pass. The additive `saved_collections
 - Verified with disposable Supabase. All 35 HTTP smoke and 16 database integration tests passed, including real authenticator enrollment and verification, private Story media, Highlight ownership, Realtime delivery and a password recovery email request.
 - Confirmed the hosted TOTP provider is enabled and ran the database migration inside a rollback-only production transaction before release.
 - Pushed `b124266` and deployed it as `dpl_EB5PGADFBtJq32gPBPGR4NxxRW92`. Applied `20261207_require_enrolled_mfa.sql` after the application deployment was ready. The live database confirmed 22 restrictive policies and 21 guarded functions. The signed-in production Settings page loaded the authenticator setup control. Existing production accounts were not enrolled or changed during this check.
+
+## Phase 7 follow-up — private group attachments
+
+- Replaced the direct-only Storage checks with the conversation membership rule used by messages. Members can read eligible chat attachments, and writes require the member's own conversation path.
+- Added a restrictive message insert policy that verifies the file exists in private Storage and belongs to the sender and the conversation. Existing messages retain their read rules. The composer now checks the private upload size limit when a file is selected.
+- The attachment integration test reproduced the previous upload failure. It passes after the migration, including member downloads, signed URL authorization, denial for outsiders and rejection of cross-chat or nonexistent references. All 35 smoke tests and 17 integration tests passed.
+- The production preflight found no existing group attachments or nested legacy paths. A rollback-only run confirmed the new policies compile and the bucket and MFA protections remain in place.

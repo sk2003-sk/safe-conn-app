@@ -4,7 +4,7 @@ import { useRef, useState } from 'react';
 import { useAuthStore } from '@/store/useAuthStore';
 import { sendMessage } from '@/lib/chatService';
 import { moderateContent } from '@/lib/moderation';
-import { MAX_UPLOAD_BYTES, fileKind, uploadFile } from '@/lib/storage';
+import { fileKind, uploadFile, validateSocialMediaSize } from '@/lib/storage';
 import { toast } from '@/store/useToast';
 import { Icon } from '@/components/ui/Icon';
 import { SafetyDialog } from '@/components/ui/Dialog';
@@ -33,8 +33,9 @@ export default function MessageInput({ chatId }: { chatId: string }) {
     const selected = event.target.files?.[0] || null;
     event.target.value = '';
     if (!selected) return;
-    if (!selected.type.startsWith('image/') && selected.size > MAX_UPLOAD_BYTES) {
-      toast.error('Videos and files must be 100 MB or smaller.');
+    const sizeError = validateSocialMediaSize(selected, false);
+    if (sizeError) {
+      toast.error(sizeError);
       return;
     }
     setFile(selected);

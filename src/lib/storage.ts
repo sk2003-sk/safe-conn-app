@@ -226,6 +226,9 @@ export async function uploadFile(folder: string, file: File) {
       throw new Error(`Files must be ${MAX_FILE_LABEL} or smaller.`);
     }
     if (message.includes('row-level security') || message.includes('unauthorized')) {
+      if (bucket === CHAT_MEDIA_BUCKET) {
+        throw new Error('You need access to this conversation to attach files.');
+      }
       throw new Error('You can only upload files while signed in.');
     }
     if (message.includes('quota') || message.includes('exceeded')) {

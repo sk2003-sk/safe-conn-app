@@ -219,3 +219,9 @@ All 35 HTTP smoke tests and 16 database integration tests passed on disposable S
 The Realtime integration now waits for the server's Postgres Changes readiness signal before sending its fixture, replacing a timing-dependent delay. The expired Note fixture now uses a single clock reading. Production preflight found differences in ten function bodies, so the migration adds a guard to each deployed body without substituting the repository version. A rollback-only dry run returned 22 restrictive policies and 21 guarded functions, including the new Highlight ownership helper.
 
 Production deployment `dpl_EB5PGADFBtJq32gPBPGR4NxxRW92` is Ready. A separate catalog query after the committed production migration confirmed the same policies and function guards, authenticated-only access to the session check, and the new Highlight ownership policy. Signed-in Settings rendered and loaded the setup control. The full factor enrollment and verification flow was exercised on the disposable stack.
+
+## Private group attachments
+
+All 35 HTTP smoke tests and 17 integration tests passed with disposable Supabase. The new integration test first reproduced a group member's upload failure under the direct-only policy. With the migration, both recipients can download and sign a URL for the attachment. Outsiders cannot upload, download or sign a URL. The test also rejects changes by another member and new messages that reference another conversation, someone else's path, or a missing file. Direct chat and MFA coverage passed.
+
+The production dry run returned four membership policies and the expected message guard. It also confirmed the bucket remains private and the existing MFA Storage policy remains installed.
