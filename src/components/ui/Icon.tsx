@@ -15,6 +15,7 @@ export type IconName =
   | 'arrow-up'
   | 'arrow-left'
   | 'reply'
+  | 'forward'
   | 'edit'
   | 'check'
   | 'x'
@@ -43,6 +44,7 @@ export type IconName =
 
 const shapes: Record<IconName, ReactNode> = {
   reply: <path d="M9 6l-5 5 5 5M4 11h9a6 6 0 0 1 6 6v1" />,
+  forward: <path d="m15 6 5 5-5 5m5-5h-9a6 6 0 0 0-6 6v1" />,
   edit: <path d="m15 5 4 4M4 20l4.5-1 11-11a2.8 2.8 0 0 0-4-4l-11 11L4 20Z" />,
   settings: (
     <>

@@ -6,6 +6,8 @@ import { useChatUI } from '@/contexts/ChatContext';
 import ChatWindow from '@/components/Chat/ChatWindow';
 import { ChatRail } from '@/components/Chat/ChatRail';
 import { Icon } from '@/components/ui/Icon';
+import { useChats } from '@/hooks/useChats';
+import { useAuthStore } from '@/store/useAuthStore';
 
 export function ChatWorkspace({ notes, initialChatId, initialChat, initialMessages, viewerId }: {
   notes: ReactNode;
@@ -15,6 +17,8 @@ export function ChatWorkspace({ notes, initialChatId, initialChat, initialMessag
   viewerId?: string;
 }) {
   const { selectedChatId, openChat, closeChat } = useChatUI();
+  const userId = useAuthStore((state) => state.user?.uid) ?? viewerId;
+  const conversations = useChats(userId);
 
   useEffect(() => {
     if (initialChatId) openChat(initialChatId);
@@ -30,12 +34,13 @@ export function ChatWorkspace({ notes, initialChatId, initialChat, initialMessag
           <h1>Messages</h1>
         </header>
         <Suspense fallback={null}>{notes}</Suspense>
-        <ChatRail />
+        <ChatRail conversations={conversations} />
       </section>
 
       <section className="dm-pane">
         {activeChatId ? (
-          <ChatWindow key={activeChatId} chatId={activeChatId} initialChat={initialChat} initialMessages={initialMessages} viewerId={viewerId} />
+          <ChatWindow key={activeChatId} chatId={activeChatId} initialChat={initialChat} initialMessages={initialMessages}
+            viewerId={viewerId} conversations={conversations} />
         ) : (
           <div className="chat-empty">
             <div className="chat-empty-inner">

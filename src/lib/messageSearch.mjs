@@ -2,7 +2,7 @@ export const MESSAGE_SEARCH_LIMIT = 160;
 const PAGE_SIZE = 20;
 
 /**
- * @typedef {{id: string, sender_id: string, content: string, created_at: string, story_id: string | null}} MessageSearchHit
+ * @typedef {{id: string, sender_id: string, content: string, created_at: string, story_id: string | null, forwarded: boolean}} MessageSearchHit
  * @typedef {Pick<MessageSearchHit, 'id' | 'created_at'>} MessageSearchCursor
  */
 
@@ -18,7 +18,7 @@ export async function searchChatMessages(client, chatId, term, { before, signal 
   if (!text || text.length > MESSAGE_SEARCH_LIMIT) return { messages: [], next: null };
 
   const query = client.from('messages')
-    .select('id,sender_id,content,created_at,story_id:ai_response->>storyId')
+    .select('id,sender_id,content,created_at,forwarded,story_id:ai_response->>storyId')
     .eq('chat_id', chatId)
     .textSearch('content', text, { config: 'simple', type: 'plain' })
     .order('created_at', { ascending: false })

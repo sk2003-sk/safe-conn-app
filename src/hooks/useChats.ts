@@ -14,6 +14,12 @@ export interface ChatRow {
   time: string;
 }
 
+export function matchesConversation({ displayName, members }: ChatRow, query: string) {
+  return displayName.toLocaleLowerCase().includes(query) || members.some(({ name, username }) => (
+    name.toLocaleLowerCase().includes(query) || Boolean(username && `@${username.toLocaleLowerCase()}`.includes(query))
+  ));
+}
+
 function relative(iso?: string) {
   if (!iso) return '';
   const then = new Date(iso).getTime();

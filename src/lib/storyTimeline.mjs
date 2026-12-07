@@ -24,8 +24,9 @@ export function groupActiveStories(stories, now) {
   return groups;
 }
 
-/** @param {string} text @param {string | null | undefined} storyId */
-export function storyReplyBody(text, storyId) {
+/** @param {string} text @param {string | null | undefined} storyId @param {boolean} [forwarded] */
+export function storyReplyBody(text, storyId, forwarded = false) {
+  if (forwarded) return { text, isStoryReply: false };
   if (storyId) return { text, isStoryReply: true };
   const legacy = 'Story reply:\n';
   return text.startsWith(legacy)

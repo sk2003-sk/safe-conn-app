@@ -270,6 +270,8 @@ test('moderation rejects anonymous requests before reading the payload', async (
   assert.equal(publish.status, 401);
   const edit = await fetch(origin + '/api/chat/messages', { method: 'PATCH', body: 'not json', signal: AbortSignal.timeout(10_000) });
   assert.equal(edit.status, 401);
+  const forward = await fetch(origin + '/api/chat/messages/forward', { method: 'POST', body: 'not json', signal: AbortSignal.timeout(10_000) });
+  assert.equal(forward.status, 401);
   const note = await fetch(origin + '/api/publish', {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ kind: 'note', text: 'Hello from the feed' }), signal: AbortSignal.timeout(10_000),
@@ -533,6 +535,97 @@ test('signed-in SSR renders social routes and keeps creator insights scoped to t
   assert.ok(primaryNav?.includes('href="/settings"') && sidebar?.includes('href="/settings"'));
 });
 
+test('a signed-in member can forward a private attachment into another conversation once', {
+  skip: !process.env.SMA_TEST_SUPABASE_URL || !process.env.SMA_TEST_SUPABASE_SERVICE_ROLE_KEY,
+}, async () => {
+  const { randomUUID } = await import('node:crypto');
+  const { createClient } = await import('@supabase/supabase-js');
+  const url = new URL(process.env.SMA_TEST_SUPABASE_URL);
+  assert.ok(['127.0.0.1', 'localhost', '[::1]'].includes(url.hostname));
+  const auth = { autoRefreshToken: false, persistSession: false };
+  const admin = createClient(url.href, process.env.SMA_TEST_SUPABASE_SERVICE_ROLE_KEY, { auth });
+  const fixtures = [];
+  const attachments = [];
+  function value({ data, error }) {
+    assert.ifError(error);
+    return data;
+  }
+  async function member() {
+    const client = createClient(url.href, process.env.SMA_TEST_SUPABASE_KEY, { auth });
+    const username = `fwd_${randomUUID().replaceAll('-', '').slice(0, 14)}`;
+    const { user, session } = value(await client.auth.signUp({ email: `${username}@example.com`, password: randomUUID() }));
+    assert.ok(session);
+    fixtures.push(user.id);
+    value(await client.rpc('reserve_username', { candidate: username }));
+    return { id: user.id, client, token: session.access_token };
+  }
+  function sendForward(user, payload) {
+    return fetch(origin + '/api/chat/messages/forward', {
+      method: 'POST', headers: { Authorization: `Bearer ${user.token}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload), signal: AbortSignal.timeout(10_000),
+    });
+  }
+  try {
+    const [author, sender, recipient] = await Promise.all([member(), member(), member()]);
+    const sourceChat = value(await author.client.rpc('get_or_create_direct_chat', { other_id: sender.id }));
+    const destinationChat = value(await sender.client.rpc('get_or_create_direct_chat', { other_id: recipient.id }));
+    const sourceFile = `${author.id}/chats/${sourceChat}/location.txt`;
+    const bytes = 'Private attachment bytes';
+    value(await author.client.storage.from('chat-media').upload(sourceFile, bytes, { contentType: 'text/plain' }));
+    attachments.push(sourceFile);
+    const parent = value(await sender.client.from('messages').insert({ chat_id: sourceChat, sender_id: sender.id, content: 'Source thread only' })
+      .select('id').single());
+    const source = value(await author.client.from('messages').insert({
+      chat_id: sourceChat, sender_id: author.id, content: 'Story reply:\nMeet near the station',
+      file_url: sourceFile, file_type: 'document', reply_to_id: parent.id,
+    }).select('id').single());
+    const request = { sourceChat, sourceMessage: source.id, destinationChat, requestId: randomUUID() };
+    assert.equal((await sendForward(recipient, request)).status, 404, 'source conversation access is required');
+    assert.equal((await sendForward(author, request)).status, 404, 'destination conversation access is required');
+    const [first, retry] = await Promise.all([sendForward(sender, request), sendForward(sender, request)]);
+    assert.equal(first.status, 200, await first.clone().text());
+    assert.equal(retry.status, 200, await retry.clone().text());
+    assert.deepEqual(await first.json(), { id: request.requestId });
+    assert.deepEqual(await retry.json(), { id: request.requestId });
+
+    const delivered = value(await recipient.client.from('messages')
+      .select('id,sender_id,content,forwarded,file_url,file_type,reply_to_id,ai_response').eq('chat_id', destinationChat));
+    assert.equal(delivered.length, 1);
+    const [message] = delivered;
+    attachments.push(message.file_url);
+    assert.deepEqual(message, {
+      id: request.requestId, sender_id: sender.id, content: 'Meet near the station', forwarded: true,
+      file_url: message.file_url, file_type: 'document', reply_to_id: null, ai_response: null,
+    });
+    assert.ok(message.file_url.startsWith(`${sender.id}/chats/${destinationChat}/forwarded-`));
+    const files = recipient.client.storage.from('chat-media');
+    const blob = value(await files.download(message.file_url));
+    assert.equal(await blob.text(), bytes);
+    assert.equal(blob.type, value(await author.client.storage.from('chat-media').download(sourceFile)).type);
+    assert.ok(value(await files.createSignedUrl(message.file_url, 60)).signedUrl);
+    assert.ok((await files.download(sourceFile)).error);
+    assert.ok((await author.client.storage.from('chat-media').createSignedUrl(message.file_url, 60)).error);
+    const copies = value(await admin.storage.from('chat-media').list(`${sender.id}/chats/${destinationChat}`));
+    assert.equal(copies.filter(({ name }) => name.startsWith(`forwarded-${request.requestId}-`)).length, 1,
+      'duplicate attempts clean up an unused private copy');
+
+    const unsafe = value(await author.client.from('messages').insert({
+      chat_id: sourceChat, sender_id: author.id, content: 'I will hurt you',
+    }).select('id').single());
+    assert.equal((await sendForward(sender, { ...request, sourceMessage: unsafe.id, requestId: randomUUID() })).status, 422);
+    const textId = randomUUID();
+    assert.equal((await sendForward(sender, { ...request, sourceMessage: parent.id, requestId: textId })).status, 200);
+    assert.deepEqual(value(await recipient.client.from('messages').select('content,forwarded,file_url').eq('id', textId).single()), {
+      content: 'Source thread only', forwarded: true, file_url: null,
+    });
+    value(await recipient.client.from('user_blocks').insert({ blocker_id: recipient.id, blocked_id: sender.id }));
+    assert.equal((await sendForward(sender, { ...request, requestId: randomUUID() })).status, 409);
+  } finally {
+    if (attachments.length) await admin.storage.from('chat-media').remove(attachments);
+    await Promise.all(fixtures.map((id) => admin.auth.admin.deleteUser(id)));
+  }
+});
+
 test('an enrolled authenticator gates pages, APIs, app tables, private Storage and RPCs', {
   skip: !process.env.SMA_TEST_SUPABASE_URL || !process.env.SMA_TEST_SUPABASE_SERVICE_ROLE_KEY,
 }, async () => {
@@ -620,7 +713,8 @@ test('an enrolled authenticator gates pages, APIs, app tables, private Storage a
     await beforeVerification.body.cancel();
     const mediaBefore = await fetch(origin + mediaUrl, { headers: { cookie: currentCookie() } });
     assert.equal(mediaBefore.status, 403);
-    for (const [route, method] of [['/api/publish', 'POST'], ['/api/moderation', 'POST'], ['/api/chat/messages', 'PATCH']]) {
+    for (const [route, method] of [['/api/publish', 'POST'], ['/api/moderation', 'POST'],
+      ['/api/chat/messages', 'PATCH'], ['/api/chat/messages/forward', 'POST']]) {
       const response = await fetch(origin + route, {
         method, headers: { Authorization: `Bearer ${signedIn.session.access_token}` }, body: '{',
       });

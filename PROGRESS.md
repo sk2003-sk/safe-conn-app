@@ -315,3 +315,9 @@ Lint, TypeScript, and the production build pass. The additive `saved_collections
 - All 36 smoke tests and 20 database integration tests passed. Production preflight confirmed existing message row security and denied client updates. The additive migration compiled in a rollback-only production transaction.
 - Pushed `244f155`, applied `20261207_message_edits.sql`, and deployed `dpl_H2ezW5LwjbvRVF1W9LdjRLzR35EW`. The committed production schema confirmed the nullable edit timestamp, insert guard and service-only edit function. Vercel reported Ready and assigned the production alias.
 - A disposable browser session verified the inline editor, updated rail preview, Edited label, persistence after reload, matches in message search and the conversation filter's empty state. Automatic review denied access to the existing signed-in production browser session.
+
+## Phase 7 follow-up — message forwarding
+
+- Added a searchable destination picker and a Forwarded label for text and current private chat attachments. The copy carries the sender who forwarded it and omits the source conversation's sender, quote and Story references.
+- The server checks membership, two-step sign-in, blocks and text moderation. Private file copies stay hidden until the destination message exists. The same request ID produces one message, and an unused copy from a concurrent retry is removed.
+- All 37 HTTP smoke and 21 Supabase integration tests passed. Production preflight confirmed the existing member-scoped media rules and private bucket. The forwarding migration compiled and rolled back in a production dry run.

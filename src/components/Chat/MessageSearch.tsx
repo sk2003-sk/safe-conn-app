@@ -77,7 +77,7 @@ export function MessageSearch({ chatId, onClose, senderName }: {
           {messages.length ? (
             <ul>
               {messages.map((message) => {
-                const { text, isStoryReply } = storyReplyBody(message.content, message.story_id);
+                const { text, isStoryReply } = storyReplyBody(message.content, message.story_id, message.forwarded);
                 return (
                   <li key={message.id}>
                     <details>

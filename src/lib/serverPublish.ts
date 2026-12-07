@@ -25,7 +25,7 @@ export class PublishError extends Error {
   }
 }
 
-function serviceClient() {
+export function serviceClient() {
   const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
   if (!serviceRoleKey) throw new PublishError('Publishing is temporarily unavailable.', 503);
   return createClient(url, serviceRoleKey, {

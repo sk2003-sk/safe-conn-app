@@ -605,3 +605,45 @@ test('message edit is server-only and preserves private group reply metadata', a
   }]);
   assert.deepEqual(result(await mallory.client.from('messages').select('content').eq('id', reply.id)), []);
 });
+
+test('forwarded media stays private until the server creates the destination message', async () => {
+  const sourceChat = result(await alice.client.rpc('get_or_create_direct_chat', { other_id: bob.id }));
+  const destinationChat = result(await bob.client.rpc('create_group_chat', {
+    group_title: 'Forwarding fixtures', member_ids: [outsider.id, mallory.id],
+  }));
+  const sourcePath = `${alice.id}/chats/${sourceChat}/fixture.txt`;
+  const destinationId = randomUUID();
+  const copyPath = `${bob.id}/chats/${destinationChat}/forwarded-${destinationId}-${randomUUID()}.txt`;
+  const adminFiles = admin.storage.from('chat-media');
+  const bobFiles = bob.client.storage.from('chat-media');
+  const recipientFiles = outsider.client.storage.from('chat-media');
+  const options = { contentType: 'text/plain' };
+  try {
+    result(await alice.client.storage.from('chat-media').upload(sourcePath, 'Original file', options));
+    const source = result(await alice.client.from('messages').insert({
+      chat_id: sourceChat, sender_id: alice.id, content: 'Forward me', file_url: sourcePath, file_type: 'document',
+    }).select('id').single());
+    assert.ok((await bobFiles.upload(copyPath, 'Forged copy', options)).error);
+    result(await adminFiles.copy(sourcePath, copyPath));
+    assert.ok((await bobFiles.download(copyPath)).error);
+    assert.ok((await recipientFiles.createSignedUrl(copyPath, 60)).error);
+    assert.deepEqual(result(await recipientFiles.list(`${bob.id}/chats/${destinationChat}`)), []);
+
+    const spoofed = await bob.client.from('messages').insert({ chat_id: destinationChat, sender_id: bob.id, content: 'spoof', forwarded: true });
+    assert.equal(spoofed.error?.code, '42501');
+    const parameters = {
+      actor: bob.id, source_chat: sourceChat, source_message: source.id, destination_chat: destinationChat,
+      forwarded_message: destinationId, expected_edit: null, attachment_copy: copyPath,
+    };
+    assert.equal((await bob.client.rpc('forward_chat_message', parameters)).error?.code, '42501');
+    assert.equal(result(await admin.rpc('forward_chat_message', { ...parameters, attachment_copy: sourcePath })), null);
+    assert.deepEqual(result(await admin.rpc('forward_chat_message', parameters)), { id: destinationId, path: copyPath });
+    const blob = result(await recipientFiles.download(copyPath));
+    assert.equal(await blob.text(), 'Original file');
+    assert.ok((await bobFiles.update(copyPath, 'Modified file', options)).error);
+    assert.ok((await recipientFiles.download(sourcePath)).error);
+    assert.ok((await alice.client.storage.from('chat-media').download(copyPath)).error);
+  } finally {
+    await adminFiles.remove([sourcePath, copyPath]);
+  }
+});

@@ -241,6 +241,20 @@ export async function editMessage(chatId: string, messageId: string, expectedEdi
   return { editedAt: result.editedAt as string, text: result.text as string };
 }
 
+export async function forwardMessage(sourceChat: string, sourceMessage: string, destinationChat: string, requestId: string) {
+  const { data: { session } } = await supabase.auth.getSession();
+  if (!session) throw new Error('Sign in to forward a message.');
+  const response = await fetch('/api/chat/messages/forward', {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${session.access_token}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ sourceChat, sourceMessage, destinationChat, requestId }),
+  });
+  if (!response.ok) {
+    const result = await response.json().catch(() => null);
+    throw new Error(result?.message || 'Could not forward the message. Try again.');
+  }
+}
+
 export function listenToMessages(
   chatId: string,
   onData: (messages: ChatMessage[]) => void,

@@ -35,11 +35,12 @@ export interface MessageRow {
   created_at: string;
   reply_to_id?: string | null;
   edited_at?: string | null;
-  reply_target?: Pick<MessageRow, 'id' | 'sender_id' | 'content' | 'file_type' | 'ai_response'> | null;
+  forwarded?: boolean;
+  reply_target?: Pick<MessageRow, 'id' | 'sender_id' | 'content' | 'file_type' | 'ai_response' | 'forwarded'> | null;
 }
 
 function mapReply(row: NonNullable<MessageRow['reply_target']>): ChatReplyQuote {
-  const { text, isStoryReply } = storyReplyBody(row.content, row.ai_response?.storyId);
+  const { text, isStoryReply } = storyReplyBody(row.content, row.ai_response?.storyId, row.forwarded);
   return { id: row.id, senderId: row.sender_id, excerpt: messageReplyExcerpt(text, row.file_type, isStoryReply) };
 }
 
@@ -55,13 +56,14 @@ export function mapMessage(row: MessageRow): ChatMessage {
     replyToId: row.reply_to_id ?? null,
     replyTarget: row.reply_target ? mapReply(row.reply_target) : null,
     editedAt: row.edited_at ?? null,
+    forwarded: row.forwarded ?? false,
     timestamp: row.created_at,
   };
 }
 
 export async function fetchChatMessages(client: SupabaseClient, chatId: string, limit: number): Promise<ChatMessage[]> {
   const { data, error } = await client.from('messages')
-    .select('id,chat_id,sender_id,content,file_url,file_type,ai_response,created_at,edited_at,reply_to_id,reply_target:message_reply_target(id,sender_id,content,file_type,ai_response)')
+    .select('id,chat_id,sender_id,content,file_url,file_type,ai_response,created_at,edited_at,forwarded,reply_to_id,reply_target:message_reply_target(id,sender_id,content,file_type,ai_response,forwarded)')
     .eq('chat_id', chatId)
     .order('created_at', { ascending: false })
     .order('id', { ascending: false })

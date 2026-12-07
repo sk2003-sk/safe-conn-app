@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAuthStore } from '@/store/useAuthStore';
 import { useChatUI } from '@/contexts/ChatContext';
-import { useChats } from '@/hooks/useChats';
+import { matchesConversation, type useChats } from '@/hooks/useChats';
 import { createChat, createGroupChat } from '@/lib/chatService';
 import { searchUsers } from '@/lib/userService';
 import { toast } from '@/store/useToast';
@@ -14,12 +14,12 @@ import { useUnreadActivity } from '@/contexts/UnreadActivityContext';
 import { UnreadDot } from '@/components/ui/UnreadDot';
 import { Icon } from '@/components/ui/Icon';
 
-export function ChatRail() {
+export function ChatRail({ conversations }: { conversations: ReturnType<typeof useChats> }) {
   const { unreadChatIds } = useUnreadActivity();
   const router = useRouter();
   const user = useAuthStore((state) => state.user);
   const { selectedChatId, openChat } = useChatUI();
-  const { rows, loading, error } = useChats(user?.uid);
+  const { rows, loading, error } = conversations;
 
   const [term, setTerm] = useState('');
   const [conversationTerm, setConversationTerm] = useState('');
@@ -102,12 +102,7 @@ export function ChatRail() {
   };
 
   const conversationQuery = conversationTerm.trim().toLocaleLowerCase();
-  const matchingRows = conversationQuery ? rows.filter(({ displayName, members }) => (
-    displayName.toLocaleLowerCase().includes(conversationQuery) || members.some(({ name, username }) => (
-      name.toLocaleLowerCase().includes(conversationQuery) ||
-      Boolean(username && `@${username.toLocaleLowerCase()}`.includes(conversationQuery))
-    ))
-  )) : rows;
+  const matchingRows = conversationQuery ? rows.filter((row) => matchesConversation(row, conversationQuery)) : rows;
 
   return (
     <div className="rail">

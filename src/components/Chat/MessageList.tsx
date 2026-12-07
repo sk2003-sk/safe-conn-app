@@ -34,6 +34,7 @@ export default function MessageList({
   isGroup = false,
   initialMessages,
   onReply,
+  onForward,
 }: {
   chatId: string;
   currentUid: string;
@@ -43,6 +44,7 @@ export default function MessageList({
   isGroup?: boolean;
   initialMessages?: ChatMessage[] | null;
   onReply: (message: ChatReplyQuote) => void;
+  onForward: (message: ChatMessage) => void;
 }) {
   const { markRead } = useUnreadActivity();
   const [messages, setMessages] = useState<ChatMessage[]>(initialMessages ?? []);
@@ -129,7 +131,7 @@ export default function MessageList({
     setMessages((current) => {
       const target = current.find(({ id }) => id === message.id);
       if (!target || (target.editedAt ?? null) !== expectedEdit) return current;
-      const { text, isStoryReply } = storyReplyBody(content, target.aiResponse?.storyId);
+      const { text, isStoryReply } = storyReplyBody(content, target.aiResponse?.storyId, target.forwarded);
       return current.map((item) => {
         if (item.id === target.id) return { ...item, content, editedAt };
         if (item.replyTarget?.id !== target.id) return item;
@@ -165,7 +167,7 @@ export default function MessageList({
           const label = hasMounted ? dayLabel : (timestamp: string) => timestamp.slice(0, 10);
           const showDay = !previous || label(previous.timestamp) !== label(message.timestamp);
           const storyId = message.aiResponse?.storyId;
-          const { text, isStoryReply } = storyReplyBody(messageText(message), storyId);
+          const { text, isStoryReply } = storyReplyBody(messageText(message), storyId, message.forwarded);
           const safe = Boolean(message.aiResponse);
           const sender = memberProfiles[message.senderId];
           const reply = message.replyTarget;
@@ -183,6 +185,7 @@ export default function MessageList({
                 {!own ? <Avatar name={sender?.name || otherName} size={26} src={sender?.avatarUrl} /> : null}
                 <div className="bubble">
                   {isGroup && !own ? <div className="msg-sender">{sender?.username ? `@${sender.username}` : sender?.name || 'Member'}</div> : null}
+                  {message.forwarded ? <div className="msg-forwarded"><Icon name="forward" size={12} /> Forwarded</div> : null}
                   {reply && loadedMessages.has(reply.id) ? (
                     <button type="button" className="message-quote" onClick={() => goToMessage(reply.id)}
                       aria-label={`Go to original message from ${senderName(reply.senderId)}: ${reply.excerpt}`}>
@@ -234,6 +237,12 @@ export default function MessageList({
                   <button type="button" className="icon-btn message-action" title="Edit message" aria-label="Edit your message"
                     onClick={() => setEditing(message.id)}>
                     <Icon name="edit" size={16} />
+                  </button>
+                ) : null}
+                {text.trim() || message.fileUrl ? (
+                  <button type="button" className="icon-btn message-action" title="Forward message" aria-label="Forward message"
+                    onClick={() => onForward(message)}>
+                    <Icon name="forward" size={16} />
                   </button>
                 ) : null}
               </div>

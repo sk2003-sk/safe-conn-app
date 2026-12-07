@@ -13,12 +13,15 @@ import MessageInput from './MessageInput';
 import { MessageSearch } from './MessageSearch';
 import { Avatar } from '@/components/ui/Avatar';
 import { Icon } from '@/components/ui/Icon';
+import { type useChats } from '@/hooks/useChats';
+import { ForwardMessageDialog } from './ForwardMessageDialog';
 
-export default function ChatWindow({ chatId, initialChat, initialMessages, viewerId }: {
+export default function ChatWindow({ chatId, initialChat, initialMessages, viewerId, conversations }: {
   chatId: string;
   initialChat?: Chat | null;
   initialMessages?: ChatMessage[] | null;
   viewerId?: string;
+  conversations: ReturnType<typeof useChats>;
 }) {
   const userId = useAuthStore((state) => state.user?.uid) ?? viewerId;
   const router = useRouter();
@@ -28,6 +31,7 @@ export default function ChatWindow({ chatId, initialChat, initialMessages, viewe
   const [memberProfiles, setMemberProfiles] = useState<Record<string, UserProfile | null>>({});
   const [error, setError] = useState('');
   const [replyDraft, setReplyDraft] = useState<ChatReplyQuote | null>(null);
+  const [forwarding, setForwarding] = useState<ChatMessage | null>(null);
   const [searchOpen, setSearchOpen] = useState(false);
   const searchToggle = useRef<HTMLButtonElement>(null);
 
@@ -149,7 +153,13 @@ export default function ChatWindow({ chatId, initialChat, initialMessages, viewe
         memberProfiles={memberProfiles}
         isGroup={isGroup}
         onReply={setReplyDraft}
+        onForward={setForwarding}
       />
+      {forwarding ? <ForwardMessageDialog message={forwarding} sourceChat={chatId} conversations={conversations}
+        onClose={() => {
+          setForwarding(null);
+          document.getElementById(`message-${forwarding.id}`)?.focus({ preventScroll: true });
+        }} /> : null}
       <MessageInput
         chatId={chatId}
         replyDraft={replyDraft}

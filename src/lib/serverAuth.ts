@@ -19,6 +19,7 @@ export async function bearerAccess(token: string | null) {
 
   const client = createClient(url, key, {
     auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+    global: { headers: { Authorization: `Bearer ${token}` } },
   });
   const { data, error } = await client.auth.getUser(token);
   if (error || !data.user) return { status: 'unauthenticated' } as const;
@@ -27,5 +28,5 @@ export async function bearerAccess(token: string | null) {
     if (claimsError || session?.claims.sub !== data.user.id) return { status: 'unauthenticated' } as const;
     if (session.claims.aal !== 'aal2') return { status: 'challenge' } as const;
   }
-  return { status: 'allowed', user: data.user } as const;
+  return { status: 'allowed', user: data.user, client } as const;
 }

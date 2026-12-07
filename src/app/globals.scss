@@ -1071,6 +1071,15 @@ button.message-quote:hover {
   font-weight: 650;
 }
 
+.msg-forwarded {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-bottom: 4px;
+  color: var(--muted);
+  font-size: 11px;
+}
+
 .bubble-media {
   margin: -3px -6px 7px;
   border-radius: 11px;
@@ -2033,6 +2042,51 @@ button.message-quote:hover {
   color: var(--muted);
   font-size: 13.5px;
   line-height: 1.55;
+}
+
+.forward-dialog {
+  width: min(calc(100% - 32px), 430px);
+  max-height: min(90dvh, 620px);
+  margin: auto;
+  color: var(--text);
+}
+
+.forward-dialog::backdrop {
+  background: rgba(43, 34, 25, 0.45);
+  backdrop-filter: blur(5px);
+}
+
+.forward-message-preview {
+  overflow-wrap: anywhere;
+}
+
+.forward-dialog input[type='search'] {
+  width: 100%;
+  margin-bottom: 10px;
+}
+
+.forward-destinations {
+  max-height: 36dvh;
+  overflow-y: auto;
+  margin: 0 0 14px;
+  padding: 4px 8px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+
+.forward-destinations legend {
+  padding: 0 4px;
+  font-size: 12px;
+}
+
+.forward-destinations label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 38px;
+  padding: 5px;
+  overflow-wrap: anywhere;
+  cursor: pointer;
 }
 
 .reason-list {

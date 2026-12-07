@@ -249,3 +249,7 @@ Lint, build and type checking passed with 36 HTTP smoke tests and 20 Supabase in
 The local signed-in browser saved an edit, showed the new text in the conversation and rail, found it by searching the updated text, and showed the edit after reload. The conversation filter showed its empty state for a nonmatching term.
 
 Production deployment `dpl_H2ezW5LwjbvRVF1W9LdjRLzR35EW` is Ready. The committed Supabase schema exposes the edit function only to the service role and prevents clients from setting edited timestamps on new messages. Automatic approval review denied observation of the existing signed-in production tab. The edit and search interactions were exercised on the disposable stack.
+
+## Message forwarding
+
+Lint, build and type checking passed. All 37 HTTP smoke tests and 21 Supabase integration tests passed. The signed-in route tests forward text and an attachment, verify the copy's bytes and MIME type, and check duplicate submissions, access to both conversations, blocks, moderation and two-step sign-in. Database checks confirm that a copied file remains hidden before the message commits, source-only members cannot open the destination copy, destination-only members cannot open the source file, and clients cannot forge the forwarding label or write to the reserved file path. A rollback-only production dry run passed.
