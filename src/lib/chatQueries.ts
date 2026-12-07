@@ -34,6 +34,7 @@ export interface MessageRow {
   ai_response: SafetyCheck | null;
   created_at: string;
   reply_to_id?: string | null;
+  edited_at?: string | null;
   reply_target?: Pick<MessageRow, 'id' | 'sender_id' | 'content' | 'file_type' | 'ai_response'> | null;
 }
 
@@ -53,13 +54,14 @@ export function mapMessage(row: MessageRow): ChatMessage {
     aiResponse: row.ai_response,
     replyToId: row.reply_to_id ?? null,
     replyTarget: row.reply_target ? mapReply(row.reply_target) : null,
+    editedAt: row.edited_at ?? null,
     timestamp: row.created_at,
   };
 }
 
 export async function fetchChatMessages(client: SupabaseClient, chatId: string, limit: number): Promise<ChatMessage[]> {
   const { data, error } = await client.from('messages')
-    .select('id,chat_id,sender_id,content,file_url,file_type,ai_response,created_at,reply_to_id,reply_target:message_reply_target(id,sender_id,content,file_type,ai_response)')
+    .select('id,chat_id,sender_id,content,file_url,file_type,ai_response,created_at,edited_at,reply_to_id,reply_target:message_reply_target(id,sender_id,content,file_type,ai_response)')
     .eq('chat_id', chatId)
     .order('created_at', { ascending: false })
     .order('id', { ascending: false })

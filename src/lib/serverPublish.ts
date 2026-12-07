@@ -182,3 +182,20 @@ export async function publishBroadcastMessage(input: { channelId: string; userId
   if (error) throw new PublishError('Could not publish that channel update.', 400);
   return data;
 }
+
+export async function updateMessageText(input: {
+  chatId: string; messageId: string; userId: string; expectedEdit: string | null; text: string;
+}) {
+  const { data, error } = await serviceClient().rpc('edit_chat_message', {
+    target_chat: input.chatId,
+    target_message: input.messageId,
+    author: input.userId,
+    expected_edit: input.expectedEdit,
+    new_text: input.text,
+  });
+  if (error) throw new PublishError('Could not save the edit. Try again.', 503);
+  if (!data || typeof data.editedAt !== 'string' || typeof data.text !== 'string') {
+    throw new PublishError('This message is unavailable or has changed. Reopen it to edit again.', 409);
+  }
+  return { editedAt: data.editedAt as string, text: data.text as string };
+}

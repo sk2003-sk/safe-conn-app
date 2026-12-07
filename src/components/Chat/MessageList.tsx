@@ -10,6 +10,7 @@ import { Icon } from '@/components/ui/Icon';
 import { storyReplyBody } from '@/lib/storyTimeline.mjs';
 import { messageReplyExcerpt } from '@/lib/messageReply.mjs';
 import { StoryReplyPreview } from './StoryReplyPreview';
+import { MessageEditor } from './MessageEditor';
 import { PrivateMediaPreview } from '@/components/media/MediaPreview';
 
 function dayLabel(iso: string) {
@@ -45,6 +46,7 @@ export default function MessageList({
 }) {
   const { markRead } = useUnreadActivity();
   const [messages, setMessages] = useState<ChatMessage[]>(initialMessages ?? []);
+  const [editing, setEditing] = useState<string | null>(null);
   const [error, setError] = useState('');
   const [readStates, setReadStates] = useState<ChatReadState[]>([]);
   const [hasMounted, setHasMounted] = useState(false);
@@ -68,11 +70,12 @@ export default function MessageList({
     (readError) => console.error('Could not load chat read receipts', readError),
   ), [chatId]);
 
+  const newestMessageId = messages.at(-1)?.id;
   useEffect(() => {
     if (!endRef.current) return;
     const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
     endRef.current.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'end' });
-  }, [messages]);
+  }, [newestMessageId]);
 
   const latestIncoming = messages.findLast((message) => message.senderId !== currentUid)?.timestamp;
   useEffect(() => {
@@ -115,6 +118,25 @@ export default function MessageList({
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     original.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'center' });
     original.focus({ preventScroll: true });
+  }
+
+  function finishEditing(id: string) {
+    setEditing((current) => current === id ? null : current);
+    document.getElementById(`message-${id}`)?.focus({ preventScroll: true });
+  }
+
+  function applyEdit(message: ChatMessage, content: string, editedAt: string, expectedEdit: string | null) {
+    setMessages((current) => {
+      const target = current.find(({ id }) => id === message.id);
+      if (!target || (target.editedAt ?? null) !== expectedEdit) return current;
+      const { text, isStoryReply } = storyReplyBody(content, target.aiResponse?.storyId);
+      return current.map((item) => {
+        if (item.id === target.id) return { ...item, content, editedAt };
+        if (item.replyTarget?.id !== target.id) return item;
+        return { ...item, replyTarget: { ...item.replyTarget, excerpt: messageReplyExcerpt(text, target.fileType, isStoryReply) } };
+      });
+    });
+    finishEditing(message.id);
   }
 
   return (
@@ -175,10 +197,15 @@ export default function MessageList({
                     </div>
                   ) : null}
                   {isStoryReply ? <StoryReplyPreview key={storyId || 'legacy'} storyId={storyId} authorId={own ? otherId : currentUid} /> : null}
-                  {text ? <p>{text}</p> : null}
+                  {editing === message.id ? (
+                    <MessageEditor chatId={chatId} id={message.id} initialText={text} initialEditedAt={message.editedAt ?? null}
+                      onSave={(content, editedAt, expectedEdit) => applyEdit(message, content, editedAt, expectedEdit)}
+                      onClose={() => finishEditing(message.id)} />
+                  ) : text ? <p>{text}</p> : null}
                   <div className={`msg-meta${safe ? ' safe' : ''}`}>
                     {safe ? <Icon name="shield" size={10} /> : null}
                     <span suppressHydrationWarning>{clockTime(message.timestamp)}</span>
+                    {message.editedAt ? <span>Edited</span> : null}
                     {own && index === latestOwnMessageIndex ? readers.length ? (
                       <span className="msg-seen" aria-label={`Seen by ${readers.length} ${readers.length === 1 ? 'member' : 'members'}`}>
                         {readers.length === 1
@@ -194,7 +221,7 @@ export default function MessageList({
                 </div>
                 <button
                   type="button"
-                  className="icon-btn message-reply-action"
+                  className="icon-btn message-action"
                   title="Reply"
                   aria-label={own ? 'Reply to your message' : `Reply to message from ${senderName(message.senderId)}`}
                   onClick={() => onReply({
@@ -203,6 +230,12 @@ export default function MessageList({
                 >
                   <Icon name="reply" size={17} />
                 </button>
+                {own && text.trim() && !editing ? (
+                  <button type="button" className="icon-btn message-action" title="Edit message" aria-label="Edit your message"
+                    onClick={() => setEditing(message.id)}>
+                    <Icon name="edit" size={16} />
+                  </button>
+                ) : null}
               </div>
             </Fragment>
           );

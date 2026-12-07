@@ -226,6 +226,21 @@ export async function sendMessage(
   if (bumpError) console.error('Could not bump chat timestamp', bumpError);
 }
 
+export async function editMessage(chatId: string, messageId: string, expectedEdit: string | null, text: string) {
+  const { data: { session } } = await supabase.auth.getSession();
+  if (!session) throw new Error('Sign in to edit a message.');
+  const response = await fetch('/api/chat/messages', {
+    method: 'PATCH',
+    headers: { Authorization: `Bearer ${session.access_token}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ chatId, messageId, expectedEdit, text }),
+  });
+  const result = await response.json().catch(() => null);
+  if (!response.ok || typeof result?.editedAt !== 'string' || typeof result?.text !== 'string') {
+    throw new Error(result?.message || 'Could not save the edit. Try again.');
+  }
+  return { editedAt: result.editedAt as string, text: result.text as string };
+}
+
 export function listenToMessages(
   chatId: string,
   onData: (messages: ChatMessage[]) => void,
@@ -233,10 +248,16 @@ export function listenToMessages(
   hasInitialMessages = false,
 ) {
   let active = true;
+  let latestRequest = 0;
 
-  const load = () => fetchChatMessages(supabase, chatId, 500)
-    .then((messages) => { if (active) onData(messages); })
-    .catch((error) => { if (active) onError?.(error instanceof Error ? error : new Error('Could not load messages.')); });
+  const load = () => {
+    const request = ++latestRequest;
+    return fetchChatMessages(supabase, chatId, 500)
+      .then((messages) => { if (active && request === latestRequest) onData(messages); })
+      .catch((error) => {
+        if (active && request === latestRequest) onError?.(error instanceof Error ? error : new Error('Could not load messages.'));
+      });
+  };
 
   if (!hasInitialMessages) void load();
 

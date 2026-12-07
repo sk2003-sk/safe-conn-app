@@ -985,11 +985,36 @@ select.input option {
   margin: 0;
 }
 
-.message-reply-action {
+.message-action {
   flex: 0 0 34px;
   width: 34px;
   height: 34px;
   color: var(--muted);
+}
+
+.message-editor {
+  display: grid;
+  gap: 7px;
+  width: min(54vw, 20rem);
+
+  textarea {
+    width: 100%;
+    resize: vertical;
+    min-height: 4rem;
+    padding: 7px;
+    border: 1px solid var(--line-strong);
+    border-radius: 8px;
+    background: var(--panel);
+    color: var(--text);
+    font: inherit;
+  }
+
+  div {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 6px;
+  }
 }
 
 .msg-row:focus {
@@ -1034,9 +1059,9 @@ button.message-quote:hover {
 }
 
 @media (hover: hover) and (pointer: fine) {
-  .message-reply-action { opacity: 0; }
-  .msg-row:hover .message-reply-action,
-  .msg-row:focus-within .message-reply-action { opacity: 1; }
+  .message-action { opacity: 0; }
+  .msg-row:hover .message-action,
+  .msg-row:focus-within .message-action { opacity: 1; }
 }
 
 .msg-sender {

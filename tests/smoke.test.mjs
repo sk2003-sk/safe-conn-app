@@ -268,6 +268,8 @@ test('moderation rejects anonymous requests before reading the payload', async (
   assert.deepEqual(await response.json(), { message: 'Sign in to use the safety check.' });
   const publish = await fetch(origin + '/api/publish', { method: 'POST', body: 'not json', signal: AbortSignal.timeout(10_000) });
   assert.equal(publish.status, 401);
+  const edit = await fetch(origin + '/api/chat/messages', { method: 'PATCH', body: 'not json', signal: AbortSignal.timeout(10_000) });
+  assert.equal(edit.status, 401);
   const note = await fetch(origin + '/api/publish', {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ kind: 'note', text: 'Hello from the feed' }), signal: AbortSignal.timeout(10_000),
@@ -409,10 +411,35 @@ test('signed-in SSR renders social routes and keeps creator insights scoped to t
     chat_id: chatId, sender_id: unrelated.userId, content: 'Server rendered chat fixture',
   }).select('id').single();
   assert.ifError(originalMessage.error);
-  assert.ifError((await member.client.from('messages').insert({
+  const replyMessage = await member.client.from('messages').insert({
     chat_id: chatId, sender_id: member.userId,
     content: 'Server rendered message reply', reply_to_id: originalMessage.data.id,
-  })).error);
+  }).select('id,created_at').single();
+  assert.ifError(replyMessage.error);
+  function editMessage(accessToken, text, expectedEdit = null) {
+    return fetch(origin + '/api/chat/messages', {
+      method: 'PATCH',
+      headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ chatId, messageId: replyMessage.data.id, text, expectedEdit }),
+      signal: AbortSignal.timeout(10_000),
+    });
+  }
+  assert.equal((await editMessage(unrelated.accessToken, 'Another member cannot edit this')).status, 409);
+  assert.equal((await editMessage(member.accessToken, 'I will hurt you')).status, 422);
+  const firstEdit = await editMessage(member.accessToken, 'First corrected reply');
+  assert.equal(firstEdit.status, 200);
+  const firstVersion = (await firstEdit.json()).editedAt;
+  const concurrentEdits = await Promise.all([
+    editMessage(member.accessToken, 'Second corrected reply', firstVersion),
+    editMessage(member.accessToken, 'Another corrected reply', firstVersion),
+  ]);
+  assert.deepEqual(concurrentEdits.map(({ status }) => status).sort(), [200, 409]);
+  const latestReply = await concurrentEdits.find(({ ok }) => ok).json();
+  const savedReply = await member.client.from('messages').select('content,created_at,edited_at,reply_to_id').eq('id', replyMessage.data.id).single();
+  assert.ifError(savedReply.error);
+  assert.deepEqual(savedReply.data, {
+    content: latestReply.text, created_at: replyMessage.data.created_at, edited_at: latestReply.editedAt, reply_to_id: originalMessage.data.id,
+  });
   const ownNote = 'A note from the signed-in member';
   const unrelatedNote = 'A note from an unrelated account';
   assert.ifError((await admin.from('notes').insert([
@@ -456,7 +483,9 @@ test('signed-in SSR renders social routes and keeps creator insights scoped to t
   assert.ok(saved.includes('>Saved posts</'));
   assert.ok(profile.includes('profile-top') && profile.includes(unrelated.caption));
   assert.ok(conversation.includes('>Server rendered chat fixture<'));
-  assert.ok(conversation.includes('>Server rendered message reply<'));
+  assert.ok(conversation.includes(`>${latestReply.text}<`));
+  assert.ok(conversation.includes('>Edited</span>'));
+  assert.equal(conversation.match(/aria-label="Edit your message"/g)?.length, 1);
   assert.match(conversation, /class="message-quote"[^>]*aria-label="Go to original message from [^"]+: Server rendered chat fixture"/);
   assert.match(conversation, /aria-label="Search this conversation"/);
   assert.ok(!feed.includes('class="notes-rail"') && !feed.includes(ownNote), 'Home must not render or serialize Notes');
@@ -591,9 +620,9 @@ test('an enrolled authenticator gates pages, APIs, app tables, private Storage a
     await beforeVerification.body.cancel();
     const mediaBefore = await fetch(origin + mediaUrl, { headers: { cookie: currentCookie() } });
     assert.equal(mediaBefore.status, 403);
-    for (const route of ['/api/publish', '/api/moderation']) {
+    for (const [route, method] of [['/api/publish', 'POST'], ['/api/moderation', 'POST'], ['/api/chat/messages', 'PATCH']]) {
       const response = await fetch(origin + route, {
-        method: 'POST', headers: { Authorization: `Bearer ${signedIn.session.access_token}` }, body: '{',
+        method, headers: { Authorization: `Bearer ${signedIn.session.access_token}` }, body: '{',
       });
       assert.equal(response.status, 403, route);
       assert.match((await response.json()).message, /Verify your authenticator/);

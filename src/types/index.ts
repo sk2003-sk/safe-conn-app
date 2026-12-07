@@ -43,6 +43,7 @@ export interface ChatMessage {
   aiResponse?: SafetyCheck | null;
   replyToId?: string | null;
   replyTarget?: ChatReplyQuote | null;
+  editedAt?: string | null;
   timestamp: string;
 }
 

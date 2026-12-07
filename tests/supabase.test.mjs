@@ -572,3 +572,36 @@ test('message history search is scoped to the conversation and pages past tied t
   assert.deepEqual(await searchChatMessages(mallory.client, groupId, 'blue café'), { messages: [], next: null });
   assert.deepEqual(await searchChatMessages(bob.client, groupId, 'absent term'), { messages: [], next: null });
 });
+
+test('message edit is server-only and preserves private group reply metadata', async () => {
+  const chatId = result(await alice.client.rpc('create_group_chat', {
+    group_title: 'Edit fixtures', member_ids: [bob.id, outsider.id],
+  }));
+  const original = result(await alice.client.from('messages').insert({
+    chat_id: chatId, sender_id: alice.id, content: 'Original group text',
+    edited_at: '2026-01-01T00:00:00Z',
+  }).select('id,edited_at').single());
+  assert.equal(original.edited_at, null);
+  const reply = result(await bob.client.from('messages').insert({
+    chat_id: chatId, sender_id: bob.id, content: 'Story reply:\nBefore correcting the message', reply_to_id: original.id,
+  }).select('id,created_at').single());
+
+  const params = {
+    target_chat: chatId, target_message: reply.id, author: bob.id, expected_edit: null,
+    new_text: 'Corrected message',
+  };
+  const denied = await bob.client.rpc('edit_chat_message', params);
+  assert.equal(denied.error?.code, '42501');
+  const directWrite = await bob.client.from('messages').update({ content: 'Bypass' }).eq('id', reply.id).select('id');
+  assert.deepEqual(result(directWrite), []);
+  assert.equal(result(await admin.rpc('edit_chat_message', { ...params, author: alice.id })), null);
+  assert.equal(result(await admin.rpc('edit_chat_message', { ...params, target_chat: randomUUID() })), null);
+  const edit = result(await admin.rpc('edit_chat_message', params));
+  assert.equal(edit.text, 'Story reply:\nCorrected message');
+  assert.ok(edit.editedAt);
+  assert.equal(result(await admin.rpc('edit_chat_message', params)), null, 'a stale edit cannot replace the correction');
+  assert.deepEqual(result(await outsider.client.from('messages').select('content,created_at,edited_at,reply_to_id').eq('id', reply.id)), [{
+    content: edit.text, created_at: reply.created_at, edited_at: edit.editedAt, reply_to_id: original.id,
+  }]);
+  assert.deepEqual(result(await mallory.client.from('messages').select('content').eq('id', reply.id)), []);
+});

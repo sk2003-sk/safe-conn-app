@@ -307,3 +307,9 @@ Lint, TypeScript, and the production build pass. The additive `saved_collections
 - Added whole-history message text search inside each direct and group chat. Matches show sender and time and expand to the full text. Results load 20 at a time using a stable cursor and the existing member-scoped database policies. This release uses the existing schema.
 - All 36 smoke tests and 19 database integration tests passed. The search integration verifies matches beyond 500 newer messages, case and punctuation handling, stable pagination with tied timestamps and new messages, and denial for nonmembers.
 - Pushed `76e5c46` and deployed it as `dpl_4P6ypasxYGyG45R4LoBQXLC36nam`. Vercel reported Ready and confirmed the production alias. The production browser review remained unavailable during this release.
+
+## Phase 7 follow-up — message editing
+
+- Added an inline editor and an Edited label to direct and group conversations. The editor changes message text and preserves its send time, attachment and reply context.
+- The server verifies sign-in and two-step authentication and moderates the new text. A service-only database function checks the author, membership and previous edit timestamp. Database inserts clear any client-supplied edit timestamp.
+- All 36 smoke tests and 20 database integration tests passed. Production preflight confirmed existing message row security and denied client updates. The additive migration compiled in a rollback-only production transaction.
