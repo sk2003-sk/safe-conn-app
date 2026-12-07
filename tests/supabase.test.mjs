@@ -496,3 +496,50 @@ test('private group attachments can be shared only by a member in their own conv
     await admin.storage.from('chat-media').remove([path, otherChatPath]);
   }
 });
+
+test('message replies preserve a same-chat quote and deny cross-chat references', async () => {
+  const directId = result(await alice.client.rpc('get_or_create_direct_chat', { other_id: bob.id }));
+  const groupId = result(await alice.client.rpc('create_group_chat', {
+    group_title: 'Reply fixtures', member_ids: [bob.id, outsider.id],
+  }));
+  const original = result(await alice.client.from('messages').insert({
+    chat_id: directId, sender_id: alice.id, content: 'Original direct message',
+  }).select('id').single());
+  const reply = result(await bob.client.from('messages').insert({
+    chat_id: directId, sender_id: bob.id, content: 'Direct reply', reply_to_id: original.id,
+  }).select('id').single());
+  const readReply = (client, id) => client.from('messages')
+    .select('id,reply_to_id,quote:message_reply_target(id,sender_id,content)').eq('id', id);
+
+  assert.deepEqual(result(await readReply(alice.client, reply.id)), [{
+    id: reply.id, reply_to_id: original.id,
+    quote: { id: original.id, sender_id: alice.id, content: 'Original direct message' },
+  }]);
+  assert.deepEqual(result(await readReply(outsider.client, reply.id)), []);
+  const crossChat = await bob.client.from('messages').insert({
+    chat_id: groupId, sender_id: bob.id, content: 'Cross-chat quote', reply_to_id: original.id,
+  });
+  assert.equal(crossChat.error?.code, '23503');
+  const ownId = randomUUID();
+  const selfReply = await alice.client.from('messages').insert({
+    id: ownId, chat_id: groupId, sender_id: alice.id, content: 'Self reference', reply_to_id: ownId,
+  });
+  assert.equal(selfReply.error?.code, '23514');
+
+  const groupOriginal = result(await alice.client.from('messages').insert({
+    chat_id: groupId, sender_id: alice.id, content: 'Original group message',
+  }).select('id').single());
+  const groupReply = result(await outsider.client.from('messages').insert({
+    chat_id: groupId, sender_id: outsider.id, content: 'Group reply', reply_to_id: groupOriginal.id,
+  }).select('id').single());
+  assert.deepEqual(result(await readReply(bob.client, groupReply.id)), [{
+    id: groupReply.id, reply_to_id: groupOriginal.id,
+    quote: { id: groupOriginal.id, sender_id: alice.id, content: 'Original group message' },
+  }]);
+  assert.deepEqual(result(await readReply(mallory.client, groupReply.id)), []);
+
+  result(await admin.from('messages').delete().eq('id', original.id));
+  assert.deepEqual(result(await readReply(bob.client, reply.id)), [{ id: reply.id, reply_to_id: null, quote: null }]);
+  const remaining = result(await bob.client.from('messages').select('chat_id,content').eq('id', reply.id).single());
+  assert.deepEqual(remaining, { chat_id: directId, content: 'Direct reply' });
+});

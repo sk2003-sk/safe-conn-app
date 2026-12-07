@@ -4,10 +4,11 @@ import { useEffect, useRef, useState, Fragment } from 'react';
 import { useUnreadActivity } from '@/contexts/UnreadActivityContext';
 import { listenToChatReadStates, listenToMessages, markChatDelivered, markChatRead, messageText, type ChatReadState } from '@/lib/chatService';
 import { clockTime } from '@/lib/storage';
-import type { ChatMessage, UserProfile } from '@/types';
+import type { ChatMessage, ChatReplyQuote, UserProfile } from '@/types';
 import { Avatar } from '@/components/ui/Avatar';
 import { Icon } from '@/components/ui/Icon';
 import { storyReplyBody } from '@/lib/storyTimeline.mjs';
+import { messageReplyExcerpt } from '@/lib/messageReply.mjs';
 import { StoryReplyPreview } from './StoryReplyPreview';
 import { PrivateMediaPreview } from '@/components/media/MediaPreview';
 
@@ -31,6 +32,7 @@ export default function MessageList({
   memberProfiles = {},
   isGroup = false,
   initialMessages,
+  onReply,
 }: {
   chatId: string;
   currentUid: string;
@@ -39,6 +41,7 @@ export default function MessageList({
   memberProfiles?: Record<string, UserProfile | null>;
   isGroup?: boolean;
   initialMessages?: ChatMessage[] | null;
+  onReply: (message: ChatReplyQuote) => void;
 }) {
   const { markRead } = useUnreadActivity();
   const [messages, setMessages] = useState<ChatMessage[]>(initialMessages ?? []);
@@ -99,6 +102,20 @@ export default function MessageList({
   }, [chatId, latestIncoming, markRead]);
 
   const latestOwnMessageIndex = messages.findLastIndex((message) => message.senderId === currentUid);
+  const loadedMessages = new Set(messages.map((message) => message.id));
+
+  function senderName(id: string) {
+    if (id === currentUid) return 'You';
+    return memberProfiles[id]?.name || (isGroup ? 'Member' : otherName);
+  }
+
+  function goToMessage(id: string) {
+    const original = document.getElementById(`message-${id}`);
+    if (!original) return;
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    original.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'center' });
+    original.focus({ preventScroll: true });
+  }
 
   return (
     <div className="messages">
@@ -129,6 +146,8 @@ export default function MessageList({
           const { text, isStoryReply } = storyReplyBody(messageText(message), storyId);
           const safe = Boolean(message.aiResponse);
           const sender = memberProfiles[message.senderId];
+          const reply = message.replyTarget;
+          const quote = reply ? <><strong>{senderName(reply.senderId)}</strong><span>{reply.excerpt}</span></> : null;
           const recipients = own && index === latestOwnMessageIndex
             ? readStates.filter((state) => state.user_id !== currentUid)
             : [];
@@ -136,12 +155,20 @@ export default function MessageList({
           const deliveredCount = recipients.filter((state) => state.last_delivered_at && state.last_delivered_at >= message.timestamp).length;
 
           return (
-            <Fragment key={`${message.timestamp}-${index}`}>
+            <Fragment key={message.id}>
               {showDay ? <div className="day-divider" suppressHydrationWarning>{label(message.timestamp)}</div> : null}
-              <div className={`msg-row${own ? ' own' : ''}`}>
+              <div id={`message-${message.id}`} className={`msg-row${own ? ' own' : ''}`} tabIndex={-1}>
                 {!own ? <Avatar name={sender?.name || otherName} size={26} src={sender?.avatarUrl} /> : null}
                 <div className="bubble">
                   {isGroup && !own ? <div className="msg-sender">{sender?.username ? `@${sender.username}` : sender?.name || 'Member'}</div> : null}
+                  {reply && loadedMessages.has(reply.id) ? (
+                    <button type="button" className="message-quote" onClick={() => goToMessage(reply.id)}
+                      aria-label={`Go to original message from ${senderName(reply.senderId)}: ${reply.excerpt}`}>
+                      {quote}
+                    </button>
+                  ) : message.replyToId ? (
+                    <div className="message-quote">{quote ?? <span>Original message unavailable</span>}</div>
+                  ) : null}
                   {message.fileUrl ? (
                     <div className="bubble-media">
                       <PrivateMediaPreview path={message.fileUrl} kind={message.fileType} />
@@ -165,6 +192,17 @@ export default function MessageList({
                     ) : <span className="msg-seen">Sent</span> : null}
                   </div>
                 </div>
+                <button
+                  type="button"
+                  className="icon-btn message-reply-action"
+                  title="Reply"
+                  aria-label={own ? 'Reply to your message' : `Reply to message from ${senderName(message.senderId)}`}
+                  onClick={() => onReply({
+                    id: message.id, senderId: message.senderId, excerpt: messageReplyExcerpt(text, message.fileType, isStoryReply),
+                  })}
+                >
+                  <Icon name="reply" size={17} />
+                </button>
               </div>
             </Fragment>
           );

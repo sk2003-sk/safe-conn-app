@@ -14,6 +14,7 @@ export type IconName =
   | 'paperclip'
   | 'arrow-up'
   | 'arrow-left'
+  | 'reply'
   | 'check'
   | 'x'
   | 'heart'
@@ -40,6 +41,7 @@ export type IconName =
   | 'settings';
 
 const shapes: Record<IconName, ReactNode> = {
+  reply: <path d="M9 6l-5 5 5 5M4 11h9a6 6 0 0 1 6 6v1" />,
   settings: (
     <>
       <path d="M4 7h16M4 17h16" />

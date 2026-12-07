@@ -293,3 +293,9 @@ Lint, TypeScript, and the production build pass. The additive `saved_collections
 - The attachment integration test reproduced the previous upload failure. It passes after the migration, including member downloads, signed URL authorization, denial for outsiders and rejection of cross-chat or nonexistent references. All 35 smoke tests and 17 integration tests passed.
 - The production preflight found no existing group attachments or nested legacy paths. A rollback-only run confirmed the new policies compile and the bucket and MFA protections remain in place.
 - Pushed `9b7f48b` and deployed it as `dpl_FMV3LQMSo87PxhzBgrCtFK2iNLjp`. Applied `20261207_private_group_attachments.sql` and verified the four Storage membership policies, message reference guard, private bucket and MFA policy in production. Signed-in Messages and the group creation controls loaded. Attachment transfer was exercised with disposable accounts.
+
+## Phase 7 follow-up — replies to individual messages
+
+- Added a Reply action to direct and group messages, a removable quote in the composer, and a persisted quote above the sent reply. If the original is loaded, selecting the quote scrolls to it and moves focus to it.
+- Added a same-conversation foreign key and a quote lookup that uses the current viewer's row policies. Deleting an original message clears the reference and leaves the reply text in the conversation. Group chat titles now render in the initial server response.
+- All 36 smoke tests and 18 database integration tests passed. Verified a full group reply send, quote navigation and persistence after reload in the browser with disposable accounts.

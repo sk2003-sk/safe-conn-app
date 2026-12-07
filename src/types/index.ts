@@ -27,13 +27,22 @@ export interface SafetyCheck {
   reasons: string[];
 }
 
+export interface ChatReplyQuote {
+  id: string;
+  senderId: string;
+  excerpt: string;
+}
+
 export interface ChatMessage {
+  id: string;
   senderId: string;
   content: string;
   encoding?: 'plain' | 'base64';
   fileUrl?: string | null;
   fileType?: string | null;
   aiResponse?: SafetyCheck | null;
+  replyToId?: string | null;
+  replyTarget?: ChatReplyQuote | null;
   timestamp: string;
 }
 

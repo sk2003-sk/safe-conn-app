@@ -7,7 +7,7 @@ import { useAuthStore } from '@/store/useAuthStore';
 import { useChatUI } from '@/contexts/ChatContext';
 import { listenToChat } from '@/lib/chatService';
 import { getUser } from '@/lib/userService';
-import type { Chat, ChatMessage, UserProfile } from '@/types';
+import type { Chat, ChatMessage, ChatReplyQuote, UserProfile } from '@/types';
 import MessageList from './MessageList';
 import MessageInput from './MessageInput';
 import { Avatar } from '@/components/ui/Avatar';
@@ -26,6 +26,7 @@ export default function ChatWindow({ chatId, initialChat, initialMessages, viewe
   const [other, setOther] = useState<UserProfile | null>(null);
   const [memberProfiles, setMemberProfiles] = useState<Record<string, UserProfile | null>>({});
   const [error, setError] = useState('');
+  const [replyDraft, setReplyDraft] = useState<ChatReplyQuote | null>(null);
 
   useEffect(() => {
     if (!userId) return;
@@ -88,6 +89,8 @@ export default function ChatWindow({ chatId, initialChat, initialMessages, viewe
     .map((participant) => memberProfiles[participant]?.name)
     .filter(Boolean)
     .join(', ');
+  const replySender = replyDraft?.senderId === userId ? 'yourself'
+    : replyDraft && (memberProfiles[replyDraft.senderId]?.name || (isGroup ? 'a member' : name));
 
   return (
     <section className="chat-window" aria-label={`${isGroup ? 'Group chat' : 'Chat with'} ${name}`}>
@@ -119,8 +122,23 @@ export default function ChatWindow({ chatId, initialChat, initialMessages, viewe
         </span>
       </header>
 
-      <MessageList key={chatId} chatId={chatId} currentUid={userId} initialMessages={initialMessages} otherName={name} otherId={chat.participants.find((id) => id !== userId)} memberProfiles={memberProfiles} isGroup={isGroup} />
-      <MessageInput chatId={chatId} />
+      <MessageList
+        key={chatId}
+        chatId={chatId}
+        currentUid={userId}
+        initialMessages={initialMessages}
+        otherName={name}
+        otherId={chat.participants.find((id) => id !== userId)}
+        memberProfiles={memberProfiles}
+        isGroup={isGroup}
+        onReply={setReplyDraft}
+      />
+      <MessageInput
+        chatId={chatId}
+        replyDraft={replyDraft}
+        replySender={replySender ?? undefined}
+        onClearReply={(id) => setReplyDraft((current) => current?.id === id ? null : current)}
+      />
     </section>
   );
 }

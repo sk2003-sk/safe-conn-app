@@ -1,32 +1,11 @@
 import { supabase, uniqueChannel } from './supabase';
-import { fetchChatMessages, mapMessage, type MessageRow } from './chatQueries';
+import { fetchChatMessages, mapChat, mapMessage, type ChatRow, type MessageRow } from './chatQueries';
 import type { Chat, ChatMessage, SafetyCheck } from '@/types';
-
-interface ChatRow {
-  id: string;
-  participants: string[];
-  chat_type?: 'direct' | 'group';
-  title?: string | null;
-  created_at: string;
-  updated_at: string;
-}
 
 export interface ChatReadState {
   user_id: string;
   last_read_at: string | null;
   last_delivered_at: string | null;
-}
-
-function mapChat(row: ChatRow, messages?: ChatMessage[]): Chat {
-  return {
-    id: row.id,
-    participants: row.participants,
-    chatType: row.chat_type ?? 'direct',
-    title: row.title ?? null,
-    createdAt: row.created_at,
-    updatedAt: row.updated_at,
-    messages,
-  };
 }
 
 async function attachLastMessages(rows: ChatRow[]): Promise<Chat[]> {
@@ -219,6 +198,7 @@ export async function sendMessage(
     fileUrl?: string | null;
     fileType?: string | null;
     aiResponse?: SafetyCheck | null;
+    replyToId?: string | null;
   },
 ) {
   const timestamp = new Date().toISOString();
@@ -229,9 +209,15 @@ export async function sendMessage(
     file_url: payload.fileUrl ?? null,
     file_type: payload.fileType ?? null,
     ai_response: payload.aiResponse ?? null,
+    ...(payload.replyToId ? { reply_to_id: payload.replyToId } : {}),
     created_at: timestamp,
   });
-  if (error) throw new Error(error.message);
+  if (error) {
+    if (error.code === '23503' && error.message.includes('messages_reply_same_chat')) {
+      throw new Error('The original message is unavailable. Remove the quote and try again.');
+    }
+    throw new Error(error.message);
+  }
 
   const { error: bumpError } = await supabase
     .from('chats')

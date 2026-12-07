@@ -1,6 +1,6 @@
 'use client';
 
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useAuthStore } from '@/store/useAuthStore';
 import { sendMessage } from '@/lib/chatService';
 import { moderateContent } from '@/lib/moderation';
@@ -8,8 +8,14 @@ import { fileKind, uploadFile, validateSocialMediaSize } from '@/lib/storage';
 import { toast } from '@/store/useToast';
 import { Icon } from '@/components/ui/Icon';
 import { SafetyDialog } from '@/components/ui/Dialog';
+import type { ChatReplyQuote } from '@/types';
 
-export default function MessageInput({ chatId }: { chatId: string }) {
+export default function MessageInput({ chatId, replyDraft, replySender, onClearReply }: {
+  chatId: string;
+  replyDraft: ChatReplyQuote | null;
+  replySender?: string;
+  onClearReply: (id: string) => void;
+}) {
   const user = useAuthStore((state) => state.user);
   const [text, setText] = useState('');
   const [file, setFile] = useState<File | null>(null);
@@ -19,6 +25,10 @@ export default function MessageInput({ chatId }: { chatId: string }) {
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
+
+  useEffect(() => {
+    if (replyDraft) textareaRef.current?.focus();
+  }, [replyDraft]);
 
   const canSend = Boolean(user) && !sending && (text.trim().length > 0 || Boolean(file));
 
@@ -76,8 +86,10 @@ export default function MessageInput({ chatId }: { chatId: string }) {
         fileUrl,
         fileType,
         aiResponse: { flagged: false, reasons: [] },
+        replyToId: replyDraft?.id,
       });
 
+      if (replyDraft) onClearReply(replyDraft.id);
       setText('');
       setFile(null);
       if (textareaRef.current) textareaRef.current.style.height = 'auto';
@@ -94,6 +106,26 @@ export default function MessageInput({ chatId }: { chatId: string }) {
   return (
     <div className="composer-wrap">
       <div className="composer">
+        {replyDraft ? (
+          <div className="composer-reply" aria-label="Reply draft">
+            <div className="message-quote">
+              <strong>Replying to {replySender || 'a member'}</strong>
+              <span>{replyDraft.excerpt}</span>
+            </div>
+            <button
+              type="button"
+              className="icon-btn"
+              aria-label="Cancel reply"
+              onClick={() => {
+                onClearReply(replyDraft.id);
+                textareaRef.current?.focus();
+              }}
+              disabled={sending}
+            >
+              <Icon name="x" size={16} />
+            </button>
+          </div>
+        ) : null}
         {file ? (
           <div className="composer-file">
             <Icon name="paperclip" size={13} />
@@ -133,7 +165,7 @@ export default function MessageInput({ chatId }: { chatId: string }) {
               resize();
             }}
             onKeyDown={(event) => {
-              if (event.key === 'Enter' && !event.shiftKey) {
+              if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
                 event.preventDefault();
                 send();
               }

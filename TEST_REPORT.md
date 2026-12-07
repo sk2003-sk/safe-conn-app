@@ -227,3 +227,9 @@ All 35 HTTP smoke tests and 17 integration tests passed with disposable Supabase
 The production dry run returned four membership policies and the expected message guard. It also confirmed the bucket remains private and the existing MFA Storage policy remains installed.
 
 Production deployment `dpl_FMV3LQMSo87PxhzBgrCtFK2iNLjp` is Ready. A separate catalog query after committing the migration confirmed all four membership policies, the message insert guard, the MFA guard and bucket privacy. The signed-in Messages page and group creation controls loaded. Production had no groups at preflight, so upload and download were tested on the disposable stack.
+
+## Quoted message replies
+
+All 36 HTTP smoke tests and 18 integration tests passed on disposable Supabase. Smoke checks verify the signed-in response renders a quoted reply. Database checks cover direct and group quotes, denial for outsiders, rejection of cross-chat references and self-references, and keeping a reply after its original is deleted.
+
+The local browser test selected Reply in a signed-in group, confirmed focus moved into the composer, sent the reply, followed the quote to the original and verified the quote and reply after reload.

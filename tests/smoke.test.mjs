@@ -8,6 +8,7 @@ import { normalizeStoryStickers, storyStickersModerationText } from '../src/lib/
 import { normalizeVideoTrim, videoTrimProgress } from '../src/lib/videoTrim.mjs';
 import { normalizeNoteText } from '../src/lib/noteContent.mjs';
 import { authenticatorDestination, authenticatorPath } from '../src/lib/mfaNavigation.mjs';
+import { messageReplyExcerpt } from '../src/lib/messageReply.mjs';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { createRequire } from 'node:module';
@@ -110,6 +111,16 @@ test('two-step verification preserves only supported local destinations', () => 
   for (const page of ['https://example.test', '//example.test', '/\\example.test', '/auth/verify', '/profile/..', '/settings\n', '/posts?next=wrong', '/chat/invalid']) {
     assert.equal(authenticatorDestination(page), '/posts', JSON.stringify(page));
   }
+});
+
+test('message quote excerpts are compact and preserve attachment context', () => {
+  assert.equal(messageReplyExcerpt('   First line\n\tsecond line  ', null, false), 'First line second line');
+  assert.equal(messageReplyExcerpt('🙂'.repeat(141), null, false), '🙂'.repeat(140) + '…');
+  assert.equal(messageReplyExcerpt('', 'image', false), 'Photo');
+  assert.equal(messageReplyExcerpt('', 'video', false), 'Video');
+  assert.equal(messageReplyExcerpt('', 'audio', false), 'Audio');
+  assert.equal(messageReplyExcerpt('', 'document', false), 'Attachment');
+  assert.equal(messageReplyExcerpt('', null, true), 'Story reply');
 });
 
 test('saved posts validate stored IDs, retain order and toggle without duplicates', () => {
@@ -394,8 +405,13 @@ test('signed-in SSR renders social routes and keeps creator insights scoped to t
     other_id: member.userId,
   });
   assert.ifError(chatError);
-  assert.ifError((await unrelated.client.from('messages').insert({
+  const originalMessage = await unrelated.client.from('messages').insert({
     chat_id: chatId, sender_id: unrelated.userId, content: 'Server rendered chat fixture',
+  }).select('id').single();
+  assert.ifError(originalMessage.error);
+  assert.ifError((await member.client.from('messages').insert({
+    chat_id: chatId, sender_id: member.userId,
+    content: 'Server rendered message reply', reply_to_id: originalMessage.data.id,
   })).error);
   const ownNote = 'A note from the signed-in member';
   const unrelatedNote = 'A note from an unrelated account';
@@ -440,6 +456,8 @@ test('signed-in SSR renders social routes and keeps creator insights scoped to t
   assert.ok(saved.includes('>Saved posts</'));
   assert.ok(profile.includes('profile-top') && profile.includes(unrelated.caption));
   assert.ok(conversation.includes('>Server rendered chat fixture<'));
+  assert.ok(conversation.includes('>Server rendered message reply<'));
+  assert.match(conversation, /class="message-quote"[^>]*aria-label="Go to original message from [^"]+: Server rendered chat fixture"/);
   assert.ok(!feed.includes('class="notes-rail"') && !feed.includes(ownNote), 'Home must not render or serialize Notes');
   for (const messagesPage of [chat, conversation]) {
     assert.match(messagesPage, /<section class="notes-rail" aria-label="Notes">/);
