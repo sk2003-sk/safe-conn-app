@@ -225,3 +225,5 @@ Production deployment `dpl_EB5PGADFBtJq32gPBPGR4NxxRW92` is Ready. A separate ca
 All 35 HTTP smoke tests and 17 integration tests passed with disposable Supabase. The new integration test first reproduced a group member's upload failure under the direct-only policy. With the migration, both recipients can download and sign a URL for the attachment. Outsiders cannot upload, download or sign a URL. The test also rejects changes by another member and new messages that reference another conversation, someone else's path, or a missing file. Direct chat and MFA coverage passed.
 
 The production dry run returned four membership policies and the expected message guard. It also confirmed the bucket remains private and the existing MFA Storage policy remains installed.
+
+Production deployment `dpl_FMV3LQMSo87PxhzBgrCtFK2iNLjp` is Ready. A separate catalog query after committing the migration confirmed all four membership policies, the message insert guard, the MFA guard and bucket privacy. The signed-in Messages page and group creation controls loaded. Production had no groups at preflight, so upload and download were tested on the disposable stack.
