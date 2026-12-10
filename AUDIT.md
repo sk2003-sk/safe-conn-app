@@ -1,6 +1,6 @@
 # Safe Conn audit
 
-Current audit: production deployment `dpl_DETs6NASMtA7EwfQ58o3suekTHMU` plus the current implementation branch and post-deployment Supabase data changes. Scope: application routes, account and data services, SQL policies and triggers, storage, tests, deployment setup and the tracked feature roadmap.
+Current audit: production deployment `dpl_B7Ngcuj9Ae7Ex8Cw2XGHY1i5Fb6v` plus the current implementation branch and post-deployment Supabase data changes. Scope: application routes, account and data services, SQL policies and triggers, storage, tests, deployment setup and the tracked feature roadmap.
 
 | Area | Evidence | Gap |
 | --- | --- | --- |
