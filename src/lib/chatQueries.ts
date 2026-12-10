@@ -6,6 +6,7 @@ import { storyReplyBody } from './storyTimeline.mjs';
 export interface ChatRow {
   id: string;
   participants: string[];
+  group_admin_ids?: string[];
   chat_type?: 'direct' | 'group';
   title?: string | null;
   created_at: string;
@@ -16,6 +17,7 @@ export function mapChat(row: ChatRow, messages?: ChatMessage[]): Chat {
   return {
     id: row.id,
     participants: row.participants,
+    groupAdminIds: row.group_admin_ids ?? [],
     chatType: row.chat_type ?? 'direct',
     title: row.title ?? null,
     createdAt: row.created_at,

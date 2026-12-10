@@ -36,20 +36,22 @@ export function listenToChats(
   onError?: (error: Error) => void,
 ) {
   let active = true;
+  let latestRequest = 0;
 
   const load = async () => {
+    const request = ++latestRequest;
     const { data, error } = await supabase
       .from('chats')
       .select('*')
       .contains('participants', [uid])
       .order('updated_at', { ascending: false });
-    if (!active) return;
+    if (!active || request !== latestRequest) return;
     if (error) {
       onError?.(new Error(error.message));
       return;
     }
     const chats = await attachLastMessages((data ?? []) as ChatRow[]);
-    if (active) onData(chats);
+    if (active && request === latestRequest) onData(chats);
   };
 
   void load();
@@ -57,7 +59,8 @@ export function listenToChats(
   const channel = uniqueChannel('chats')
     .on('postgres_changes', { event: '*', schema: 'public', table: 'chats' }, load)
     .on('postgres_changes', { event: '*', schema: 'public', table: 'messages' }, load)
-    .subscribe();
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'group_membership_changes', filter: `user_id=eq.${uid}` }, load)
+    .subscribe((status) => { if (status === 'SUBSCRIBED') void load(); });
 
   return () => {
     active = false;
@@ -71,21 +74,24 @@ export function listenToChat(
   onError?: (error: Error) => void,
 ) {
   let active = true;
+  let latestRequest = 0;
 
-  const load = () =>
-    supabase
+  const load = () => {
+    const request = ++latestRequest;
+    return supabase
       .from('chats')
       .select('*')
       .eq('id', chatId)
       .maybeSingle()
       .then(({ data, error }) => {
-        if (!active) return;
+        if (!active || request !== latestRequest) return;
         if (error) {
           onError?.(new Error(error.message));
           return;
         }
         onData(data ? mapChat(data as ChatRow) : null);
       });
+  };
 
   void load();
 
@@ -97,13 +103,18 @@ export function listenToChat(
     )
     .on(
       'postgres_changes',
-      { event: '*', schema: 'public', table: 'messages', filter: `chat_id=eq.${chatId}` },
-      load,
+      { event: '*', schema: 'public', table: 'group_membership_changes', filter: `chat_id=eq.${chatId}` },
+      (event) => {
+        if (active && event.eventType !== 'DELETE' && event.new.active === false) onData(null);
+        void load();
+      },
     )
-    .subscribe();
+    .subscribe((status) => { if (status === 'SUBSCRIBED') void load(); });
+  window.addEventListener('focus', load);
 
   return () => {
     active = false;
+    window.removeEventListener('focus', load);
     void supabase.removeChannel(channel);
   };
 }
@@ -188,6 +199,21 @@ export async function createGroupChat(title: string, memberIds: string[]) {
   });
   if (error) throw new Error(error.message);
   return data as string;
+}
+
+export type GroupAction =
+  | { type: 'rename'; title: string }
+  | { type: 'add' | 'remove' | 'promote' | 'demote'; memberId: string }
+  | { type: 'leave' };
+
+export async function manageGroupChat(chatId: string, action: GroupAction) {
+  const { error } = await supabase.rpc('manage_group_chat', {
+    target_chat: chatId,
+    action: action.type,
+    target_member: 'memberId' in action ? action.memberId : null,
+    new_title: action.type === 'rename' ? action.title : null,
+  });
+  if (error) throw new Error(error.message);
 }
 
 export async function sendMessage(

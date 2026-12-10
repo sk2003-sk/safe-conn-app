@@ -16,6 +16,7 @@ import { Icon } from '@/components/ui/Icon';
 import { type useChats } from '@/hooks/useChats';
 import { ForwardMessageDialog } from './ForwardMessageDialog';
 import { UnsendMessageDialog } from './UnsendMessageDialog';
+import { GroupDetailsDialog } from './GroupDetailsDialog';
 
 export default function ChatWindow({ chatId, initialChat, initialMessages, viewerId, conversations }: {
   chatId: string;
@@ -28,7 +29,7 @@ export default function ChatWindow({ chatId, initialChat, initialMessages, viewe
   const router = useRouter();
   const { closeChat } = useChatUI();
   const [chat, setChat] = useState<Chat | null>(initialChat ?? null);
-  const [other, setOther] = useState<UserProfile | null>(null);
+  const [accessChecked, setAccessChecked] = useState(Boolean(initialChat));
   const [memberProfiles, setMemberProfiles] = useState<Record<string, UserProfile | null>>({});
   const [error, setError] = useState('');
   const [replyDraft, setReplyDraft] = useState<ChatReplyQuote | null>(null);
@@ -36,7 +37,9 @@ export default function ChatWindow({ chatId, initialChat, initialMessages, viewe
   const [unsendTarget, setUnsendTarget] = useState<string | null>(null);
   const [unsentIds, setUnsentIds] = useState<ReadonlySet<string>>(() => new Set());
   const [searchOpen, setSearchOpen] = useState(false);
+  const [groupDetailsOpen, setGroupDetailsOpen] = useState(false);
   const searchToggle = useRef<HTMLButtonElement>(null);
+  const groupToggle = useRef<HTMLButtonElement>(null);
 
   const handleUnsent = useCallback((id: string) => {
     setUnsentIds((current) => current.has(id) ? current : new Set([...current, id]));
@@ -52,29 +55,39 @@ export default function ChatWindow({ chatId, initialChat, initialMessages, viewe
   useEffect(() => {
     if (!userId) return;
     setError('');
-    setOther(null);
-    setMemberProfiles({});
 
     const unsubscribe = listenToChat(
       chatId,
       (data) => {
         setChat(data);
-        const otherId = data?.participants?.find((participant) => participant !== userId);
-        const memberIds = data?.participants?.filter((participant) => participant !== userId) ?? [];
-        if (!otherId) return;
-        void Promise.all(memberIds.map(async (id) => [id, await getUser(id)] as const))
-          .then((entries) => {
-            const profiles = Object.fromEntries(entries);
-            setMemberProfiles(profiles);
-            setOther(profiles[otherId] ?? null);
-          })
-          .catch((profileError) => console.error('Could not load chat participants', profileError));
+        setAccessChecked(true);
+        setError('');
+        if (!data) {
+          setGroupDetailsOpen(false);
+          setReplyDraft(null);
+          setForwarding(null);
+          setUnsendTarget(null);
+          setSearchOpen(false);
+        }
       },
       (snapshotError) => setError(snapshotError.message),
     );
 
     return () => unsubscribe();
   }, [chatId, userId]);
+
+  const memberKey = chat?.participants.filter((id) => id !== userId).join(',') ?? '';
+  useEffect(() => {
+    if (!memberKey) {
+      setMemberProfiles({});
+      return;
+    }
+    let active = true;
+    void Promise.all(memberKey.split(',').map(async (id) => [id, await getUser(id)] as const))
+      .then((entries) => { if (active) setMemberProfiles(Object.fromEntries(entries)); })
+      .catch((profileError) => console.error('Could not load chat participants', profileError));
+    return () => { active = false; };
+  }, [memberKey]);
 
   if (!userId) return null;
 
@@ -96,14 +109,21 @@ export default function ChatWindow({ chatId, initialChat, initialMessages, viewe
     return (
       <div className="chat-window">
         <div className="empty" style={{ margin: 'auto' }}>
-          <span className="spinner dark" />
-          <p style={{ marginTop: 10 }}>Opening conversation…</p>
+          {accessChecked ? <>
+            <h3>This chat is unavailable</h3>
+            <Link href="/chat" className="btn btn-ghost">Back to messages</Link>
+          </> : <>
+            <span className="spinner dark" />
+            <p style={{ marginTop: 10 }}>Opening conversation…</p>
+          </>}
         </div>
       </div>
     );
   }
 
   const isGroup = chat.chatType === 'group';
+  const otherId = chat.participants.find((id) => id !== userId);
+  const other = otherId ? memberProfiles[otherId] : null;
   const name = isGroup ? chat.title || 'Group chat' : other?.name || 'Member';
   const memberNames = chat.participants
     .filter((participant) => participant !== userId)
@@ -147,7 +167,15 @@ export default function ChatWindow({ chatId, initialChat, initialMessages, viewe
           onClick={() => searchOpen ? closeSearch() : setSearchOpen(true)}>
           <Icon name={searchOpen ? 'x' : 'search'} size={18} />
         </button>
+        {isGroup ? <button ref={groupToggle} type="button" className="icon-btn chat-search-toggle"
+          aria-label="Group details" aria-haspopup="dialog" onClick={() => setGroupDetailsOpen(true)}>
+          <Icon name="users" size={18} />
+        </button> : null}
       </header>
+
+      {isGroup && groupDetailsOpen ? <GroupDetailsDialog chat={chat} viewerId={userId} profiles={memberProfiles}
+        onChange={setChat} onLeave={() => { setChat(null); closeChat(); router.replace('/chat'); }}
+        onClose={() => { setGroupDetailsOpen(false); groupToggle.current?.focus(); }} /> : null}
 
       {searchOpen ? <MessageSearch chatId={chatId} onClose={closeSearch}
         unsentIds={unsentIds} senderName={(id) => id === userId ? 'You' : memberProfiles[id]?.name || (isGroup ? 'Member' : name)} /> : null}
@@ -158,7 +186,7 @@ export default function ChatWindow({ chatId, initialChat, initialMessages, viewe
         currentUid={userId}
         initialMessages={initialMessages}
         otherName={name}
-        otherId={chat.participants.find((id) => id !== userId)}
+        otherId={otherId}
         memberProfiles={memberProfiles}
         isGroup={isGroup}
         onReply={setReplyDraft}

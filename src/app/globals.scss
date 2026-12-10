@@ -2068,6 +2068,69 @@ button.message-quote:hover {
   backdrop-filter: blur(5px);
 }
 
+.group-details-head, .group-rename > div, .group-member-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.group-details-head, .group-rename {
+  margin-bottom: 14px;
+}
+
+.group-details-head h3 {
+  margin: 0 auto 0 0;
+}
+
+.group-details-dialog h4 {
+  margin: 0 0 6px;
+}
+
+.group-details-members {
+  list-style: none;
+  margin: 0 0 12px;
+  padding: 0;
+  max-height: 32dvh;
+  overflow: auto;
+}
+
+.group-details-members li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.group-details-members li > span {
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+
+.group-details-members small {
+  display: block;
+  color: var(--muted);
+}
+
+.group-member-actions {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  max-width: 55%;
+}
+
+.group-details-members button {
+  padding: 5px 8px;
+  font-size: 12px;
+}
+
+.group-add-people, .group-confirm {
+  margin: 10px 0;
+}
+
+.group-confirm button + button {
+  margin-inline-start: 8px;
+}
+
 .forward-message-preview {
   overflow-wrap: anywhere;
 }

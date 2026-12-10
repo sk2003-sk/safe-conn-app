@@ -52,6 +52,7 @@ export interface ChatMessage {
 export interface Chat {
   id: string;
   participants: string[];
+  groupAdminIds?: string[];
   chatType?: 'direct' | 'group';
   title?: string | null;
   createdAt: string;

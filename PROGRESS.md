@@ -331,3 +331,9 @@ Lint, TypeScript, and the production build pass. The additive `saved_collections
 - All 37 HTTP smoke tests and 22 database integration tests passed. The production migration passed a rollback-only dry run.
 - Pushed `0c03b01`, applied `20261210_message_unsend.sql`, and deployed `dpl_B7Ngcuj9Ae7Ex8Cw2XGHY1i5Fb6v`. The production catalog confirmed the Unsend column, server-only function, private attachment ledger and restrictive Storage rule. Vercel reported Ready and assigned the production URL.
 - The disposable browser test confirmed that Unsend immediately cleared the active search result and removed an existing quote's excerpt. The reply and unsent marker remained visible after reload. The signed-in production browser check remains pending under the existing approval restriction.
+
+## Phase 7 follow-up — group management
+
+- Added Group details with group renaming, member addition and removal, admin role changes, and a confirmed Leave group action. Group creation still starts with three people. Groups keep working below that size when people leave, and a remaining member becomes admin if the last admin leaves.
+- Membership changes are serialized in a database function that enforces two-step verification and blocks. Removed members receive a private Realtime signal so the open chat can clear as soon as access changes. The add-member picker states that new members can read the existing history.
+- All 37 HTTP smoke tests and 23 database integration tests passed. Production preflight found zero groups to backfill and confirmed direct participant updates are denied. The migration passed a rollback-only production dry run.

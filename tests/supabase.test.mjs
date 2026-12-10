@@ -705,3 +705,83 @@ test('Unsend serializes shared attachment retirement and reports a redacted Real
     await admin.storage.from('chat-media').remove([path]);
   }
 });
+
+test('group admins manage membership and a removed member receives a private revocation', async () => {
+  const chatId = result(await alice.client.rpc('create_group_chat', {
+    group_title: 'Managed group', member_ids: [bob.id, outsider.id],
+  }));
+  const manage = (user, action, target_member = null, new_title = null) => user.client.rpc('manage_group_chat', {
+    target_chat: chatId, action, target_member, new_title,
+  });
+  const getGroup = (client) => client.from('chats').select('title,participants,group_admin_ids,chat_type').eq('id', chatId).maybeSingle();
+  const path = `${alice.id}/chats/${chatId}/management-test.txt`;
+  const sourceFiles = alice.client.storage.from('chat-media');
+  const addedFiles = mallory.client.storage.from('chat-media');
+  let channel;
+  try {
+    assert.deepEqual(result(await getGroup(bob.client)).group_admin_ids, [alice.id]);
+    assert.equal((await manage(mallory, 'leave')).error?.code, '42501');
+    for (const action of ['rename', 'add', 'remove', 'promote', 'demote']) {
+      assert.equal((await manage(bob, action, outsider.id, 'Unauthorised')).error?.code, '42501');
+    }
+    assert.equal((await alice.client.from('chats').update({ group_admin_ids: [bob.id] }).eq('id', chatId)).error?.code, '42501');
+    assert.equal((await manage(alice, 'demote', alice.id)).error?.code, '22023');
+    assert.equal((await manage(alice, 'rename', null, '   ')).error?.code, '22023');
+    result(await manage(alice, 'rename', null, '  Renamed group  '));
+    assert.equal(result(await getGroup(outsider.client)).title, 'Renamed group');
+
+    result(await sourceFiles.upload(path, 'Earlier group attachment', { contentType: 'text/plain' }));
+    result(await alice.client.from('messages').insert({
+      chat_id: chatId, sender_id: alice.id, content: 'Earlier group message', file_url: path, file_type: 'document',
+    }));
+    assert.ok((await addedFiles.createSignedUrl(path, 60)).error);
+
+    result(await mallory.client.from('user_blocks').insert({ blocker_id: mallory.id, blocked_id: bob.id }));
+    assert.equal((await manage(alice, 'add', mallory.id)).error?.code, '42501');
+    result(await mallory.client.from('user_blocks').delete().eq('blocker_id', mallory.id).eq('blocked_id', bob.id));
+    result(await manage(alice, 'add', mallory.id));
+    result(await manage(alice, 'add', mallory.id));
+    assert.equal(result(await getGroup(mallory.client)).participants.length, 4);
+    assert.deepEqual(result(await mallory.client.from('messages').select('content').eq('chat_id', chatId)), [{ content: 'Earlier group message' }]);
+    assert.equal(await result(await addedFiles.download(path)).text(), 'Earlier group attachment');
+    assert.deepEqual(result(await alice.client.from('group_membership_changes').select('active').eq('chat_id', chatId)), []);
+    assert.equal((await mallory.client.from('group_membership_changes').update({ active: false }).eq('chat_id', chatId)).error?.code, '42501');
+
+    result(await manage(alice, 'promote', bob.id));
+    assert.equal((await manage(alice, 'remove', bob.id)).error?.code, '22023');
+    const { session } = result(await mallory.client.auth.getSession());
+    await mallory.client.realtime.setAuth(session.access_token);
+    let setReady, setEvent;
+    const ready = new Promise((resolve) => { setReady = resolve; });
+    const removed = new Promise((resolve) => { setEvent = resolve; });
+    const deadline = new Promise((resolve) => AbortSignal.timeout(12_000).addEventListener('abort', () => resolve(null)));
+    channel = mallory.client.channel(`group-removal-${chatId}`)
+      .on('system', {}, ({ extension, status }) => { if (extension === 'postgres_changes') setReady(status); })
+      .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'group_membership_changes', filter: `chat_id=eq.${chatId}` },
+        ({ new: membership }) => { if (membership.active === false) setEvent(membership); })
+      .subscribe((status) => { if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') setReady(status); });
+    assert.equal(await Promise.race([ready, deadline]), 'ok');
+    result(await manage(bob, 'remove', mallory.id));
+    assert.deepEqual(await Promise.race([removed, deadline]), { chat_id: chatId, user_id: mallory.id, active: false });
+    assert.equal(result(await getGroup(mallory.client)), null);
+    assert.deepEqual(result(await mallory.client.from('messages').select('id').eq('chat_id', chatId)), []);
+    assert.ok((await addedFiles.createSignedUrl(path, 60)).error);
+    assert.equal((await mallory.client.from('messages').insert({ chat_id: chatId, sender_id: mallory.id, content: 'No access' })).error?.code, '42501');
+
+    result(await manage(bob, 'demote', alice.id));
+    assert.equal((await manage(alice, 'rename', null, 'No access')).error?.code, '42501');
+    result(await manage(alice, 'leave'));
+    assert.equal(result(await getGroup(alice.client)), null);
+    assert.equal(result(await getGroup(bob.client)).participants.length, 2);
+    result(await manage(bob, 'leave'));
+    assert.deepEqual(result(await getGroup(outsider.client)), {
+      title: 'Renamed group', participants: [outsider.id], group_admin_ids: [outsider.id], chat_type: 'group',
+    });
+    result(await manage(outsider, 'leave'));
+    assert.equal(result(await getGroup(outsider.client)), null);
+    assert.deepEqual(result(await getGroup(admin)).participants, []);
+  } finally {
+    if (channel) await mallory.client.removeChannel(channel);
+    await admin.storage.from('chat-media').remove([path]);
+  }
+});

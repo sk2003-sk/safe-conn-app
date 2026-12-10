@@ -734,6 +734,9 @@ test('an enrolled authenticator gates pages, APIs, app tables, private Storage a
     assert.deepEqual(expectData(await client.rpc('get_my_profile')), []);
     const write = await client.rpc('create_broadcast_channel', { channel_name: 'Verification fixture' });
     assert.equal(write.error?.code, '42501');
+    const manageGroup = await client.rpc('manage_group_chat', { target_chat: randomUUID(), action: 'leave' });
+    assert.equal(manageGroup.error?.code, '42501');
+    assert.match(manageGroup.error?.message, /Verify your sign-in/);
     assert.ok((await client.storage.from('story-media').createSignedUrl(mediaPath, 30)).error);
     assert.ok((await client.auth.mfa.unenroll({ factorId: factor.id })).error);
 

@@ -263,3 +263,7 @@ Lint, build, type checking, 37 HTTP smoke tests and 22 database integration test
 The production migration ran in a rollback-only transaction. Its preflight confirmed the existing path validation, private bucket and forwarding read policy.
 
 The disposable browser verified sender-only controls, the confirmation dialog, removal from an active search result, and hidden quote contents after reload. The production catalog verified the applied migration and access controls. Vercel deployment `dpl_B7Ngcuj9Ae7Ex8Cw2XGHY1i5Fb6v` is Ready. Signed-in interaction on the hosted site remains pending under the existing browser approval restriction.
+
+## Group management
+
+Lint, build, type checking, 37 HTTP smoke tests and 23 database integration tests passed. Tests cover creator admin assignment, blocked invite denial, admin-only operations, denial of direct membership and role writes, member-only history and media, private Realtime removal, and admin succession as a group shrinks to one member and then becomes empty. The two-step smoke test verifies an unverified session cannot manage a group. The production preflight found zero legacy groups, and the migration passed a rollback-only transaction.
