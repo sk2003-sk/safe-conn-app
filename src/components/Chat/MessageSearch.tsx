@@ -7,10 +7,11 @@ import { messageReplyExcerpt } from '@/lib/messageReply.mjs';
 import { storyReplyBody } from '@/lib/storyTimeline.mjs';
 import { supabase } from '@/lib/supabase';
 
-export function MessageSearch({ chatId, onClose, senderName }: {
+export function MessageSearch({ chatId, onClose, senderName, unsentIds }: {
   chatId: string;
   onClose: () => void;
   senderName: (id: string) => string;
+  unsentIds: ReadonlySet<string>;
 }) {
   const [input, setInput] = useState('');
   const [term, setTerm] = useState('');
@@ -20,6 +21,7 @@ export function MessageSearch({ chatId, onClose, senderName }: {
   const [failed, setFailed] = useState(false);
   const field = useRef<HTMLInputElement>(null);
   const request = useRef<AbortController | null>(null);
+  const visibleMessages = messages.filter(({ id }) => !unsentIds.has(id));
 
   useEffect(() => {
     field.current?.focus();
@@ -71,12 +73,12 @@ export function MessageSearch({ chatId, onClose, senderName }: {
         <div className="chat-search-results" aria-busy={loading}>
           <p className="chat-search-status" role="status">
             {loading ? 'Searching messages…' : failed ? 'Could not search messages. Try again.'
-              : messages.length ? `${messages.length} ${messages.length === 1 ? 'result' : 'results'} loaded for “${term}”`
+              : visibleMessages.length ? `${visibleMessages.length} ${visibleMessages.length === 1 ? 'result' : 'results'} loaded for “${term}”`
               : `No messages match “${term}”.`}
           </p>
-          {messages.length ? (
+          {visibleMessages.length ? (
             <ul>
-              {messages.map((message) => {
+              {visibleMessages.map((message) => {
                 const { text, isStoryReply } = storyReplyBody(message.content, message.story_id, message.forwarded);
                 return (
                   <li key={message.id}>

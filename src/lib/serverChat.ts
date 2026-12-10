@@ -9,7 +9,8 @@ export async function forwardChatMessage(input: {
   const { user, actor, sourceChat, sourceMessage, destinationChat, requestId } = input;
   const [destination, original, existing] = await Promise.all([
     user.from('chats').select('id').eq('id', destinationChat).maybeSingle(),
-    user.from('messages').select('content,file_url,file_type,ai_response,edited_at,forwarded').eq('chat_id', sourceChat).eq('id', sourceMessage).maybeSingle(),
+    user.from('messages').select('content,file_url,file_type,ai_response,edited_at,forwarded')
+      .eq('chat_id', sourceChat).eq('id', sourceMessage).is('unsent_at', null).maybeSingle(),
     user.from('messages').select('id').eq('chat_id', destinationChat).eq('sender_id', actor)
       .eq('id', requestId).eq('forwarded', true).maybeSingle(),
   ]);
@@ -53,4 +54,27 @@ export async function forwardChatMessage(input: {
   }
   if (data?.id !== requestId) throw new PublishError('The message or destination changed and is unavailable.', 409);
   return requestId;
+}
+
+export async function unsendChatMessage(actor: string, chatId: string, messageId: string) {
+  const admin = serviceClient();
+  const { data, error } = await admin.rpc('unsend_chat_message', {
+    actor, target_chat: chatId, target_message: messageId,
+  });
+  if (error) throw new PublishError('Could not confirm the message was unsent. Try again.', 503);
+  if (data?.id !== messageId) throw new PublishError('This message is unavailable.', 404);
+  if (typeof data.path !== 'string') return { attachmentCleanupPending: false };
+
+  const storage = admin.storage.from('chat-media');
+  const { error: removalError } = await storage.remove([data.path]);
+  if (removalError) {
+    // Another retry may have removed the object before this request finished.
+    const exists = await storage.exists(data.path).then((result) => result.data).catch(() => true);
+    if (exists) return { attachmentCleanupPending: true };
+  }
+
+  const { error: recordError } = await admin.from('retired_chat_attachments')
+    .update({ purged_at: new Date().toISOString() }).eq('message_id', messageId);
+  if (recordError) console.error('Could not record removed chat attachment', recordError.code);
+  return { attachmentCleanupPending: false };
 }

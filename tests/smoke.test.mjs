@@ -9,6 +9,7 @@ import { normalizeVideoTrim, videoTrimProgress } from '../src/lib/videoTrim.mjs'
 import { normalizeNoteText } from '../src/lib/noteContent.mjs';
 import { authenticatorDestination, authenticatorPath } from '../src/lib/mfaNavigation.mjs';
 import { messageReplyExcerpt } from '../src/lib/messageReply.mjs';
+import { searchChatMessages } from '../src/lib/messageSearch.mjs';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { createRequire } from 'node:module';
@@ -270,6 +271,8 @@ test('moderation rejects anonymous requests before reading the payload', async (
   assert.equal(publish.status, 401);
   const edit = await fetch(origin + '/api/chat/messages', { method: 'PATCH', body: 'not json', signal: AbortSignal.timeout(10_000) });
   assert.equal(edit.status, 401);
+  const unsend = await fetch(origin + '/api/chat/messages', { method: 'DELETE', body: 'not json', signal: AbortSignal.timeout(10_000) });
+  assert.equal(unsend.status, 401);
   const forward = await fetch(origin + '/api/chat/messages/forward', { method: 'POST', body: 'not json', signal: AbortSignal.timeout(10_000) });
   assert.equal(forward.status, 401);
   const note = await fetch(origin + '/api/publish', {
@@ -535,7 +538,7 @@ test('signed-in SSR renders social routes and keeps creator insights scoped to t
   assert.ok(primaryNav?.includes('href="/settings"') && sidebar?.includes('href="/settings"'));
 });
 
-test('a signed-in member can forward a private attachment into another conversation once', {
+test('members can forward a private attachment once and its author can unsend the original', {
   skip: !process.env.SMA_TEST_SUPABASE_URL || !process.env.SMA_TEST_SUPABASE_SERVICE_ROLE_KEY,
 }, async () => {
   const { randomUUID } = await import('node:crypto');
@@ -563,6 +566,12 @@ test('a signed-in member can forward a private attachment into another conversat
     return fetch(origin + '/api/chat/messages/forward', {
       method: 'POST', headers: { Authorization: `Bearer ${user.token}`, 'Content-Type': 'application/json' },
       body: JSON.stringify(payload), signal: AbortSignal.timeout(10_000),
+    });
+  }
+  function unsend(user, chatId, messageId) {
+    return fetch(origin + '/api/chat/messages', {
+      method: 'DELETE', headers: { Authorization: `Bearer ${user.token}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ chatId, messageId }), signal: AbortSignal.timeout(10_000),
     });
   }
   try {
@@ -620,6 +629,32 @@ test('a signed-in member can forward a private attachment into another conversat
     });
     value(await recipient.client.from('user_blocks').insert({ blocker_id: recipient.id, blocked_id: sender.id }));
     assert.equal((await sendForward(sender, { ...request, requestId: randomUUID() })).status, 409);
+
+    const quote = value(await sender.client.from('messages').insert({
+      chat_id: sourceChat, sender_id: sender.id, content: 'I will meet you there', reply_to_id: source.id,
+    }).select('id').single());
+    const sourceFiles = sender.client.storage.from('chat-media');
+    const { signedUrl } = value(await sourceFiles.createSignedUrl(sourceFile, 60));
+    assert.equal((await unsend(sender, sourceChat, source.id)).status, 404);
+    assert.equal((await unsend(recipient, sourceChat, source.id)).status, 404);
+    for (const removal of await Promise.all([unsend(author, sourceChat, source.id), unsend(author, sourceChat, source.id)])) {
+      assert.equal(removal.status, 200, await removal.clone().text());
+      assert.deepEqual(await removal.json(), { attachmentCleanupPending: false });
+    }
+    const erased = value(await sender.client.from('messages')
+      .select('content,file_url,file_type,ai_response,reply_to_id,unsent_at').eq('id', source.id).single());
+    assert.ok(erased.unsent_at);
+    assert.deepEqual({ ...erased, unsent_at: null }, {
+      content: '', file_url: null, file_type: null, ai_response: null, reply_to_id: null, unsent_at: null,
+    });
+    const savedQuote = value(await sender.client.from('messages')
+      .select('reply_to_id,quote:message_reply_target(id,content)').eq('id', quote.id).single());
+    assert.deepEqual(savedQuote, { reply_to_id: source.id, quote: null });
+    assert.deepEqual((await searchChatMessages(sender.client, sourceChat, 'station')).messages, []);
+    assert.equal((await sendForward(sender, { ...request, requestId: randomUUID() })).status, 404);
+    assert.ok((await sourceFiles.createSignedUrl(sourceFile, 60)).error);
+    assert.ok(!(await fetch(signedUrl, { cache: 'no-store', signal: AbortSignal.timeout(10_000) })).ok);
+    assert.equal(await value(await files.download(message.file_url)).text(), bytes, 'the separate forwarded copy remains readable');
   } finally {
     if (attachments.length) await admin.storage.from('chat-media').remove(attachments);
     await Promise.all(fixtures.map((id) => admin.auth.admin.deleteUser(id)));
@@ -714,7 +749,7 @@ test('an enrolled authenticator gates pages, APIs, app tables, private Storage a
     const mediaBefore = await fetch(origin + mediaUrl, { headers: { cookie: currentCookie() } });
     assert.equal(mediaBefore.status, 403);
     for (const [route, method] of [['/api/publish', 'POST'], ['/api/moderation', 'POST'],
-      ['/api/chat/messages', 'PATCH'], ['/api/chat/messages/forward', 'POST']]) {
+      ['/api/chat/messages', 'PATCH'], ['/api/chat/messages', 'DELETE'], ['/api/chat/messages/forward', 'POST']]) {
       const response = await fetch(origin + route, {
         method, headers: { Authorization: `Bearer ${signedIn.session.access_token}` }, body: '{',
       });

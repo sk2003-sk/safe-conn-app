@@ -35,6 +35,9 @@ export default function MessageList({
   initialMessages,
   onReply,
   onForward,
+  onUnsend,
+  onUnsent,
+  unsentIds,
 }: {
   chatId: string;
   currentUid: string;
@@ -45,6 +48,9 @@ export default function MessageList({
   initialMessages?: ChatMessage[] | null;
   onReply: (message: ChatReplyQuote) => void;
   onForward: (message: ChatMessage) => void;
+  onUnsend: (id: string) => void;
+  onUnsent: (id: string) => void;
+  unsentIds: ReadonlySet<string>;
 }) {
   const { markRead } = useUnreadActivity();
   const [messages, setMessages] = useState<ChatMessage[]>(initialMessages ?? []);
@@ -59,12 +65,13 @@ export default function MessageList({
     setError('');
     const unsubscribe = listenToMessages(
       chatId,
-      (items) => setMessages(items),
+      setMessages,
       (snapshotError) => setError(snapshotError.message),
       Boolean(initialMessages),
+      onUnsent,
     );
     return () => unsubscribe();
-  }, [chatId, initialMessages]);
+  }, [chatId, initialMessages, onUnsent]);
 
   useEffect(() => listenToChatReadStates(
     chatId,
@@ -106,8 +113,11 @@ export default function MessageList({
     };
   }, [chatId, latestIncoming, markRead]);
 
-  const latestOwnMessageIndex = messages.findLastIndex((message) => message.senderId === currentUid);
+  const latestOwnMessageIndex = messages.findLastIndex((message) => (
+    message.senderId === currentUid && !message.unsentAt && !unsentIds.has(message.id)
+  ));
   const loadedMessages = new Set(messages.map((message) => message.id));
+  const activeEdit = editing && !unsentIds.has(editing) ? editing : null;
 
   function senderName(id: string) {
     if (id === currentUid) return 'You';
@@ -168,9 +178,10 @@ export default function MessageList({
           const showDay = !previous || label(previous.timestamp) !== label(message.timestamp);
           const storyId = message.aiResponse?.storyId;
           const { text, isStoryReply } = storyReplyBody(messageText(message), storyId, message.forwarded);
-          const safe = Boolean(message.aiResponse);
+          const removed = Boolean(message.unsentAt) || unsentIds.has(message.id);
+          const safe = !removed && Boolean(message.aiResponse);
           const sender = memberProfiles[message.senderId];
-          const reply = message.replyTarget;
+          const reply = message.replyTarget && !unsentIds.has(message.replyTarget.id) ? message.replyTarget : null;
           const quote = reply ? <><strong>{senderName(reply.senderId)}</strong><span>{reply.excerpt}</span></> : null;
           const recipients = own && index === latestOwnMessageIndex
             ? readStates.filter((state) => state.user_id !== currentUid)
@@ -183,32 +194,34 @@ export default function MessageList({
               {showDay ? <div className="day-divider" suppressHydrationWarning>{label(message.timestamp)}</div> : null}
               <div id={`message-${message.id}`} className={`msg-row${own ? ' own' : ''}`} tabIndex={-1}>
                 {!own ? <Avatar name={sender?.name || otherName} size={26} src={sender?.avatarUrl} /> : null}
-                <div className="bubble">
+                <div className={`bubble${removed ? ' message-unsent' : ''}`}>
                   {isGroup && !own ? <div className="msg-sender">{sender?.username ? `@${sender.username}` : sender?.name || 'Member'}</div> : null}
-                  {message.forwarded ? <div className="msg-forwarded"><Icon name="forward" size={12} /> Forwarded</div> : null}
-                  {reply && loadedMessages.has(reply.id) ? (
-                    <button type="button" className="message-quote" onClick={() => goToMessage(reply.id)}
-                      aria-label={`Go to original message from ${senderName(reply.senderId)}: ${reply.excerpt}`}>
-                      {quote}
-                    </button>
-                  ) : message.replyToId ? (
-                    <div className="message-quote">{quote ?? <span>Original message unavailable</span>}</div>
-                  ) : null}
-                  {message.fileUrl ? (
-                    <div className="bubble-media">
-                      <PrivateMediaPreview path={message.fileUrl} kind={message.fileType} />
-                    </div>
-                  ) : null}
-                  {isStoryReply ? <StoryReplyPreview key={storyId || 'legacy'} storyId={storyId} authorId={own ? otherId : currentUid} /> : null}
-                  {editing === message.id ? (
-                    <MessageEditor chatId={chatId} id={message.id} initialText={text} initialEditedAt={message.editedAt ?? null}
-                      onSave={(content, editedAt, expectedEdit) => applyEdit(message, content, editedAt, expectedEdit)}
-                      onClose={() => finishEditing(message.id)} />
-                  ) : text ? <p>{text}</p> : null}
+                  {removed ? <p>Message unsent</p> : <>
+                    {message.forwarded ? <div className="msg-forwarded"><Icon name="forward" size={12} /> Forwarded</div> : null}
+                    {reply && loadedMessages.has(reply.id) ? (
+                      <button type="button" className="message-quote" onClick={() => goToMessage(reply.id)}
+                        aria-label={`Go to original message from ${senderName(reply.senderId)}: ${reply.excerpt}`}>
+                        {quote}
+                      </button>
+                    ) : message.replyToId ? (
+                      <div className="message-quote">{quote ?? <span>Original message unavailable</span>}</div>
+                    ) : null}
+                    {message.fileUrl ? (
+                      <div className="bubble-media">
+                        <PrivateMediaPreview path={message.fileUrl} kind={message.fileType} />
+                      </div>
+                    ) : null}
+                    {isStoryReply ? <StoryReplyPreview key={storyId || 'legacy'} storyId={storyId} authorId={own ? otherId : currentUid} /> : null}
+                    {activeEdit === message.id ? (
+                      <MessageEditor chatId={chatId} id={message.id} initialText={text} initialEditedAt={message.editedAt ?? null}
+                        onSave={(content, editedAt, expectedEdit) => applyEdit(message, content, editedAt, expectedEdit)}
+                        onClose={() => finishEditing(message.id)} />
+                    ) : text ? <p>{text}</p> : null}
+                  </>}
                   <div className={`msg-meta${safe ? ' safe' : ''}`}>
                     {safe ? <Icon name="shield" size={10} /> : null}
                     <span suppressHydrationWarning>{clockTime(message.timestamp)}</span>
-                    {message.editedAt ? <span>Edited</span> : null}
+                    {!removed && message.editedAt ? <span>Edited</span> : null}
                     {own && index === latestOwnMessageIndex ? readers.length ? (
                       <span className="msg-seen" aria-label={`Seen by ${readers.length} ${readers.length === 1 ? 'member' : 'members'}`}>
                         {readers.length === 1
@@ -222,29 +235,35 @@ export default function MessageList({
                     ) : <span className="msg-seen">Sent</span> : null}
                   </div>
                 </div>
-                <button
-                  type="button"
-                  className="icon-btn message-action"
-                  title="Reply"
-                  aria-label={own ? 'Reply to your message' : `Reply to message from ${senderName(message.senderId)}`}
-                  onClick={() => onReply({
-                    id: message.id, senderId: message.senderId, excerpt: messageReplyExcerpt(text, message.fileType, isStoryReply),
-                  })}
-                >
-                  <Icon name="reply" size={17} />
-                </button>
-                {own && text.trim() && !editing ? (
-                  <button type="button" className="icon-btn message-action" title="Edit message" aria-label="Edit your message"
-                    onClick={() => setEditing(message.id)}>
-                    <Icon name="edit" size={16} />
+                {!removed ? <div className="message-actions">
+                  <button
+                    type="button"
+                    className="icon-btn message-action"
+                    title="Reply"
+                    aria-label={own ? 'Reply to your message' : `Reply to message from ${senderName(message.senderId)}`}
+                    onClick={() => onReply({
+                      id: message.id, senderId: message.senderId, excerpt: messageReplyExcerpt(text, message.fileType, isStoryReply),
+                    })}
+                  >
+                    <Icon name="reply" size={17} />
                   </button>
-                ) : null}
-                {text.trim() || message.fileUrl ? (
-                  <button type="button" className="icon-btn message-action" title="Forward message" aria-label="Forward message"
-                    onClick={() => onForward(message)}>
-                    <Icon name="forward" size={16} />
-                  </button>
-                ) : null}
+                  {own && text.trim() && !activeEdit ? (
+                    <button type="button" className="icon-btn message-action" title="Edit message" aria-label="Edit your message"
+                      onClick={() => setEditing(message.id)}>
+                      <Icon name="edit" size={16} />
+                    </button>
+                  ) : null}
+                  {text.trim() || message.fileUrl ? (
+                    <button type="button" className="icon-btn message-action" title="Forward message" aria-label="Forward message"
+                      onClick={() => onForward(message)}>
+                      <Icon name="forward" size={16} />
+                    </button>
+                  ) : null}
+                  {own ? <button type="button" className="icon-btn message-action" title="Unsend message" aria-label="Unsend your message"
+                    onClick={() => onUnsend(message.id)}>
+                    <Icon name="trash" size={16} />
+                  </button> : null}
+                </div> : null}
               </div>
             </Fragment>
           );

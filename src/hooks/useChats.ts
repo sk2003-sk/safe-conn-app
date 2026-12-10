@@ -102,7 +102,9 @@ export function useChats(uid: string | undefined) {
         const last = messages[messages.length - 1];
         let preview = 'No messages yet';
 
-        if (last) {
+        if (last?.unsentAt) {
+          preview = 'Message unsent';
+        } else if (last) {
           const text = messageText(last).trim();
           if (text) {
             preview = `${last.senderId === uid ? 'You: ' : ''}${text}`.slice(0, 90);

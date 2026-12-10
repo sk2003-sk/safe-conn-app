@@ -45,6 +45,7 @@ export interface ChatMessage {
   replyTarget?: ChatReplyQuote | null;
   editedAt?: string | null;
   forwarded?: boolean;
+  unsentAt?: string | null;
   timestamp: string;
 }
 

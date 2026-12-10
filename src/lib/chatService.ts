@@ -255,19 +255,46 @@ export async function forwardMessage(sourceChat: string, sourceMessage: string, 
   }
 }
 
+export async function unsendMessage(chatId: string, messageId: string) {
+  const { data: { session } } = await supabase.auth.getSession();
+  if (!session) throw new Error('Sign in to unsend a message.');
+  const response = await fetch('/api/chat/messages', {
+    method: 'DELETE',
+    headers: { Authorization: `Bearer ${session.access_token}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ chatId, messageId }),
+  });
+  const result = await response.json().catch(() => null);
+  if (!response.ok || typeof result?.attachmentCleanupPending !== 'boolean') {
+    throw new Error(result?.message || 'Could not unsend the message. Try again.');
+  }
+  return result.attachmentCleanupPending as boolean;
+}
+
 export function listenToMessages(
   chatId: string,
   onData: (messages: ChatMessage[]) => void,
   onError?: (error: Error) => void,
   hasInitialMessages = false,
+  onUnsent?: (messageId: string) => void,
 ) {
   let active = true;
   let latestRequest = 0;
+  const reportedUnsent = new Set<string>();
+
+  function reportUnsent(id: string) {
+    if (reportedUnsent.has(id)) return;
+    reportedUnsent.add(id);
+    onUnsent?.(id);
+  }
 
   const load = () => {
     const request = ++latestRequest;
     return fetchChatMessages(supabase, chatId, 500)
-      .then((messages) => { if (active && request === latestRequest) onData(messages); })
+      .then((messages) => {
+        if (!active || request !== latestRequest) return;
+        onData(messages);
+        for (const message of messages) if (message.unsentAt) reportUnsent(message.id);
+      })
       .catch((error) => {
         if (active && request === latestRequest) onError?.(error instanceof Error ? error : new Error('Could not load messages.'));
       });
@@ -279,7 +306,12 @@ export function listenToMessages(
     .on(
       'postgres_changes',
       { event: '*', schema: 'public', table: 'messages', filter: `chat_id=eq.${chatId}` },
-      load,
+      (payload) => {
+        if (active && payload.eventType === 'UPDATE' && typeof payload.new.id === 'string' && payload.new.unsent_at) {
+          reportUnsent(payload.new.id);
+        }
+        void load();
+      },
     )
     .subscribe((status) => { if (status === 'SUBSCRIBED') void load(); });
 

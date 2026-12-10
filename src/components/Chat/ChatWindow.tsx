@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAuthStore } from '@/store/useAuthStore';
 import { useChatUI } from '@/contexts/ChatContext';
@@ -15,6 +15,7 @@ import { Avatar } from '@/components/ui/Avatar';
 import { Icon } from '@/components/ui/Icon';
 import { type useChats } from '@/hooks/useChats';
 import { ForwardMessageDialog } from './ForwardMessageDialog';
+import { UnsendMessageDialog } from './UnsendMessageDialog';
 
 export default function ChatWindow({ chatId, initialChat, initialMessages, viewerId, conversations }: {
   chatId: string;
@@ -32,8 +33,16 @@ export default function ChatWindow({ chatId, initialChat, initialMessages, viewe
   const [error, setError] = useState('');
   const [replyDraft, setReplyDraft] = useState<ChatReplyQuote | null>(null);
   const [forwarding, setForwarding] = useState<ChatMessage | null>(null);
+  const [unsendTarget, setUnsendTarget] = useState<string | null>(null);
+  const [unsentIds, setUnsentIds] = useState<ReadonlySet<string>>(() => new Set());
   const [searchOpen, setSearchOpen] = useState(false);
   const searchToggle = useRef<HTMLButtonElement>(null);
+
+  const handleUnsent = useCallback((id: string) => {
+    setUnsentIds((current) => current.has(id) ? current : new Set([...current, id]));
+    setReplyDraft((current) => current?.id === id ? null : current);
+    setForwarding((current) => current?.id === id ? null : current);
+  }, []);
 
   function closeSearch() {
     setSearchOpen(false);
@@ -141,7 +150,7 @@ export default function ChatWindow({ chatId, initialChat, initialMessages, viewe
       </header>
 
       {searchOpen ? <MessageSearch chatId={chatId} onClose={closeSearch}
-        senderName={(id) => id === userId ? 'You' : memberProfiles[id]?.name || (isGroup ? 'Member' : name)} /> : null}
+        unsentIds={unsentIds} senderName={(id) => id === userId ? 'You' : memberProfiles[id]?.name || (isGroup ? 'Member' : name)} /> : null}
 
       <MessageList
         key={chatId}
@@ -154,11 +163,19 @@ export default function ChatWindow({ chatId, initialChat, initialMessages, viewe
         isGroup={isGroup}
         onReply={setReplyDraft}
         onForward={setForwarding}
+        onUnsend={setUnsendTarget}
+        onUnsent={handleUnsent}
+        unsentIds={unsentIds}
       />
       {forwarding ? <ForwardMessageDialog message={forwarding} sourceChat={chatId} conversations={conversations}
         onClose={() => {
           setForwarding(null);
           document.getElementById(`message-${forwarding.id}`)?.focus({ preventScroll: true });
+        }} /> : null}
+      {unsendTarget ? <UnsendMessageDialog chatId={chatId} messageId={unsendTarget} onUnsent={handleUnsent}
+        onClose={() => {
+          setUnsendTarget(null);
+          document.getElementById(`message-${unsendTarget}`)?.focus({ preventScroll: true });
         }} /> : null}
       <MessageInput
         chatId={chatId}

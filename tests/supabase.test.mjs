@@ -647,3 +647,61 @@ test('forwarded media stays private until the server creates the destination mes
     await adminFiles.remove([sourcePath, copyPath]);
   }
 });
+
+test('Unsend serializes shared attachment retirement and reports a redacted Realtime update', async () => {
+  const chatId = result(await alice.client.rpc('create_group_chat', {
+    group_title: 'Unsend fixtures', member_ids: [bob.id, outsider.id],
+  }));
+  const path = `${alice.id}/chats/${chatId}/shared-file.txt`;
+  const files = alice.client.storage.from('chat-media');
+  const recipients = bob.client.storage.from('chat-media');
+  const options = { contentType: 'text/plain' };
+  let channel;
+  try {
+    result(await files.upload(path, 'Shared file', options));
+    const attached = await alice.client.from('messages').insert(['First message', 'Second message'].map((content) => ({
+      chat_id: chatId, sender_id: alice.id, content, file_url: path, file_type: 'document',
+    }))).select('id');
+    const [first, second] = result(attached);
+    const params = { actor: alice.id, target_chat: chatId, target_message: first.id };
+    assert.equal((await alice.client.rpc('unsend_chat_message', params)).error?.code, '42501');
+    assert.equal((await alice.client.from('messages').insert({
+      chat_id: chatId, sender_id: alice.id, unsent_at: new Date().toISOString(),
+    })).error?.code, '42501');
+
+    const { session } = result(await bob.client.auth.getSession());
+    await bob.client.realtime.setAuth(session.access_token);
+    let ready, update;
+    const changesReady = new Promise((resolve) => { ready = resolve; });
+    const changed = new Promise((resolve) => { update = resolve; });
+    channel = bob.client.channel(`unsend-${chatId}`)
+      .on('system', {}, ({ extension, status }) => { if (extension === 'postgres_changes') ready(status); })
+      .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'messages', filter: `chat_id=eq.${chatId}` },
+        ({ new: message }) => { if (message.id === first.id) update(message); })
+      .subscribe((status) => { if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') ready(status); });
+    const deadline = new Promise((resolve) => AbortSignal.timeout(12_000).addEventListener('abort', () => resolve(null)));
+    assert.equal(await Promise.race([changesReady, deadline]), 'ok');
+
+    assert.deepEqual(result(await admin.rpc('unsend_chat_message', params)), { id: first.id, path: null });
+    const event = await Promise.race([changed, deadline]);
+    assert.ok(event?.unsent_at);
+    assert.equal(event.content, '');
+    assert.equal(event.file_url, null);
+    assert.equal(await result(await recipients.download(path)).text(), 'Shared file');
+
+    const last = { ...params, target_message: second.id };
+    const [removed, retry] = await Promise.all([admin.rpc('unsend_chat_message', last), admin.rpc('unsend_chat_message', last)]);
+    assert.deepEqual(result(removed), { id: second.id, path });
+    assert.deepEqual(result(retry), { id: second.id, path });
+    assert.ok((await recipients.createSignedUrl(path, 60)).error);
+    assert.ok((await files.update(path, 'Replacement', options)).error);
+    assert.equal((await alice.client.from('messages').insert({
+      chat_id: chatId, sender_id: alice.id, content: 'Reused', file_url: path, file_type: 'document',
+    })).error?.code, '42501');
+    const retired = await alice.client.from('retired_chat_attachments').select('file_path');
+    assert.equal(retired.error?.code, '42501');
+  } finally {
+    if (channel) await bob.client.removeChannel(channel);
+    await admin.storage.from('chat-media').remove([path]);
+  }
+});

@@ -63,7 +63,7 @@ export function ForwardMessageDialog({ message, sourceChat, conversations, onClo
   }
 
   return (
-    <dialog ref={dialog} className="modal forward-dialog" aria-labelledby="forward-message-title"
+    <dialog ref={dialog} className="modal chat-action-dialog forward-dialog" aria-labelledby="forward-message-title"
       onCancel={(event) => { event.preventDefault(); if (!submitting.current) close(); }}>
       <form onSubmit={submit}>
         <h3 id="forward-message-title">Forward message</h3>

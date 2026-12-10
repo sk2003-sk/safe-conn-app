@@ -323,3 +323,9 @@ Lint, TypeScript, and the production build pass. The additive `saved_collections
 - All 37 HTTP smoke and 21 Supabase integration tests passed. Production preflight confirmed the existing member-scoped media rules and private bucket. The forwarding migration compiled and rolled back in a production dry run.
 - Pushed `babc93c`, applied `20261207_message_forwarding.sql`, and deployed `dpl_DETs6NASMtA7EwfQ58o3suekTHMU`. The production catalog confirmed the server-only function and all four restrictive Storage rules. Vercel reported Ready and assigned the stable production URL.
 - In the disposable browser, the sender filtered destinations by name, forwarded a photo with text, and loaded the photo and Forwarded label in the destination. Signed-in production browser verification remains unavailable under the existing automatic review restriction.
+
+## Phase 7 follow-up — Unsend
+
+- Added an author-only Unsend action and confirmation. The chat displays a marker after the operation, removes the original text and attachment, clears stale drafts, and updates search and quotes.
+- Existing private paths become inaccessible when their final message reference is removed. The server then removes the object using the Storage API. The retained path supports retries if Storage does not confirm the removal. Independent forwarded copies remain available.
+- All 37 HTTP smoke tests and 22 database integration tests passed. The production migration passed a rollback-only dry run.

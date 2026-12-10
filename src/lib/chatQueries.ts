@@ -36,6 +36,7 @@ export interface MessageRow {
   reply_to_id?: string | null;
   edited_at?: string | null;
   forwarded?: boolean;
+  unsent_at?: string | null;
   reply_target?: Pick<MessageRow, 'id' | 'sender_id' | 'content' | 'file_type' | 'ai_response' | 'forwarded'> | null;
 }
 
@@ -57,13 +58,14 @@ export function mapMessage(row: MessageRow): ChatMessage {
     replyTarget: row.reply_target ? mapReply(row.reply_target) : null,
     editedAt: row.edited_at ?? null,
     forwarded: row.forwarded ?? false,
+    unsentAt: row.unsent_at ?? null,
     timestamp: row.created_at,
   };
 }
 
 export async function fetchChatMessages(client: SupabaseClient, chatId: string, limit: number): Promise<ChatMessage[]> {
   const { data, error } = await client.from('messages')
-    .select('id,chat_id,sender_id,content,file_url,file_type,ai_response,created_at,edited_at,forwarded,reply_to_id,reply_target:message_reply_target(id,sender_id,content,file_type,ai_response,forwarded)')
+    .select('id,chat_id,sender_id,content,file_url,file_type,ai_response,created_at,edited_at,forwarded,unsent_at,reply_to_id,reply_target:message_reply_target(id,sender_id,content,file_type,ai_response,forwarded)')
     .eq('chat_id', chatId)
     .order('created_at', { ascending: false })
     .order('id', { ascending: false })

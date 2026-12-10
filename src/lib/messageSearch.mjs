@@ -20,6 +20,7 @@ export async function searchChatMessages(client, chatId, term, { before, signal 
   const query = client.from('messages')
     .select('id,sender_id,content,created_at,forwarded,story_id:ai_response->>storyId')
     .eq('chat_id', chatId)
+    .is('unsent_at', null)
     .textSearch('content', text, { config: 'simple', type: 'plain' })
     .order('created_at', { ascending: false })
     .order('id', { ascending: false })
