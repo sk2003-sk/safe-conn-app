@@ -267,3 +267,5 @@ The disposable browser verified sender-only controls, the confirmation dialog, r
 ## Group management
 
 Lint, build, type checking, 37 HTTP smoke tests and 23 database integration tests passed. Tests cover creator admin assignment, blocked invite denial, admin-only operations, denial of direct membership and role writes, member-only history and media, private Realtime removal, and admin succession as a group shrinks to one member and then becomes empty. The two-step smoke test verifies an unverified session cannot manage a group. The production preflight found zero legacy groups, and the migration passed a rollback-only transaction.
+
+The disposable browser exercised rename, add, promote, remove and leave in the Group details interface. After the creator left, the promoted admin retained access and management controls in the renamed group. The production catalog verified the committed group-admin column, RPC permissions, direct membership write restrictions and Realtime publication. Vercel deployment `dpl_4tbxvKE2VCfjbfsw2cDRzTjM1PbL` is Ready. Hosted signed-in interaction remains pending under the existing browser approval restriction.
