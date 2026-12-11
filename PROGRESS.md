@@ -345,3 +345,5 @@ Lint, TypeScript, and the production build pass. The additive `saved_collections
 - Added admin controls to add, replace and remove a group photo. Members see it in Group details, the conversation list and the chat header. The server normalizes uploads to a small WebP thumbnail.
 - Photo requests check current group membership and two-step sign-in. Replacement and removal update the current thumbnail and its version in one transaction, and old URLs stop resolving.
 - All 38 HTTP smoke tests and 24 database integration tests passed. The production migration passed a rollback-only dry run.
+- Pushed `d570ae1`, applied `20261211_group_photos.sql`, and deployed `dpl_J6E6DEBkLqvTpo2b6XkVY5M8ZnCw`. Production confirmed row-level protection and server-only writes. Vercel reported Ready and assigned the production URL.
+- The disposable browser confirmed upload, image rendering in the dialog, rail and header, and removal after reload. The signed-in production browser check remains pending under the existing approval restriction.

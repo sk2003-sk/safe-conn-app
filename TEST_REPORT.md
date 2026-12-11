@@ -273,3 +273,5 @@ The disposable browser exercised rename, add, promote, remove and leave in the G
 ## Private group photos
 
 Lint, build, type checking, 38 HTTP smoke tests and 24 database integration tests passed. Tests cover admin-only uploads and removal, size and format checks, WebP delivery, a server-rendered avatar, member and nonmember access, two-step verification, version replacement, and immediate denial after membership ends. The production migration passed a rollback-only transaction.
+
+The disposable browser uploaded a PNG and confirmed that all three group avatars loaded. The photo stayed absent after removal and reload. The production catalog confirmed that row-level security is enabled, the server can run the update function, and authenticated clients have neither direct update permission nor permission to execute the function. Vercel deployment `dpl_J6E6DEBkLqvTpo2b6XkVY5M8ZnCw` is Ready. Hosted signed-in interaction remains pending under the existing browser approval restriction.
