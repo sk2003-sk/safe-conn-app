@@ -347,3 +347,8 @@ Lint, TypeScript, and the production build pass. The additive `saved_collections
 - All 38 HTTP smoke tests and 24 database integration tests passed. The production migration passed a rollback-only dry run.
 - Pushed `d570ae1`, applied `20261211_group_photos.sql`, and deployed `dpl_J6E6DEBkLqvTpo2b6XkVY5M8ZnCw`. Production confirmed row-level protection and server-only writes. Vercel reported Ready and assigned the production URL.
 - The disposable browser confirmed upload, image rendering in the dialog, rail and header, and removal after reload. The signed-in production browser check remains pending under the existing approval restriction.
+
+## Phase 7 follow-up — notification preferences
+
+- Added account-level Settings controls for likes, comments, follows and new message alerts. The database suppresses future alerts for disabled types while preserving previously delivered alerts and normal chat unread state.
+- All 38 HTTP smoke tests and 25 database integration tests passed. Tests cover preference persistence, private access, two-step sign-in and delivery to other group participants. The production migration passed a rollback-only dry run.

@@ -473,11 +473,15 @@ test('signed-in SSR renders social routes and keeps creator insights scoped to t
     return response.text();
   }
 
+  assert.ifError((await member.client.from('muted_notification_types').insert({ user_id: member.userId, event_type: 'like' })).error);
   const [feed, explore, post, stories, missing, directory, saved, settings, history, profile, chat, conversation, notifications, insights] = await Promise.all([
     render('/posts'), render('/explore'), render(`/p/${unrelated.postId}`),
     render('/stories'), render('/p/00000000-0000-4000-8000-000000000001'), render('/explore/people'), render('/saved'), render('/settings'), render('/settings/story-history'), render(`/profile/${unrelated.caption}`),
     render('/chat'), render(`/chat/${chatId}`), render('/notifications'), render('/dashboard/professional'),
   ]);
+  assert.match(settings, />Notification preferences<\/h2>/);
+  assert.doesNotMatch(settings.match(/Likes on your posts<\/span><input[^>]*>/)?.[0] ?? 'missing checked', /checked/);
+  assert.match(settings, /New message alerts<\/span><input[^>]*checked/);
   assert.ok(feed.includes(`>${member.caption}</`));
   assert.ok(!feed.includes(`id="post-${unrelated.postId}"`), 'following feed must exclude unrelated posts');
   assert.ok(explore.includes(`>${member.caption}</`));
@@ -807,6 +811,8 @@ test('an enrolled authenticator gates pages, APIs, app tables, private Storage a
     const signedIn = expectData(await client.auth.signInWithPassword({ email, password }));
     assert.equal(expectData(await client.auth.mfa.getAuthenticatorAssuranceLevel()).currentLevel, 'aal1');
     assert.equal(expectData(await client.rpc('session_meets_mfa')), false);
+    const mutedWrite = await client.from('muted_notification_types').insert({ user_id: user.id, event_type: 'like' });
+    assert.equal(mutedWrite.error?.code, '42501');
     assert.deepEqual(expectData(await client.from('stories').select('id').eq('id', story.id)), []);
     assert.deepEqual(expectData(await client.rpc('get_my_profile')), []);
     const write = await client.rpc('create_broadcast_channel', { channel_name: 'Verification fixture' });

@@ -1,6 +1,15 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { AppNotification } from '@/types';
 
+export const alertTypes = ['like', 'comment', 'follow', 'message'] as const;
+export type AlertType = typeof alertTypes[number];
+
+export async function fetchMutedAlerts(client: SupabaseClient, userId: string): Promise<AlertType[]> {
+  const { data, error } = await client.from('muted_notification_types').select('event_type').eq('user_id', userId);
+  if (error) throw new Error(error.message);
+  return alertTypes.filter((type) => data?.some(({ event_type }) => event_type === type));
+}
+
 interface NotificationRow {
   id: string;
   user_id: string;

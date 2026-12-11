@@ -805,3 +805,39 @@ test('group photos deny direct writes and follow current membership', async () =
   assert.equal(result(await admin.rpc('set_group_chat_photo', { ...payload, photo_base64: null })), true);
   assert.deepEqual(result(await outsider.client.from('group_chat_photos').select('version').eq('chat_id', chatId)), []);
 });
+
+test('muted in-app alerts suppress future events without dropping activity or other recipients', async () => {
+  const [recipient, actor, other] = await Promise.all(['alert_owner', 'alert_actor', 'alert_peer'].map(register));
+  const muted = recipient.client.from('muted_notification_types');
+  const alerts = (client, id) => client.from('notifications').select('type').eq('user_id', id).eq('actor_id', actor.id);
+  const post = result(await admin.from('posts').insert({ user_id: recipient.id, caption: 'Alert choices fixture' }).select('id').single());
+  const group = result(await recipient.client.rpc('create_group_chat', { group_title: 'Alert choices', member_ids: [actor.id, other.id] }));
+  const comment = (body) => actor.client.from('post_comments').insert({ user_id: actor.id, post_id: post.id, body });
+
+  try {
+    result(await comment('Earlier comment'));
+    const disabled = ['like', 'comment', 'follow', 'message'];
+    result(await muted.insert(disabled.map((event_type) => ({ user_id: recipient.id, event_type }))));
+    result(await muted.upsert({ user_id: recipient.id, event_type: 'like' }, { onConflict: 'user_id,event_type', ignoreDuplicates: true }));
+    assert.equal((await muted.insert({ user_id: recipient.id, event_type: 'invalid' })).error?.code, '23514');
+    assert.deepEqual(result(await actor.client.from('muted_notification_types').select('event_type').eq('user_id', recipient.id)), []);
+    assert.equal((await actor.client.from('muted_notification_types').insert({ user_id: recipient.id, event_type: 'like' })).error?.code, '42501');
+    assert.deepEqual(result(await actor.client.from('muted_notification_types').delete().eq('user_id', recipient.id).select()), []);
+    assert.equal(result(await muted.select('event_type')).length, 4);
+
+    result(await actor.client.from('post_likes').insert({ user_id: actor.id, post_id: post.id }));
+    result(await comment('Muted comment'));
+    result(await actor.client.from('follows').insert({ follower_id: actor.id, following_id: recipient.id }));
+    result(await actor.client.from('messages').insert({ chat_id: group, sender_id: actor.id, content: 'Muted message alert' }));
+    assert.deepEqual(result(await alerts(recipient.client, recipient.id)), [{ type: 'comment' }]);
+    assert.deepEqual(result(await alerts(other.client, other.id)), [{ type: 'message' }]);
+    assert.deepEqual(result(await recipient.client.from('messages').select('content').eq('chat_id', group)), [{ content: 'Muted message alert' }]);
+
+    result(await muted.delete().eq('user_id', recipient.id).eq('event_type', 'comment'));
+    result(await comment('Enabled again'));
+    assert.deepEqual(result(await alerts(recipient.client, recipient.id)), [{ type: 'comment' }, { type: 'comment' }]);
+  } finally {
+    await admin.from('chats').delete().eq('id', group);
+    await Promise.all([recipient, actor, other].map(({ id }) => admin.auth.admin.deleteUser(id)));
+  }
+});

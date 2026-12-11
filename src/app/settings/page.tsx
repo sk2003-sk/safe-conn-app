@@ -5,10 +5,13 @@ import { SettingsSignOut } from '@/components/Settings/SettingsSignOut';
 import { FollowRequests } from '@/components/Settings/FollowRequests';
 import { SecuritySettings } from '@/components/Settings/SecuritySettings';
 import { Icon } from '@/components/ui/Icon';
+import { NotificationPreferences } from '@/components/Settings/NotificationPreferences';
+import { fetchMutedAlerts } from '@/lib/notificationQueries';
 
 export default async function SettingsPage() {
-  const { uid } = await getServerIdentity();
+  const { client, uid } = await getServerIdentity();
   if (!uid) redirect('/auth/login');
+  const muted = await fetchMutedAlerts(client, uid).catch(() => null);
 
   return (
     <div className="page feed-page">
@@ -33,6 +36,7 @@ export default async function SettingsPage() {
           </Link>
         </section>
         <FollowRequests uid={uid} />
+        <NotificationPreferences key={uid} uid={uid} initialMuted={muted} />
         <SecuritySettings />
         <section className="feed-card settings-options" aria-label="Session">
           <SettingsSignOut />
