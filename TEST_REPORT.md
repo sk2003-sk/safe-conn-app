@@ -279,3 +279,5 @@ The disposable browser uploaded a PNG and confirmed that all three group avatars
 ## Notification preferences
 
 Lint, build, type checking, 38 HTTP smoke tests and 25 database integration tests passed. The SSR check renders persisted preferences, and the database tests exercise all four muted alert types, re-enabling alerts, preserved history and chat messages, continued delivery to other group members, and denied cross-account reads and writes. The authenticator smoke test confirms that an unverified session cannot change preferences. The production migration passed a rollback-only transaction.
+
+The disposable browser verified disable, reload persistence and re-enable. The production catalog confirmed row-level security, the active alert filter and denied anonymous reads and direct calls to the filter. Vercel deployment `dpl_5U6v4feVgkQD5Q3ZJDWRfLRc2Tk2` is Ready. Signed-in interaction on the hosted site remains pending under the existing approval restriction.

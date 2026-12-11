@@ -352,3 +352,5 @@ Lint, TypeScript, and the production build pass. The additive `saved_collections
 
 - Added account-level Settings controls for likes, comments, follows and new message alerts. The database suppresses future alerts for disabled types while preserving previously delivered alerts and normal chat unread state.
 - All 38 HTTP smoke tests and 25 database integration tests passed. Tests cover preference persistence, private access, two-step sign-in and delivery to other group participants. The production migration passed a rollback-only dry run.
+- Pushed `9619ec0`, applied `20261211_notification_preferences.sql`, and deployed `dpl_5U6v4feVgkQD5Q3ZJDWRfLRc2Tk2`. The production catalog confirmed row-level security, the active alert filter, and anonymous access denial. Vercel reported Ready.
+- The disposable browser verified that turning message alerts off persists through reload, and that the control can turn them back on. The signed-in production browser check remains pending under the existing approval restriction.
