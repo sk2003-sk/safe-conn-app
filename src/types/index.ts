@@ -53,6 +53,7 @@ export interface Chat {
   id: string;
   participants: string[];
   groupAdminIds?: string[];
+  groupPhotoVersion?: string | null;
   chatType?: 'direct' | 'group';
   title?: string | null;
   createdAt: string;

@@ -17,6 +17,7 @@ import { type useChats } from '@/hooks/useChats';
 import { ForwardMessageDialog } from './ForwardMessageDialog';
 import { UnsendMessageDialog } from './UnsendMessageDialog';
 import { GroupDetailsDialog } from './GroupDetailsDialog';
+import { groupPhotoUrl } from '@/lib/groupPhoto';
 
 export default function ChatWindow({ chatId, initialChat, initialMessages, viewerId, conversations }: {
   chatId: string;
@@ -147,7 +148,7 @@ export default function ChatWindow({ chatId, initialChat, initialMessages, viewe
         >
           <Icon name="arrow-left" size={18} />
         </button>
-        <Avatar name={name} size={36} src={isGroup ? null : other?.avatarUrl} />
+        <Avatar name={name} size={36} src={isGroup ? groupPhotoUrl(chat) : other?.avatarUrl} />
         <div style={{ minWidth: 0 }}>
           <div className="chat-title">
             {!isGroup && other?.username ? <Link href={`/profile/${other.username}`}>@{other.username}</Link> : name}

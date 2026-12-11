@@ -216,6 +216,20 @@ export async function manageGroupChat(chatId: string, action: GroupAction) {
   if (error) throw new Error(error.message);
 }
 
+export async function changeGroupPhoto(chatId: string, photo: File | null) {
+  const { data: { session } } = await supabase.auth.getSession();
+  if (!session) throw new Error('Sign in to change the group photo.');
+  const response = await fetch(`/api/chat/groups/${chatId}/photo`, {
+    method: photo ? 'POST' : 'DELETE',
+    headers: { Authorization: `Bearer ${session.access_token}`, ...(photo ? { 'Content-Type': photo.type } : {}) },
+    body: photo,
+  });
+  if (!response.ok) {
+    const result = await response.json().catch(() => null);
+    throw new Error(result?.message || 'Could not save the group photo. Try again.');
+  }
+}
+
 export async function sendMessage(
   chatId: string,
   senderId: string,

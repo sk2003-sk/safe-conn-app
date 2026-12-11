@@ -661,6 +661,83 @@ test('members can forward a private attachment once and its author can unsend th
   }
 });
 
+test('a group photo can be changed by admins and served only to current members', {
+  skip: !process.env.SMA_TEST_SUPABASE_URL || !process.env.SMA_TEST_SUPABASE_SERVICE_ROLE_KEY,
+}, async () => {
+  const { randomUUID } = await import('node:crypto');
+  const { createServerClient } = await import('@supabase/ssr');
+  const { createClient } = await import('@supabase/supabase-js');
+  const { default: sharp } = await import('sharp');
+  const url = new URL(process.env.SMA_TEST_SUPABASE_URL);
+  assert.ok(['127.0.0.1', 'localhost', '[::1]'].includes(url.hostname));
+  const admin = createClient(url.href, process.env.SMA_TEST_SUPABASE_SERVICE_ROLE_KEY, { auth: { persistSession: false } });
+  const fixtures = [];
+  let groupId;
+  function value({ data, error }) {
+    assert.ifError(error);
+    return data;
+  }
+  async function member() {
+    const cookies = new Map();
+    const client = createServerClient(url.href, process.env.SMA_TEST_SUPABASE_KEY, {
+      cookies: {
+        getAll: () => [...cookies].map(([name, value]) => ({ name, value })),
+        setAll: (updates) => updates.forEach(({ name, value }) => cookies.set(name, value)),
+      },
+    });
+    const name = `photo_${randomUUID().replaceAll('-', '').slice(0, 12)}`;
+    const { user, session } = value(await client.auth.signUp({ email: `${name}@example.com`, password: randomUUID() }));
+    fixtures.push(user.id);
+    value(await client.rpc('reserve_username', { candidate: name }));
+    return { id: user.id, client, token: session.access_token,
+      cookie: [...cookies].filter(([, value]) => value).map(([name, value]) => `${name}=${value}`).join('; ') };
+  }
+  const image = await sharp({ create: { width: 8, height: 8, channels: 3, background: '#315d8b' } }).png().toBuffer();
+  try {
+    const [leader, first, second, outsider] = await Promise.all([member(), member(), member(), member()]);
+    groupId = value(await leader.client.rpc('create_group_chat', { group_title: 'Photo fixture', member_ids: [first.id, second.id] }));
+    const photoUrl = `${origin}/api/chat/groups/${groupId}/photo`;
+    const upload = (actor, body = image) => fetch(photoUrl, { method: 'POST',
+      headers: { Authorization: `Bearer ${actor.token}`, 'Content-Type': 'image/png' }, body, signal: AbortSignal.timeout(10_000) });
+    const get = (version, actor) => fetch(`${photoUrl}?v=${version}`, { headers: actor ? { cookie: actor.cookie } : {}, signal: AbortSignal.timeout(10_000) });
+    const version = async () => value(await leader.client.from('chats').select('group_photo_version').eq('id', groupId).single()).group_photo_version;
+
+    assert.equal((await upload(first)).status, 403);
+    assert.equal((await upload(outsider)).status, 404);
+    assert.equal((await upload(leader, '<svg/>')).status, 422);
+    assert.equal((await upload(leader, Buffer.alloc(2 * 1024 * 1024 + 1))).status, 413);
+    const valid = await upload(leader);
+    assert.equal(valid.status, 204, await valid.text());
+    const initial = await version();
+    assert.ok(initial);
+    const photo = await get(initial, first);
+    assert.equal(photo.status, 200);
+    assert.equal(photo.headers.get('content-type'), 'image/webp');
+    assert.match(photo.headers.get('cache-control'), /no-store/);
+    const bytes = Buffer.from(await photo.arrayBuffer());
+    assert.equal(bytes.toString('ascii', 8, 12), 'WEBP');
+    assert.equal((await get(initial, outsider)).status, 404);
+    assert.equal((await get(initial)).status, 401);
+    const chatPage = await fetch(`${origin}/chat/${groupId}`, { headers: { cookie: first.cookie }, signal: AbortSignal.timeout(10_000) });
+    assert.match(await chatPage.text(), new RegExp(`/api/chat/groups/${groupId}/photo\\?v=${initial}`));
+
+    assert.equal((await upload(leader)).status, 204);
+    const replacement = await version();
+    assert.notEqual(replacement, initial);
+    assert.equal((await get(initial, first)).status, 404);
+    value(await leader.client.rpc('manage_group_chat', { target_chat: groupId, action: 'remove', target_member: first.id }));
+    assert.equal((await get(replacement, first)).status, 404);
+    assert.equal((await get(replacement, second)).status, 200);
+    assert.equal((await fetch(photoUrl, { method: 'DELETE', headers: { Authorization: `Bearer ${second.token}` } })).status, 403);
+    assert.equal((await fetch(photoUrl, { method: 'DELETE', headers: { Authorization: `Bearer ${leader.token}` } })).status, 204);
+    assert.equal(await version(), null);
+    assert.equal((await get(replacement, second)).status, 404);
+  } finally {
+    if (groupId) await admin.from('chats').delete().eq('id', groupId);
+    await Promise.all(fixtures.map((id) => admin.auth.admin.deleteUser(id)));
+  }
+});
+
 test('an enrolled authenticator gates pages, APIs, app tables, private Storage and RPCs', {
   skip: !process.env.SMA_TEST_SUPABASE_URL || !process.env.SMA_TEST_SUPABASE_SERVICE_ROLE_KEY,
 }, async () => {
@@ -751,6 +828,10 @@ test('an enrolled authenticator gates pages, APIs, app tables, private Storage a
     await beforeVerification.body.cancel();
     const mediaBefore = await fetch(origin + mediaUrl, { headers: { cookie: currentCookie() } });
     assert.equal(mediaBefore.status, 403);
+    const privateGroupPhoto = await fetch(`${origin}/api/chat/groups/${randomUUID()}/photo?v=${randomUUID()}`, {
+      headers: { cookie: currentCookie() }, signal: AbortSignal.timeout(10_000),
+    });
+    assert.equal(privateGroupPhoto.status, 403);
     for (const [route, method] of [['/api/publish', 'POST'], ['/api/moderation', 'POST'],
       ['/api/chat/messages', 'PATCH'], ['/api/chat/messages', 'DELETE'], ['/api/chat/messages/forward', 'POST']]) {
       const response = await fetch(origin + route, {

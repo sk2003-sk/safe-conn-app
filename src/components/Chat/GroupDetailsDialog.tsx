@@ -2,7 +2,8 @@
 
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Avatar } from '@/components/ui/Avatar';
-import { getChat, manageGroupChat, type GroupAction } from '@/lib/chatService';
+import { changeGroupPhoto, getChat, manageGroupChat, type GroupAction } from '@/lib/chatService';
+import { GROUP_PHOTO_INPUT_LIMIT, GROUP_PHOTO_TYPES, groupPhotoUrl } from '@/lib/groupPhoto';
 import { searchUsers } from '@/lib/userService';
 import { toast } from '@/store/useToast';
 import type { Chat, UserProfile } from '@/types';
@@ -16,6 +17,7 @@ export function GroupDetailsDialog({ chat, viewerId, profiles, onChange, onLeave
   onClose: () => void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
+  const photoInput = useRef<HTMLInputElement>(null);
   const busy = useRef(false);
   const adminIds = chat.groupAdminIds ?? [];
   const isAdmin = adminIds.includes(viewerId);
@@ -87,12 +89,48 @@ export function GroupDetailsDialog({ chat, viewerId, profiles, onChange, onLeave
     if (draft.trim() && draft.trim() !== chat.title) void run({ type: 'rename', title: draft.trim() });
   }
 
+  async function savePhoto(photo: File | null) {
+    if (busy.current) return;
+    setError('');
+    if (photo && (!GROUP_PHOTO_TYPES.includes(photo.type) || photo.size > GROUP_PHOTO_INPUT_LIMIT)) {
+      setError('Choose a JPEG, PNG, or WebP photo no larger than 2 MB.');
+      return;
+    }
+    busy.current = true;
+    setPending(true);
+    try {
+      await changeGroupPhoto(chat.id, photo);
+      onChange(await getChat(chat.id));
+      toast.success(photo ? 'Group photo updated.' : 'Group photo removed.');
+    } catch (failure) {
+      setError(failure instanceof Error ? failure.message : 'Could not update the group photo.');
+    } finally {
+      busy.current = false;
+      setPending(false);
+    }
+  }
+
   return (
     <dialog ref={dialog} className="modal chat-action-dialog group-details-dialog" aria-labelledby="group-details-title"
       onCancel={(event) => { event.preventDefault(); if (!busy.current) close(); }}>
       <div className="group-details-head">
         <h3 id="group-details-title">Group details</h3>
         <button type="button" className="btn btn-ghost" onClick={close} disabled={pending}>Close</button>
+      </div>
+      <div className="group-photo-controls">
+        <Avatar name={chat.title ?? 'Group'} src={groupPhotoUrl(chat)} size={54} />
+        {isAdmin ? <>
+          <input type="file" ref={photoInput} hidden accept={GROUP_PHOTO_TYPES.join(',')} onChange={(event) => {
+            const file = event.target.files?.[0];
+            event.target.value = '';
+            if (file) void savePhoto(file);
+          }} />
+          <button type="button" className="btn btn-ghost" disabled={pending} onClick={() => photoInput.current?.click()}>
+            {chat.groupPhotoVersion ? 'Change photo' : 'Add photo'}
+          </button>
+          {chat.groupPhotoVersion ? <button type="button" className="btn btn-ghost" disabled={pending}
+            onClick={() => void savePhoto(null)}>Remove photo</button> : null}
+        </> : null}
       </div>
       {isAdmin ? (
         <form className="group-rename" onSubmit={rename}>

@@ -12,7 +12,7 @@ export default async function ChatByIdPage({ params }: { params: Promise<{ chatI
   if (!CHAT_ID.test(chatId)) redirect('/chat');
 
   const [chat, messages] = await Promise.all([
-    client.from('chats').select('id,participants,group_admin_ids,chat_type,title,created_at,updated_at').eq('id', chatId).maybeSingle(),
+    client.from('chats').select('id,participants,group_admin_ids,group_photo_version,chat_type,title,created_at,updated_at').eq('id', chatId).maybeSingle(),
     fetchChatMessages(client, chatId, 40).catch(() => null),
   ]);
   const initialChat = chat.data ? mapChat(chat.data) : null;

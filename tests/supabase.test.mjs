@@ -785,3 +785,23 @@ test('group admins manage membership and a removed member receives a private rev
     await admin.storage.from('chat-media').remove([path]);
   }
 });
+
+test('group photos deny direct writes and follow current membership', async () => {
+  const chatId = result(await alice.client.rpc('create_group_chat', {
+    group_title: 'Photo permissions', member_ids: [bob.id, outsider.id],
+  }));
+  const payload = { target_chat: chatId, actor: alice.id, photo_base64: 'AA==' };
+  assert.equal((await alice.client.rpc('set_group_chat_photo', payload)).error?.code, '42501');
+  assert.equal((await alice.client.from('group_chat_photos').insert({ chat_id: chatId, version: randomUUID(), webp_base64: 'AA==' })).error?.code, '42501');
+  assert.equal((await alice.client.from('chats').update({ group_photo_version: randomUUID() }).eq('id', chatId)).error?.code, '42501');
+  assert.equal(result(await admin.rpc('set_group_chat_photo', { ...payload, actor: bob.id })), false);
+  assert.equal(result(await admin.rpc('set_group_chat_photo', payload)), true);
+  const photo = result(await bob.client.from('group_chat_photos').select('version,webp_base64').eq('chat_id', chatId).single());
+  assert.equal(photo.webp_base64, payload.photo_base64);
+  assert.equal(result(await bob.client.from('chats').select('group_photo_version').eq('id', chatId).single()).group_photo_version, photo.version);
+  assert.deepEqual(result(await mallory.client.from('group_chat_photos').select('version').eq('chat_id', chatId)), []);
+  result(await alice.client.rpc('manage_group_chat', { target_chat: chatId, action: 'remove', target_member: bob.id }));
+  assert.deepEqual(result(await bob.client.from('group_chat_photos').select('version').eq('chat_id', chatId)), []);
+  assert.equal(result(await admin.rpc('set_group_chat_photo', { ...payload, photo_base64: null })), true);
+  assert.deepEqual(result(await outsider.client.from('group_chat_photos').select('version').eq('chat_id', chatId)), []);
+});

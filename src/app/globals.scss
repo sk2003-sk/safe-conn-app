@@ -2074,6 +2074,14 @@ button.message-quote:hover {
   gap: 8px;
 }
 
+.group-photo-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
 .group-details-head, .group-rename {
   margin-bottom: 14px;
 }

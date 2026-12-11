@@ -13,6 +13,7 @@ import { Avatar } from '@/components/ui/Avatar';
 import { useUnreadActivity } from '@/contexts/UnreadActivityContext';
 import { UnreadDot } from '@/components/ui/UnreadDot';
 import { Icon } from '@/components/ui/Icon';
+import { groupPhotoUrl } from '@/lib/groupPhoto';
 
 export function ChatRail({ conversations }: { conversations: ReturnType<typeof useChats> }) {
   const { unreadChatIds } = useUnreadActivity();
@@ -210,7 +211,7 @@ export function ChatRail({ conversations }: { conversations: ReturnType<typeof u
                 router.push(`/chat/${chat.id}`);
               }}
             >
-              <Avatar name={chat.chatType === 'group' ? chat.title || 'Group' : other?.name || 'Member'} size={34} src={chat.chatType === 'group' ? null : other?.avatarUrl} />
+              <Avatar name={chat.chatType === 'group' ? chat.title || 'Group' : other?.name || 'Member'} size={34} src={chat.chatType === 'group' ? groupPhotoUrl(chat) : other?.avatarUrl} />
               <span className="rail-item-body">
                 <span className="rail-item-top">
                   <span className="rail-item-name">

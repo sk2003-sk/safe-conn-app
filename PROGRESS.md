@@ -339,3 +339,9 @@ Lint, TypeScript, and the production build pass. The additive `saved_collections
 - All 37 HTTP smoke tests and 23 database integration tests passed. Production preflight found zero groups to backfill and confirmed direct participant updates are denied. The migration passed a rollback-only production dry run.
 - Pushed `2607155`, applied `20261210_group_management.sql`, and deployed `dpl_4tbxvKE2VCfjbfsw2cDRzTjM1PbL`. Production confirmed the admin column, authenticated-only management RPC, denied direct membership writes, and the Realtime publication. Vercel reported Ready and assigned the production URL.
 - The disposable browser verified renaming, adding, promoting and removing a member, and leaving the group. The promoted member could still manage the renamed two-person group. The signed-in production browser check remains pending under the existing approval restriction.
+
+## Phase 7 follow-up — private group photos
+
+- Added admin controls to add, replace and remove a group photo. Members see it in Group details, the conversation list and the chat header. The server normalizes uploads to a small WebP thumbnail.
+- Photo requests check current group membership and two-step sign-in. Replacement and removal update the current thumbnail and its version in one transaction, and old URLs stop resolving.
+- All 38 HTTP smoke tests and 24 database integration tests passed. The production migration passed a rollback-only dry run.
