@@ -2,6 +2,11 @@ const pushHosts = new Set([
   'fcm.googleapis.com', 'updates.push.services.mozilla.com', 'web.push.apple.com',
 ]);
 
+export function browserPushPublicKey() {
+  if (process.env.WEB_PUSH_ENABLED !== 'true' || !process.env.VAPID_PRIVATE_KEY) return null;
+  return process.env.VAPID_PUBLIC_KEY || null;
+}
+
 export function parsePushEndpoint(input: unknown) {
   if (typeof input !== 'string' || input.length > 2048) return null;
   try {

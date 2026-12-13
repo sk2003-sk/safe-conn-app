@@ -1,6 +1,6 @@
 # Safe Conn audit
 
-Current audit: production deployment `dpl_5U6v4feVgkQD5Q3ZJDWRfLRc2Tk2` plus the current implementation branch and post-deployment Supabase data changes. Scope: application routes, account and data services, SQL policies and triggers, storage, tests, deployment setup and the tracked feature roadmap.
+Current audit covers the production browser push rollout, the implementation branch and the Supabase configuration. Scope includes routes, account and data services, SQL policies and triggers, storage, tests, deployment setup and the feature roadmap.
 
 | Area | Evidence | Gap |
 | --- | --- | --- |
@@ -15,6 +15,7 @@ Current audit: production deployment `dpl_5U6v4feVgkQD5Q3ZJDWRfLRc2Tk2` plus the
 | Creator insights | Server-rendered account totals and engagement ranking for recent posts. The signed-in smoke test checks account isolation, totals, ranking and private cache headers. Verified the live dashboard and mobile Settings link in the signed-in browser. | Business and creator account types, time-series analytics, monetization and administration. |
 | Read state and bookmarks | Story history and watched/read progress sync through Supabase; saved posts and collections use database-backed RLS. | Hosted multi-device behavior and signed-in collection interactions remain unverified. |
 | Messaging | Participant RLS, RPC-only direct/group creation, named group conversations (3–32 members), sender-aware group messages, private media, realtime updates, server-generated notifications and persisted per-member delivery/read receipts. Production chat and receipt schema/grants are installed. | Signed-in messaging verification and calls. |
+| Browser push | Settings provides per-browser opt-in when enabled. Subscriptions and delivery jobs are private, and the service worker shows generic activity text. A rollback-only production test verified subscription ownership, muted alerts, exclusive claims and retry queuing. | Production enrollment and dispatch are disabled because Supabase rejects the hosted worker's request with HTTP 401. A valid production Supabase service-role credential and browser delivery verification are pending. |
 | Moderation | Authenticated Next.js `/api/publish` rechecks post/story text and media before service-role writes. Production `anon` and `authenticated` INSERT grants and Post/Story insert policies are removed; `service_role` retains server writes. | Hosted signed-in media publish verification and a confirmed external moderation-provider health check. |
 | Operations | Local lint, build and typecheck passed. All 32 HTTP smoke tests passed with signed-in SSR against disposable Supabase. Database integration passed 15 cases after a local Realtime timeout on the first run. Notes and channel schemas and permissions were verified in production SQL. | Local SMTP-dependent recovery test skipped. No tracked CI, full accessibility or performance audit, restore rehearsal, or complete observability runbook. |
 

@@ -8,6 +8,7 @@ import { Icon } from '@/components/ui/Icon';
 import { NotificationPreferences } from '@/components/Settings/NotificationPreferences';
 import { fetchMutedAlerts } from '@/lib/notificationQueries';
 import { BrowserAlerts } from '@/components/Settings/BrowserAlerts';
+import { browserPushPublicKey } from '@/lib/webPush';
 
 export default async function SettingsPage() {
   const { client, uid } = await getServerIdentity();
@@ -38,8 +39,7 @@ export default async function SettingsPage() {
         </section>
         <FollowRequests uid={uid} />
         <NotificationPreferences key={uid} uid={uid} initialMuted={muted} />
-        <BrowserAlerts key={`push-${uid}`} uid={uid}
-          publicKey={process.env.VAPID_PRIVATE_KEY ? process.env.VAPID_PUBLIC_KEY ?? null : null} />
+        <BrowserAlerts key={`push-${uid}`} uid={uid} publicKey={browserPushPublicKey()} />
         <SecuritySettings />
         <section className="feed-card settings-options" aria-label="Session">
           <SettingsSignOut />

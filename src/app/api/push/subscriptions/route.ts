@@ -1,7 +1,7 @@
 import { ECDH } from 'node:crypto';
 import { bearerAccess } from '@/lib/serverAuth';
 import { serviceClient } from '@/lib/serverPublish';
-import { parsePushEndpoint } from '@/lib/webPush';
+import { browserPushPublicKey, parsePushEndpoint } from '@/lib/webPush';
 
 const headers = { 'Cache-Control': 'private, no-store' };
 
@@ -9,7 +9,7 @@ async function update(request: Request, remove: boolean) {
   const token = request.headers.get('authorization')?.match(/^Bearer\s+(.+)$/i)?.[1]?.trim() ?? null;
   const access = await bearerAccess(token);
   if (access.status !== 'allowed') return Response.json({ message: 'Verify your sign-in first.' }, { status: access.status === 'challenge' ? 403 : 401, headers });
-  if (!remove && (!process.env.VAPID_PUBLIC_KEY || !process.env.VAPID_PRIVATE_KEY)) {
+  if (!remove && !browserPushPublicKey()) {
     return Response.json({ message: 'Browser alerts are temporarily unavailable.' }, { status: 503, headers });
   }
   const body = await request.json().catch(() => null);

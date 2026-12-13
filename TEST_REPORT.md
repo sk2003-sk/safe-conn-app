@@ -281,3 +281,11 @@ The disposable browser uploaded a PNG and confirmed that all three group avatars
 Lint, build, type checking, 38 HTTP smoke tests and 25 database integration tests passed. The SSR check renders persisted preferences, and the database tests exercise all four muted alert types, re-enabling alerts, preserved history and chat messages, continued delivery to other group members, and denied cross-account reads and writes. The authenticator smoke test confirms that an unverified session cannot change preferences. The production migration passed a rollback-only transaction.
 
 The disposable browser verified disable, reload persistence and re-enable. The production catalog confirmed row-level security, the active alert filter and denied anonymous reads and direct calls to the filter. Vercel deployment `dpl_5U6v4feVgkQD5Q3ZJDWRfLRc2Tk2` is Ready. Signed-in interaction on the hosted site remains pending under the existing approval restriction.
+
+## Browser push alerts
+
+ESLint, the production webpack build, TypeScript and 36 HTTP smoke tests passed. The new smoke checks verify generic notification text, the local notification click target, anonymous enrollment rejection and malformed delivery rejection. Four signed-in smoke cases and the local Supabase integration suite could not run because the disposable database did not accept a PostgreSQL connection.
+
+The production migration passed a rollback-only dry run. After applying it, catalog checks confirmed that the subscription rows and job claim RPC are private. A second rollback-only test verified subscription ownership, notification enqueue, one active claim per job, retry queuing and mute handling with synthetic rows. The full signed-in device flow remains unverified.
+
+The production service worker returned HTTP 200, and anonymous enrollment was rejected with HTTP 401. A no-op delivery request returned HTTP 503. Vercel logs showed Supabase rejecting the hosted job claim with HTTP 401. The identical empty claim passed when run as `service_role` in the SQL editor. Production enrollment, the dispatch callback and the retry schedule remain inactive.

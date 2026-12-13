@@ -354,3 +354,9 @@ Lint, TypeScript, and the production build pass. The additive `saved_collections
 - All 38 HTTP smoke tests and 25 database integration tests passed. Tests cover preference persistence, private access, two-step sign-in and delivery to other group participants. The production migration passed a rollback-only dry run.
 - Pushed `9619ec0`, applied `20261211_notification_preferences.sql`, and deployed `dpl_5U6v4feVgkQD5Q3ZJDWRfLRc2Tk2`. The production catalog confirmed row-level security, the active alert filter, and anonymous access denial. Vercel reported Ready.
 - The disposable browser verified that turning message alerts off persists through reload, and that the control can turn them back on. The signed-in production browser check remains pending under the existing approval restriction.
+
+## Phase 7 follow-up — browser push
+
+- Added per-browser opt-in, generic activity alerts and notification click-through. Subscription changes require sign-in and enrolled two-step verification. Push delivery follows the account's existing alert preferences.
+- The production migration is installed. Rollback-only fixtures verified subscription ownership, muted alerts, exclusive job claims and retry queuing. Lint, production build, type checking and 36 smoke checks passed. Four signed-in smoke checks and the local integration suite await a working disposable database.
+- Vercel has the Web Push key pair. Production Supabase rejected the hosted worker's no-op claim with HTTP 401, although the service-role claim passed in the SQL editor. Production enrollment and dispatch are disabled until the service-role credential is corrected. Delivery to a subscribed device remains unverified.

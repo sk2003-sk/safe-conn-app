@@ -515,7 +515,7 @@ test('signed-in SSR renders social routes and keeps creator insights scoped to t
   if (process.env.VAPID_PRIVATE_KEY) assert.ok(!settings.includes(process.env.VAPID_PRIVATE_KEY));
   assert.doesNotMatch(settings.match(/Likes on your posts<\/span><input[^>]*>/)?.[0] ?? 'missing checked', /checked/);
   assert.match(settings, /New message alerts<\/span><input[^>]*checked/);
-  if (process.env.VAPID_PUBLIC_KEY && process.env.VAPID_PRIVATE_KEY) {
+  if (process.env.WEB_PUSH_ENABLED === 'true' && process.env.VAPID_PUBLIC_KEY && process.env.VAPID_PRIVATE_KEY) {
     const { createECDH, randomBytes } = await import('node:crypto');
     const key = createECDH('prime256v1');
     key.generateKeys();
