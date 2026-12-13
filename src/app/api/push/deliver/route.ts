@@ -19,9 +19,9 @@ export async function POST(request: Request) {
 
   try {
     const admin = serviceClient();
-    const { data, error } = await admin.rpc('claim_web_push_job', { target: job });
+    const { data, error, status } = await admin.rpc('claim_web_push_job', { target: job });
     if (error) {
-      console.error('Web Push job claim failed', error.code);
+      console.error('Web Push job claim failed', { status, code: error.code ?? null });
       return new Response(null, { status: 503 });
     }
     if (!Array.isArray(data)) return new Response(null, { status: 204 });
