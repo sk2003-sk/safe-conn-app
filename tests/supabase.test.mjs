@@ -841,3 +841,38 @@ test('muted in-app alerts suppress future events without dropping activity or ot
     await Promise.all([recipient, actor, other].map(({ id }) => admin.auth.admin.deleteUser(id)));
   }
 });
+
+test('push queues are private, avoid muted events, and allow only one active claim', async () => {
+  const [recipient, actor] = await Promise.all(['push_owner', 'push_actor'].map(register));
+  const endpoint = `https://fcm.googleapis.com/fcm/send/${randomUUID()}`;
+  const subscribe = { actor: recipient.id, target: endpoint, public_key: 'fixture', secret: 'fixture' };
+  const chat = result(await recipient.client.rpc('get_or_create_direct_chat', { other_id: actor.id }));
+  const send = (content) => actor.client.from('messages').insert({ chat_id: chat, sender_id: actor.id, content });
+  const pending = () => admin.from('web_push_jobs').select('id').eq('notification_id', notification);
+  let notification;
+  try {
+    assert.equal((await recipient.client.rpc('save_web_push_subscription', subscribe)).error?.code, '42501');
+    result(await admin.from('web_push_dispatch').upsert({ id: true, callback_url: 'http://127.0.0.1:1/fixture' }));
+    assert.equal(result(await admin.rpc('save_web_push_subscription', subscribe)), true);
+    assert.equal((await recipient.client.from('web_push_subscriptions').select('endpoint')).error?.code, '42501');
+    result(await send('Push enabled'));
+    notification = result(await recipient.client.from('notifications').select('id').eq('chat_id', chat).single()).id;
+    const [job] = result(await pending());
+    assert.ok(job?.id);
+    assert.equal((await recipient.client.rpc('claim_web_push_job', { target: job.id })).error?.code, '42501');
+    assert.deepEqual(result(await admin.rpc('claim_web_push_job', { target: job.id })), [{
+      user_id: recipient.id, endpoint, p256dh: 'fixture', auth_key: 'fixture',
+    }]);
+    assert.equal(result(await admin.rpc('claim_web_push_job', { target: job.id })), null);
+
+    result(await admin.from('web_push_jobs').update({ lease_until: '2000-01-01T00:00:00Z' }).eq('id', job.id));
+    result(await recipient.client.from('muted_notification_types').insert({ user_id: recipient.id, event_type: 'message' }));
+    assert.deepEqual(result(await admin.rpc('claim_web_push_job', { target: job.id })), []);
+    result(await send('Push muted'));
+    assert.equal(result(await recipient.client.from('notifications').select('id').eq('chat_id', chat)).length, 1);
+  } finally {
+    await admin.from('web_push_dispatch').delete().eq('id', true);
+    await admin.from('chats').delete().eq('id', chat);
+    await Promise.all([recipient, actor].map(({ id }) => admin.auth.admin.deleteUser(id)));
+  }
+});

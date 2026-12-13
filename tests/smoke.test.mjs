@@ -9,6 +9,7 @@ import { normalizeVideoTrim, videoTrimProgress } from '../src/lib/videoTrim.mjs'
 import { normalizeNoteText } from '../src/lib/noteContent.mjs';
 import { authenticatorDestination, authenticatorPath } from '../src/lib/mfaNavigation.mjs';
 import { messageReplyExcerpt } from '../src/lib/messageReply.mjs';
+import { runInNewContext } from 'node:vm';
 import { searchChatMessages } from '../src/lib/messageSearch.mjs';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
@@ -257,6 +258,26 @@ test('manifest matches the browser theme and points to available app icons', asy
   }
 });
 
+test('push worker displays generic text and uses only the application notifications URL', async () => {
+  const script = await readFile(new URL('../public/web-push.js', import.meta.url), 'utf8');
+  const events = new Map();
+  let notification, opened, completion;
+  const self = {
+    location: { origin: 'https://example.test' },
+    registration: { showNotification: async (title, options) => { notification = { title, body: options.body, tag: options.tag }; } },
+    clients: { matchAll: async () => [], openWindow: async (url) => { opened = url; } },
+    addEventListener: (name, handler) => events.set(name, handler),
+  };
+  runInNewContext(script, { self, URL });
+  const waitUntil = (work) => { completion = work; };
+  events.get('push')({ data: { json: () => ({ id: 'test-alert', body: 'Private message content' }) }, waitUntil });
+  await completion;
+  assert.deepEqual(notification, { title: 'Safe Conn', body: 'You have new activity.', tag: 'test-alert' });
+  events.get('notificationclick')({ notification: { close() {}, data: { url: 'https://elsewhere.test' } }, waitUntil });
+  await completion;
+  assert.equal(opened, 'https://example.test/notifications');
+});
+
 test('moderation rejects anonymous requests before reading the payload', async () => {
   const response = await fetch(origin + '/api/moderation', {
     method: 'POST',
@@ -286,6 +307,16 @@ test('moderation rejects anonymous requests before reading the payload', async (
     signal: AbortSignal.timeout(10_000),
   });
   assert.equal(broadcast.status, 401);
+});
+
+test('push endpoints reject anonymous enrollment and malformed delivery jobs', async () => {
+  for (const method of ['POST', 'DELETE']) {
+    const response = await fetch(origin + '/api/push/subscriptions', { method, body: '{' });
+    assert.equal(response.status, 401);
+    assert.equal(response.headers.get('cache-control'), 'private, no-store');
+  }
+  const delivery = await fetch(origin + '/api/push/deliver', { method: 'POST', body: '{"job":"invalid"}' });
+  assert.equal(delivery.status, 400);
 });
 
 test('signed-in SSR renders social routes and keeps creator insights scoped to the current account', {
@@ -480,8 +511,28 @@ test('signed-in SSR renders social routes and keeps creator insights scoped to t
     render('/chat'), render(`/chat/${chatId}`), render('/notifications'), render('/dashboard/professional'),
   ]);
   assert.match(settings, />Notification preferences<\/h2>/);
+  assert.match(settings, />Browser alerts<\/h2>/);
+  if (process.env.VAPID_PRIVATE_KEY) assert.ok(!settings.includes(process.env.VAPID_PRIVATE_KEY));
   assert.doesNotMatch(settings.match(/Likes on your posts<\/span><input[^>]*>/)?.[0] ?? 'missing checked', /checked/);
   assert.match(settings, /New message alerts<\/span><input[^>]*checked/);
+  if (process.env.VAPID_PUBLIC_KEY && process.env.VAPID_PRIVATE_KEY) {
+    const { createECDH, randomBytes } = await import('node:crypto');
+    const key = createECDH('prime256v1');
+    key.generateKeys();
+    const keys = { p256dh: key.getPublicKey().toString('base64url'), auth: randomBytes(16).toString('base64url') };
+    const pushRequest = (body, method = 'POST') => fetch(origin + '/api/push/subscriptions', {
+      method, headers: { Authorization: `Bearer ${member.accessToken}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify(body), signal: AbortSignal.timeout(10_000),
+    });
+    assert.equal((await pushRequest({ endpoint: 'https://fcm.googleapis.com.example.test/path', keys })).status, 400);
+    assert.equal((await pushRequest({ endpoint: 'https://updates.push.services.mozilla.com:8443/path', keys })).status, 400);
+    const subscription = { endpoint: `https://fcm.googleapis.com/fcm/send/${randomUUID()}`, keys };
+    assert.equal((await pushRequest(subscription)).status, 204);
+    assert.equal((await pushRequest(subscription, 'DELETE')).status, 204);
+    const saved = await admin.from('web_push_subscriptions').select('endpoint').eq('endpoint', subscription.endpoint);
+    assert.ifError(saved.error);
+    assert.deepEqual(saved.data, []);
+  }
   assert.ok(feed.includes(`>${member.caption}</`));
   assert.ok(!feed.includes(`id="post-${unrelated.postId}"`), 'following feed must exclude unrelated posts');
   assert.ok(explore.includes(`>${member.caption}</`));

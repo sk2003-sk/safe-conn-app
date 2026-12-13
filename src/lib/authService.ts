@@ -1,6 +1,7 @@
 'use client';
 
 import { supabase, type AuthUser } from './supabase';
+import { disableBrowserPush } from './browserPush';
 
 export const MIN_PASSWORD_LENGTH = 6;
 
@@ -111,6 +112,7 @@ export async function updatePassword(password: string) {
 }
 
 export async function signOutUser() {
+  await disableBrowserPush().catch(() => {});
   const { error } = await supabase.auth.signOut();
   if (error) throw new Error(error.message);
 }
