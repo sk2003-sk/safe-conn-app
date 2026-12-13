@@ -12,12 +12,18 @@ export async function POST(request: Request) {
   if (typeof job !== 'string' || !uuid.test(job)) return new Response(null, { status: 400 });
   const publicKey = process.env.VAPID_PUBLIC_KEY;
   const privateKey = process.env.VAPID_PRIVATE_KEY;
-  if (!publicKey || !privateKey) return new Response(null, { status: 503 });
+  if (!publicKey || !privateKey) {
+    console.error('Web Push delivery keys are missing');
+    return new Response(null, { status: 503 });
+  }
 
   try {
     const admin = serviceClient();
     const { data, error } = await admin.rpc('claim_web_push_job', { target: job });
-    if (error) return new Response(null, { status: 503 });
+    if (error) {
+      console.error('Web Push job claim failed', error.code);
+      return new Response(null, { status: 503 });
+    }
     if (!Array.isArray(data)) return new Response(null, { status: 204 });
 
     const statuses = await Promise.all((data as Device[]).map(async (device) => {
@@ -50,6 +56,7 @@ export async function POST(request: Request) {
     if (statuses.every(Boolean)) await admin.from('web_push_jobs').delete().eq('id', job);
     return new Response(null, { status: 204 });
   } catch {
+    console.error('Web Push delivery service is unavailable');
     return new Response(null, { status: 503 });
   }
 }
