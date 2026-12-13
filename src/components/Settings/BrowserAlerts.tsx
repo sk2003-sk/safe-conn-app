@@ -58,7 +58,7 @@ export function BrowserAlerts({ uid, publicKey }: { uid: string; publicKey: stri
         <p>Receive a private activity alert on this browser when Safe Conn is closed.</p>
       </div></header>
       {!publicKey ? <p>Browser alerts are temporarily unavailable.</p>
-        : !supported ? <p>Use a browser that supports push notifications. On iPhone or iPad, open Safe Conn from your Home Screen.</p>
+        : !supported ? <p>Use a browser that supports push notifications. On iPhone or iPad, open Safari’s Share menu, choose Add to Home Screen, and open Safe Conn from its new icon.</p>
           : <>
             <button type="button" className="btn btn-ghost" disabled={!registration || pending} onClick={() => void change()}>
               {pending ? 'Saving…' : enabled ? 'Turn off browser alerts' : 'Turn on browser alerts'}

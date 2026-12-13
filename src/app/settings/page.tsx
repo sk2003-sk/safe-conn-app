@@ -19,6 +19,7 @@ export default async function SettingsPage() {
     <div className="page feed-page">
       <div className="feed-column">
         <header className="feed-title"><h1>Settings</h1></header>
+        <BrowserAlerts key={`push-${uid}`} uid={uid} publicKey={browserPushPublicKey()} />
         <section className="feed-card settings-options" aria-label="Account settings">
           <Link href="/settings/story-history" className="settings-option">
             <Icon name="image" size={20} />
@@ -39,7 +40,6 @@ export default async function SettingsPage() {
         </section>
         <FollowRequests uid={uid} />
         <NotificationPreferences key={uid} uid={uid} initialMuted={muted} />
-        <BrowserAlerts key={`push-${uid}`} uid={uid} publicKey={browserPushPublicKey()} />
         <SecuritySettings />
         <section className="feed-card settings-options" aria-label="Session">
           <SettingsSignOut />
