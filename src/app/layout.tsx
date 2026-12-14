@@ -11,6 +11,7 @@ import { AppShell } from '@/components/layout/AppShell';
 import { getServerSession } from '@/lib/serverSession';
 import { Toaster } from '@/components/ui/Toaster';
 import { StartupScreen } from '@/components/layout/StartupScreen';
+import { appleStartupImages } from '@/lib/appleStartupImages.mjs';
 
 const displayFont = localFont({
   src: './fonts/instrument-serif.woff2',
@@ -32,7 +33,11 @@ export const metadata: Metadata = {
     'Share photos and stories, follow people by @username, and chat privately with AI safety checks on every message.',
   applicationName: 'Safe Conn',
   manifest: '/manifest.webmanifest',
-  appleWebApp: { capable: true, title: 'Safe Conn' },
+  appleWebApp: {
+    capable: true,
+    title: 'Safe Conn',
+    startupImage: appleStartupImages.map(({ url, media }) => ({ url, media })),
+  },
 };
 
 export const viewport: Viewport = {

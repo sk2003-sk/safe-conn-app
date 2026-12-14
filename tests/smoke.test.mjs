@@ -11,6 +11,7 @@ import { authenticatorDestination, authenticatorPath } from '../src/lib/mfaNavig
 import { messageReplyExcerpt } from '../src/lib/messageReply.mjs';
 import { runInNewContext } from 'node:vm';
 import { searchChatMessages } from '../src/lib/messageSearch.mjs';
+import { appleStartupImages } from '../src/lib/appleStartupImages.mjs';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { createRequire } from 'node:module';
@@ -255,6 +256,24 @@ test('manifest matches the browser theme and points to available app icons', asy
     assert.equal(asset.status, 200, icon.src);
     assert.match(asset.headers.get('content-type'), /^image\//);
     await asset.body.cancel();
+  }
+});
+
+test('Home Screen launch images are declared in the document head and match iPhone pixel sizes', async () => {
+  const response = await fetch(origin + '/auth/login', { signal: AbortSignal.timeout(10_000) });
+  const [head] = (await response.text()).split('</head>');
+  const links = head.match(/<link\b[^>]*rel="apple-touch-startup-image"[^>]*>/g) ?? [];
+  assert.equal(links.length, appleStartupImages.length);
+
+  for (const { url, media, width, height } of appleStartupImages) {
+    assert.ok(links.some((link) => link.includes(`href="${url}"`) && link.includes(`media="${media}"`)), url);
+    const asset = await fetch(origin + url, { signal: AbortSignal.timeout(10_000) });
+    assert.equal(asset.status, 200, url);
+    assert.match(asset.headers.get('content-type'), /^image\/png/);
+    const image = Buffer.from(await asset.arrayBuffer());
+    assert.equal(image.toString('ascii', 12, 16), 'IHDR', url);
+    assert.equal(image.readUInt32BE(16), width, url);
+    assert.equal(image.readUInt32BE(20), height, url);
   }
 });
 
