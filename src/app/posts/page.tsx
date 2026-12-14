@@ -1,6 +1,7 @@
 import { Suspense } from 'react';
 import { redirect } from 'next/navigation';
 import PostsFeed from '@/components/Post/PostsFeed';
+import { FeedComposer } from '@/components/Post/FeedComposer';
 import StoryCarousel from '@/components/Story/StoryCarousel';
 import { LoadingSkeleton } from '@/components/ui/LoadingSkeleton';
 import { fetchPosts } from '@/lib/postQueries';
@@ -26,12 +27,20 @@ export default async function PostsPage() {
             <FeedStories session={session} stories={stories} />
           </Suspense>
         </div>
+        <Suspense fallback={<div className="feed-card"><LoadingSkeleton kind="row" label="Loading the post composer" /></div>}>
+          <LoadedComposer session={session} />
+        </Suspense>
         <Suspense fallback={<LoadingSkeleton kind="posts" label="Loading posts" />}>
           <FeedPosts feed={feed} />
         </Suspense>
       </div>
     </div>
   );
+}
+
+async function LoadedComposer({ session }: { session: ReturnType<typeof getServerSession> }) {
+  const { user } = await session;
+  return user ? <FeedComposer initialUser={user} /> : null;
 }
 
 async function FeedStories({ session, stories }: {

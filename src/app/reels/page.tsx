@@ -1,12 +1,12 @@
 import { redirect } from 'next/navigation';
 import ReelsFeed from '@/components/Post/ReelsFeed';
 import { fetchReels } from '@/lib/postQueries';
-import { getServerSession } from '@/lib/serverSession';
+import { getServerIdentity, getServerSession } from '@/lib/serverSession';
 
 export default async function ReelsPage() {
-  const { client, user } = await getServerSession();
+  const { client, uid } = await getServerIdentity();
+  if (!uid) redirect('/auth/login');
+  const [{ user }, reels] = await Promise.all([getServerSession(), fetchReels(client).catch(() => [])]);
   if (!user) redirect('/auth/login');
-
-  const reels = await fetchReels(client).catch(() => []);
   return <ReelsFeed initialUser={user} initialPosts={reels} />;
 }

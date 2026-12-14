@@ -5,12 +5,10 @@ import { useEffect, useState } from 'react';
 import { listenToPosts } from '@/lib/postService';
 import { listenToFollowing } from '@/lib/followService';
 import { useAuthStore } from '@/store/useAuthStore';
-import { useCreateUI } from '@/contexts/CreateContext';
 import type { Post, UserProfile } from '@/types';
 import { toast } from '@/store/useToast';
 import PostCard from '@/components/Post/PostCard';
 import { PeopleSuggestions } from '@/components/User/PeopleSuggestions';
-import { Avatar } from '@/components/ui/Avatar';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { Icon } from '@/components/ui/Icon';
 import { LoadingSkeleton } from '@/components/ui/LoadingSkeleton';
@@ -26,7 +24,6 @@ export default function PostsFeed({
 }) {
   const currentUser = useAuthStore((state) => state.user);
   const user = currentUser ?? initialUser;
-  const { openCreate } = useCreateUI();
   const [posts, setPosts] = useState<Post[]>(initialPosts ?? []);
   const [followingIds, setFollowingIds] = useState<string[] | null>(initialFollowingIds);
   const [loadingPosts, setLoadingPosts] = useState(initialPosts === null);
@@ -65,14 +62,6 @@ export default function PostsFeed({
 
   return (
     <>
-      <button type="button" className="feed-card compose-cta" onClick={() => openCreate('post')}>
-        <Avatar name={user?.name || 'Member'} size={36} src={user?.avatarUrl} />
-        <span className="compose-cta-text">Share a photo or a moment…</span>
-        <span className="compose-cta-icon">
-          <Icon name="image" size={18} />
-        </span>
-      </button>
-
       {followingIds !== null && followingIds.length === 0 ? <PeopleSuggestions /> : null}
 
       {loading ? (

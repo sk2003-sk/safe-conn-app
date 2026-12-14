@@ -1,11 +1,12 @@
 import { redirect } from 'next/navigation';
 import BroadcastChannels from '@/components/Chat/BroadcastChannels';
 import { fetchBroadcastChannels } from '@/lib/broadcastQueries';
-import { getServerSession } from '@/lib/serverSession';
+import { getServerIdentity, getServerSession } from '@/lib/serverSession';
 
 export default async function ChannelsPage() {
-  const { client, user } = await getServerSession();
+  const { client, uid } = await getServerIdentity();
+  if (!uid) redirect('/auth/login');
+  const [{ user }, channels] = await Promise.all([getServerSession(), fetchBroadcastChannels(client, uid).catch(() => [])]);
   if (!user) redirect('/auth/login');
-  const channels = await fetchBroadcastChannels(client, user.uid).catch(() => []);
   return <BroadcastChannels initialChannels={channels} user={user} />;
 }
