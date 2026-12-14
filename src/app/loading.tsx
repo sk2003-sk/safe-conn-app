@@ -1,1 +1,1 @@
-export { RouteLoading as default } from '@/components/layout/RouteLoading';
+export { StartupScreen as default } from '@/components/layout/StartupScreen';

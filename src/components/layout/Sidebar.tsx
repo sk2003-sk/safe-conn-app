@@ -24,6 +24,8 @@ const NAV: Array<{ href: string; label: string; icon: IconName }> = [
   { href: '/notifications', label: 'Notifications', icon: 'bell' },
 ];
 
+const prefetchedRoutes = new Set(['/posts', '/explore', '/reels', '/chat', '/dashboard/professional', '/notifications']);
+
 export function Sidebar() {
   const { unreadNotificationIds, unreadChatIds } = useUnreadActivity();
   const pathname = usePathname();
@@ -55,6 +57,7 @@ export function Sidebar() {
           <Link
             key={item.href}
             href={item.href}
+            prefetch={prefetchedRoutes.has(item.href) ? 'auto' : undefined}
             className={`nav-link${activeHref === item.href ? ' active' : ''}`}
             aria-current={activeHref === item.href ? 'page' : undefined}
           >
@@ -86,7 +89,7 @@ export function Sidebar() {
       </nav>
 
       <div className="side-foot">
-        <Link href="/settings" className={`nav-link${pathname.startsWith('/settings') ? ' active' : ''}`}
+        <Link href="/settings" prefetch="auto" className={`nav-link${pathname.startsWith('/settings') ? ' active' : ''}`}
           aria-current={pathname.startsWith('/settings') ? 'page' : undefined}>
           <span className="nav-icon"><Icon name="settings" size={20} /></span>
           Settings

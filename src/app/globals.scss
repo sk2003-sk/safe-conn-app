@@ -4164,6 +4164,31 @@ h3,
   animation: navigation-progress 1.4s ease-out both;
 }
 
+.shell-link {
+  position: relative;
+}
+
+.shell-link:active, .shell-link:has(> .nav-pending) {
+  color: var(--accent-text);
+  background-color: var(--panel-2);
+}
+
+.nav-pending {
+  position: absolute;
+  inset: auto 20% 0;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--accent);
+  pointer-events: none;
+}
+
+.app-startup {
+  display: grid;
+  place-items: center;
+  min-height: 100dvh;
+  background: var(--bg);
+}
+
 .skeleton-shape {
   display: block;
   min-width: 0;

@@ -14,7 +14,7 @@ import { UnreadDot } from '@/components/ui/UnreadDot';
 import { Icon } from '@/components/ui/Icon';
 import type { UserProfile } from '@/types';
 import { Logo } from '@/components/ui/Logo';
-import { RouteLoading } from './RouteLoading';
+import { StartupScreen } from './StartupScreen';
 
 const CreateModal = dynamic(() => import('@/components/Create/CreateModal').then((module) => module.CreateModal), {
   ssr: false,
@@ -43,7 +43,7 @@ export function AppShell({ children, initialUser }: { children: ReactNode; initi
 
   if (isAuthRoute) return <>{children}</>;
 
-  if (!user) return <RouteLoading />;
+  if (!user) return <StartupScreen />;
 
   const isActive = (href: string) => pathname === href || pathname.startsWith(`${href}/`);
 
@@ -61,13 +61,14 @@ export function AppShell({ children, initialUser }: { children: ReactNode; initi
             <span className="spacer" />
             <Link
               href="/notifications"
+              prefetch="auto"
               className={`icon-btn${isActive('/notifications') ? ' active' : ''}`}
               aria-label={unreadNotificationIds.size ? 'Notifications, unread activity' : 'Notifications'}
             >
               <Icon name="bell" size={21} />
               {unreadNotificationIds.size ? <UnreadDot /> : null}
             </Link>
-            <Link href="/chat" className="icon-btn" aria-label={unreadChatIds.size ? 'Messages, unread activity' : 'Messages'}>
+            <Link href="/chat" prefetch="auto" className="icon-btn" aria-label={unreadChatIds.size ? 'Messages, unread activity' : 'Messages'}>
               <Icon name="chat" size={21} />
               {unreadChatIds.size ? <UnreadDot /> : null}
             </Link>
@@ -77,15 +78,15 @@ export function AppShell({ children, initialUser }: { children: ReactNode; initi
         {children}
 
         <nav className="tabbar" aria-label="Primary">
-          <Link href="/posts" className={`tab${isActive('/posts') ? ' active' : ''}`}>
+          <Link href="/posts" prefetch="auto" className={`tab${isActive('/posts') ? ' active' : ''}`}>
             <Icon name="home" size={22} />
             <span>Home</span>
           </Link>
-          <Link href="/explore" className={`tab${isActive('/explore') ? ' active' : ''}`}>
+          <Link href="/explore" prefetch="auto" className={`tab${isActive('/explore') ? ' active' : ''}`}>
             <Icon name="search" size={22} />
             <span>Search</span>
           </Link>
-          <Link href="/reels" className={`tab${isActive('/reels') ? ' active' : ''}`}>
+          <Link href="/reels" prefetch="auto" className={`tab${isActive('/reels') ? ' active' : ''}`}>
             <Icon name="video" size={22} />
             <span>Reels</span>
           </Link>
@@ -104,7 +105,7 @@ export function AppShell({ children, initialUser }: { children: ReactNode; initi
             <Avatar name={user.name || 'Member'} size={22} src={user.avatarUrl} />
             <span>Profile</span>
           </Link>
-          <Link href="/settings" className={`tab${isActive('/settings') ? ' active' : ''}`}
+          <Link href="/settings" prefetch="auto" className={`tab${isActive('/settings') ? ' active' : ''}`}
             aria-current={isActive('/settings') ? 'page' : undefined}>
             <Icon name="settings" size={22} />
             <span>Settings</span>

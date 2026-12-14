@@ -10,7 +10,7 @@ import { CreateProvider } from '@/contexts/CreateContext';
 import { AppShell } from '@/components/layout/AppShell';
 import { getServerSession } from '@/lib/serverSession';
 import { Toaster } from '@/components/ui/Toaster';
-import { RouteLoading } from '@/components/layout/RouteLoading';
+import { StartupScreen } from '@/components/layout/StartupScreen';
 
 const displayFont = localFont({
   src: './fonts/instrument-serif.woff2',
@@ -63,7 +63,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="en" className={`${displayFont.variable} ${bodyFont.variable}`}>
       <body>
-        <Suspense fallback={<RouteLoading />}>
+        <Suspense fallback={<StartupScreen />}>
           <SessionLayout>{children}</SessionLayout>
         </Suspense>
         <Toaster />
