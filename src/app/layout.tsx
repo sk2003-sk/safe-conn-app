@@ -11,6 +11,7 @@ import { AppShell } from '@/components/layout/AppShell';
 import { getServerSession } from '@/lib/serverSession';
 import { Toaster } from '@/components/ui/Toaster';
 import { StartupScreen } from '@/components/layout/StartupScreen';
+import { StartupGate } from '@/components/layout/StartupGate';
 import { appleStartupImages } from '@/lib/appleStartupImages.mjs';
 
 const displayFont = localFont({
@@ -68,9 +69,11 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="en" className={`${displayFont.variable} ${bodyFont.variable}`}>
       <body>
-        <Suspense fallback={<StartupScreen />}>
-          <SessionLayout>{children}</SessionLayout>
-        </Suspense>
+        <StartupGate>
+          <Suspense fallback={<StartupScreen />}>
+            <SessionLayout>{children}</SessionLayout>
+          </Suspense>
+        </StartupGate>
         <Toaster />
       </body>
     </html>

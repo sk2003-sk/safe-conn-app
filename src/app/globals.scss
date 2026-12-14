@@ -4189,6 +4189,21 @@ h3,
   background: var(--bg);
 }
 
+.app-startup-content {
+  display: contents;
+}
+
+.app-startup-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 300;
+  animation: release-startup-overlay 0s 6s forwards;
+}
+
+@keyframes release-startup-overlay {
+  to { visibility: hidden; }
+}
+
 .skeleton-shape {
   display: block;
   min-width: 0;

@@ -277,6 +277,15 @@ test('Home Screen launch images are declared in the document head and match iPho
   }
 });
 
+test('the initial HTML contains the startup icon before the app content', async () => {
+  const response = await fetch(origin + '/auth/login', { signal: AbortSignal.timeout(10_000) });
+  const html = await response.text();
+  const overlay = html.indexOf('<div class="app-startup app-startup-overlay"');
+  const content = html.indexOf('<div class="app-startup-content"');
+  assert.ok(overlay > html.indexOf('<body>') && content > overlay);
+  assert.match(html.slice(overlay, content), /<img\b[^>]*src="\/icon\.svg"/);
+});
+
 test('push worker displays generic text and uses only the application notifications URL', async () => {
   const script = await readFile(new URL('../public/web-push.js', import.meta.url), 'utf8');
   const events = new Map();

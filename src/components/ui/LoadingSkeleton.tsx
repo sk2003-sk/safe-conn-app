@@ -63,7 +63,7 @@ export function LoadingSkeleton({ kind = 'rows', label, className = '' }: { kind
 }
 
 export function RouteSkeleton({ kind, label }: { kind: SkeletonKind; label: string }) {
-  return <div className="page feed-page route-loading">
+  return <div className="page feed-page route-loading" data-startup-pending="">
     <div className={`feed-column${kind === 'chat' ? ' skeleton-wide' : ''}`}>
       <span className="skeleton-shape skeleton-heading" aria-hidden="true" />
       <LoadingSkeleton kind={kind} label={label} />
