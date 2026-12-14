@@ -90,19 +90,24 @@ export function UnreadActivityProvider({ children }: { children: ReactNode }) {
       }));
     };
 
-    void refresh();
+    const initialRefresh = window.setTimeout(refresh, 750);
     const channel = uniqueChannel('unread-activity')
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages' }, refresh)
       .on('postgres_changes', {
         event: '*', schema: 'public', table: 'notifications', filter: `user_id=eq.${uid}`,
       }, refresh)
-      .subscribe((status) => { if (status === 'SUBSCRIBED') void refresh(); });
+      .subscribe((status) => {
+        if (status !== 'SUBSCRIBED') return;
+        window.clearTimeout(initialRefresh);
+        void refresh();
+      });
     const refreshVisible = () => { if (document.visibilityState === 'visible') void refresh(); };
     const timer = window.setInterval(refreshVisible, 15_000);
     document.addEventListener('visibilitychange', refreshVisible);
     window.addEventListener('focus', refreshVisible);
     return () => {
       active = false;
+      window.clearTimeout(initialRefresh);
       window.clearInterval(timer);
       window.removeEventListener('storage', onStorage);
       document.removeEventListener('visibilitychange', refreshVisible);
