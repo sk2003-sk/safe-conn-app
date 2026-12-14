@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { Avatar } from '@/components/ui/Avatar';
 import { Icon } from '@/components/ui/Icon';
+import { LoadingSkeleton } from '@/components/ui/LoadingSkeleton';
 import { toast } from '@/store/useToast';
 import type { BroadcastChannel, BroadcastMessage, UserProfile } from '@/types';
 import {
@@ -13,7 +14,7 @@ import {
 export default function BroadcastChannels({ initialChannels, user }: { initialChannels: BroadcastChannel[]; user: UserProfile }) {
   const [channels, setChannels] = useState(initialChannels);
   const [selectedId, setSelectedId] = useState(initialChannels[0]?.id ?? '');
-  const [messages, setMessages] = useState<BroadcastMessage[]>([]);
+  const [snapshot, setSnapshot] = useState<{ channelId: string; items: BroadcastMessage[] }>();
   const [message, setMessage] = useState('');
   const [creating, setCreating] = useState(false);
   const [createOpen, setCreateOpen] = useState(false);
@@ -28,12 +29,13 @@ export default function BroadcastChannels({ initialChannels, user }: { initialCh
   }), [user.uid]);
 
   const selected = useMemo(() => channels.find((channel) => channel.id === selectedId) ?? null, [channels, selectedId]);
+  const messages = snapshot?.channelId === selected?.id ? snapshot?.items : undefined;
 
   useEffect(() => {
-    if (!selected?.isJoined) { setMessages([]); return; }
+    if (!selected?.isJoined) { setSnapshot(undefined); return; }
     setError('');
-    setMessages([]);
-    return listenToBroadcastMessages(selected.id, setMessages, (failure) => {
+    const channelId = selected.id;
+    return listenToBroadcastMessages(channelId, (items) => setSnapshot({ channelId, items }), (failure) => {
       console.error(failure);
       setError('Could not load channel messages.');
     });
@@ -82,7 +84,7 @@ export default function BroadcastChannels({ initialChannels, user }: { initialCh
     try {
       await leaveBroadcastChannel(selected.id);
       await refreshChannels();
-      setMessages([]);
+      setSnapshot(undefined);
       toast.success(`Left ${selected.name}.`);
     } catch (failure) {
       toast.error(failure instanceof Error ? failure.message : 'Could not leave the channel.');
@@ -96,7 +98,7 @@ export default function BroadcastChannels({ initialChannels, user }: { initialCh
     setBusy(true);
     try {
       await sendBroadcastMessage(selected.id, body);
-      setMessages(await refreshBroadcastMessages(selected.id));
+      setSnapshot({ channelId: selected.id, items: await refreshBroadcastMessages(selected.id) });
       setMessage('');
     } catch (failure) {
       toast.error(failure instanceof Error ? failure.message : 'Could not publish the update.');
@@ -130,7 +132,8 @@ export default function BroadcastChannels({ initialChannels, user }: { initialCh
             </header>
             {selected.isJoined ? <>
               <div className="channel-stream" aria-live="polite">
-                {messages.length ? messages.map((entry) => <article className="channel-message" key={entry.id}>
+                {messages === undefined && !error ? <LoadingSkeleton kind="messages" label="Loading channel messages" />
+                  : messages?.length ? messages.map((entry) => <article className="channel-message" key={entry.id}>
                   <div className="channel-message-byline"><Avatar name={entry.senderName} size={30} /><strong>{entry.senderName}</strong><time dateTime={entry.createdAt}>{new Date(entry.createdAt).toLocaleString()}</time></div>
                   <p>{entry.body}</p>
                 </article>) : <div className="channel-stream-empty"><Icon name="mail" size={22} /><p>No updates yet. New posts from the channel owner will appear here.</p></div>}

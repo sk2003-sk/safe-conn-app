@@ -1,5 +1,6 @@
 'use client';
 
+import { LoadingSkeleton } from '@/components/ui/LoadingSkeleton';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { mergeStoryViews } from '@/lib/activityProgress.mjs';
 import { readAccountActivity, saveAccountActivity } from '@/lib/accountActivity';
@@ -152,9 +153,7 @@ export default function StoryCarousel({ initialStories = null, initialUser, init
         </button>
 
         {loading || views?.key !== viewKey ? (
-          <span className="story-loading">
-            <span className="spinner dark" />
-          </span>
+          <LoadingSkeleton kind="stories" label="Loading stories" />
         ) : (
           otherGroups.filter(([, stories]) => showWatched || !allWatched(stories)).map(([id, authorStories]) => {
             const story = authorStories[authorStories.length - 1];

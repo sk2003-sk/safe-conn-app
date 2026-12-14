@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { LoadingSkeleton } from '@/components/ui/LoadingSkeleton';
 import { applicationServerKey, disableBrowserPush, pushOwner, setPushOwner, updateBrowserPush } from '@/lib/browserPush';
 
 export function BrowserAlerts({ uid, publicKey }: { uid: string; publicKey: string | null }) {
@@ -60,9 +61,9 @@ export function BrowserAlerts({ uid, publicKey }: { uid: string; publicKey: stri
       {!publicKey ? <p>Browser alerts are temporarily unavailable.</p>
         : !supported ? <p>Use a browser that supports push notifications. On iPhone or iPad, open Safari’s Share menu, choose Add to Home Screen, and open Safe Conn from its new icon.</p>
           : <>
-            <button type="button" className="btn btn-ghost" disabled={!registration || pending} onClick={() => void change()}>
+            {registration ? <button type="button" className="btn btn-ghost" disabled={pending} onClick={() => void change()}>
               {pending ? 'Saving…' : enabled ? 'Turn off browser alerts' : 'Turn on browser alerts'}
-            </button>
+            </button> : !error ? <LoadingSkeleton kind="button" label="Preparing browser alerts" /> : null}
             {error ? <p role="alert">{error}</p> : null}
           </>}
     </section>

@@ -5,11 +5,12 @@ import { acceptFollowRequest, declineFollowRequest } from '@/lib/followService';
 import { getUser } from '@/lib/userService';
 import { supabase } from '@/lib/supabase';
 import { Avatar } from '@/components/ui/Avatar';
+import { LoadingSkeleton } from '@/components/ui/LoadingSkeleton';
 import { toast } from '@/store/useToast';
 import type { UserProfile } from '@/types';
 
 export function FollowRequests({ uid }: { uid: string }) {
-  const [people, setPeople] = useState<UserProfile[]>([]);
+  const [people, setPeople] = useState<UserProfile[] | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
 
   useEffect(() => {
@@ -21,6 +22,7 @@ export function FollowRequests({ uid }: { uid: string }) {
         const profiles = await Promise.all((data ?? []).map(({ requester_id }) => getUser(requester_id)));
         if (active) setPeople(profiles.filter((profile): profile is UserProfile => Boolean(profile)));
       } catch (error) {
+        if (active) setPeople([]);
         console.error('Could not load follow requests', error);
       }
     })();
@@ -33,7 +35,7 @@ export function FollowRequests({ uid }: { uid: string }) {
     try {
       if (approve) await acceptFollowRequest(person.uid);
       else await declineFollowRequest(person.uid);
-      setPeople((current) => current.filter(({ uid }) => uid !== person.uid));
+      setPeople((current) => current?.filter(({ uid }) => uid !== person.uid) ?? []);
       toast.success(approve ? 'Follow request approved.' : 'Follow request declined.');
     } catch (error) {
       console.error(error);
@@ -43,6 +45,7 @@ export function FollowRequests({ uid }: { uid: string }) {
     }
   };
 
+  if (!people) return <LoadingSkeleton kind="row" label="Loading follow requests" />;
   if (!people.length) return null;
   return (
     <section className="feed-card settings-options" aria-label="Follow requests">

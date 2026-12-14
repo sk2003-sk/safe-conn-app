@@ -1,5 +1,6 @@
 'use client';
 
+import { LoadingSkeleton } from '@/components/ui/LoadingSkeleton';
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { supabase } from '@/lib/supabase';
 import { toast } from '@/store/useToast';
@@ -113,7 +114,7 @@ export function SecuritySettings() {
         </div>
       ))}
 
-      {!loaded && !loadError ? <p className="security-hint">Loading security settings…</p> : null}
+      {!loaded && !loadError ? <LoadingSkeleton kind="form" label="Loading security settings" /> : null}
       {loadError ? (
         <div>
           <p className="security-hint" role="alert">Could not load two-step verification settings.</p>

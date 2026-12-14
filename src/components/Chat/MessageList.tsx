@@ -12,6 +12,7 @@ import { messageReplyExcerpt } from '@/lib/messageReply.mjs';
 import { StoryReplyPreview } from './StoryReplyPreview';
 import { MessageEditor } from './MessageEditor';
 import { PrivateMediaPreview } from '@/components/media/MediaPreview';
+import { LoadingSkeleton } from '@/components/ui/LoadingSkeleton';
 
 function dayLabel(iso: string) {
   const date = new Date(iso);
@@ -54,6 +55,7 @@ export default function MessageList({
 }) {
   const { markRead } = useUnreadActivity();
   const [messages, setMessages] = useState<ChatMessage[]>(initialMessages ?? []);
+  const [loaded, setLoaded] = useState(Boolean(initialMessages));
   const [editing, setEditing] = useState<string | null>(null);
   const [error, setError] = useState('');
   const [readStates, setReadStates] = useState<ChatReadState[]>([]);
@@ -65,7 +67,10 @@ export default function MessageList({
     setError('');
     const unsubscribe = listenToMessages(
       chatId,
-      setMessages,
+      (items) => {
+        setMessages(items);
+        setLoaded(true);
+      },
       (snapshotError) => setError(snapshotError.message),
       Boolean(initialMessages),
       onUnsent,
@@ -161,7 +166,9 @@ export default function MessageList({
           </div>
         ) : null}
 
-        {!error && messages.length === 0 ? (
+        {!error && !loaded ? <LoadingSkeleton kind="messages" label="Loading messages" /> : null}
+
+        {!error && loaded && messages.length === 0 ? (
           <div className="empty" style={{ padding: '40px 10px' }}>
             <div className="empty-icon">
               <Icon name="chat" size={20} />

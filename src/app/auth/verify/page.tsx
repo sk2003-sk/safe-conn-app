@@ -1,5 +1,6 @@
 'use client';
 
+import { LoadingSkeleton } from '@/components/ui/LoadingSkeleton';
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { Logo } from '@/components/ui/Logo';
@@ -76,7 +77,7 @@ export default function VerifyAuthenticatorPage() {
           <div className="auth-card-brand"><Logo size={40} /><span className="brand-name">Safe Conn</span></div>
           <h1 className="auth-title">Verify your sign-in</h1>
           <p className="auth-sub">Enter the six-digit code from your authenticator app.</p>
-          {loading && <p role="status">Loading verification…</p>}
+          {loading && <LoadingSkeleton kind="form" label="Loading verification" />}
           <form className="auth-form" onSubmit={(event) => { event.preventDefault(); void verify(); }}>
             {factors.length > 1 && (
               <label className="field-label">

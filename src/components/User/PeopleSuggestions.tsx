@@ -8,38 +8,39 @@ import { listUsers } from '@/lib/userService';
 import type { UserProfile } from '@/types';
 import { Avatar } from '@/components/ui/Avatar';
 import { FollowButton } from './FollowButton';
+import { LoadingSkeleton } from '@/components/ui/LoadingSkeleton';
 
 export function PeopleSuggestions({ limit = 4 }: { limit?: number }) {
-  const user = useAuthStore((state) => state.user);
-  const [people, setPeople] = useState<UserProfile[]>([]);
+  const uid = useAuthStore((state) => state.user?.uid);
+  const [people, setPeople] = useState<UserProfile[] | null>(null);
   const [followingIds, setFollowingIds] = useState<string[] | null>(null);
 
   useEffect(() => {
-    if (!user) return;
+    if (!uid) return;
     let active = true;
-    listUsers(user.uid, 40)
+    listUsers(uid, 40)
       .then((found) => {
         if (active) setPeople(found);
       })
-      .catch((error) => console.error(error));
+      .catch((error) => { if (active) setPeople([]); console.error(error); });
     return () => {
       active = false;
     };
-  }, [user]);
+  }, [uid]);
 
   useEffect(() => {
-    if (!user) return;
+    if (!uid) return;
     return listenToFollowing(
-      user.uid,
+      uid,
       (follows) => setFollowingIds(follows.map((entry) => entry.followingId)),
       (error) => {
         console.error(error);
         setFollowingIds([]);
       },
     );
-  }, [user]);
+  }, [uid]);
 
-  if (!user || followingIds === null) return null;
+  if (!uid || followingIds === null || people === null) return <LoadingSkeleton kind="row" label="Loading suggested people" />;
 
   const suggestions = people.filter((profile) => !followingIds.includes(profile.uid)).slice(0, limit);
   if (suggestions.length === 0) return null;

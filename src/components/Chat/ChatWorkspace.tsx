@@ -1,5 +1,6 @@
 'use client';
 
+import { LoadingSkeleton } from '@/components/ui/LoadingSkeleton';
 import type { Chat, ChatMessage } from '@/types';
 import { Suspense, useEffect, type ReactNode } from 'react';
 import { useChatUI } from '@/contexts/ChatContext';
@@ -33,7 +34,7 @@ export function ChatWorkspace({ notes, initialChatId, initialChat, initialMessag
         <header className="dm-rail-head">
           <h1>Messages</h1>
         </header>
-        <Suspense fallback={null}>{notes}</Suspense>
+        <Suspense fallback={<LoadingSkeleton kind="stories" label="Loading chat notes" />}>{notes}</Suspense>
         <ChatRail conversations={conversations} />
       </section>
 

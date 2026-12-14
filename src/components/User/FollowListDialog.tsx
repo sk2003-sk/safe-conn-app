@@ -1,5 +1,6 @@
 'use client';
 
+import { LoadingSkeleton } from '@/components/ui/LoadingSkeleton';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { listenToFollowers, listenToFollowing } from '@/lib/followService';
@@ -39,7 +40,7 @@ export function FollowListDialog({
   return (
     <Dialog title={mode === 'followers' ? 'Followers' : 'Following'} onClose={onClose}>
       {items === null ? (
-        <p className="hint">Loading…</p>
+        <LoadingSkeleton kind="people" label="Loading people" />
       ) : items.length === 0 ? (
         <p className="hint">
           {mode === 'followers' ? 'No followers yet.' : 'Not following anyone yet.'}

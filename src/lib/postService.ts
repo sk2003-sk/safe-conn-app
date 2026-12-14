@@ -6,18 +6,25 @@ import { fetchPosts } from './postQueries';
 export function listenToPosts(
   onData: (posts: Post[]) => void,
   onError?: (error: Error) => void,
+  hasServerPosts = false,
 ) {
   let active = true;
-  const load = () =>
-    fetchPosts(supabase)
+  let catchUp: ReturnType<typeof setTimeout> | undefined;
+  const load = () => {
+    clearTimeout(catchUp);
+    return fetchPosts(supabase)
       .then((posts) => {
         if (active) onData(posts);
       })
       .catch((error) => {
         if (active) onError?.(error instanceof Error ? error : new Error('Could not load posts.'));
       });
+  };
 
-  void load();
+  // Reconcile with writes between the SSR snapshot and the Realtime subscription.
+  // When the server has rendered posts, let the first paint finish before refetching the feed.
+  if (hasServerPosts) catchUp = setTimeout(load, 1500);
+  else void load();
 
   const channel = uniqueChannel('posts')
     .on('postgres_changes', { event: '*', schema: 'public', table: 'posts' }, load)
@@ -27,6 +34,7 @@ export function listenToPosts(
 
   return () => {
     active = false;
+    clearTimeout(catchUp);
     void supabase.removeChannel(channel);
   };
 }

@@ -1,5 +1,6 @@
 'use client';
 
+import { LoadingSkeleton } from '@/components/ui/LoadingSkeleton';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { useSavedPosts } from '@/contexts/SavedPostsContext';
@@ -68,7 +69,7 @@ export default function SavedPage() {
             <button type="button" className="btn btn-ghost" disabled={collectionBusy || !newCollection.trim()} onClick={() => void addCollection()}>{collectionBusy ? 'Creating…' : 'Create'}</button>
           </div>
         </section>
-        {!ready || (pageKey && !current) ? <p className="rail-empty" role="status">Loading saved posts…</p>
+        {!ready || (pageKey && !current) ? <LoadingSkeleton kind="posts" label="Loading saved posts" />
           : !pageKey ? <div className="feed-card">
             <EmptyState icon="bookmark" title="Nothing saved yet"
               hint="Use the bookmark button on any post to find it here later."

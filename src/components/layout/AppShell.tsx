@@ -14,25 +14,12 @@ import { UnreadDot } from '@/components/ui/UnreadDot';
 import { Icon } from '@/components/ui/Icon';
 import type { UserProfile } from '@/types';
 import { Logo } from '@/components/ui/Logo';
+import { RouteLoading } from './RouteLoading';
 
 const CreateModal = dynamic(() => import('@/components/Create/CreateModal').then((module) => module.CreateModal), {
   ssr: false,
   loading: () => <div className="navigation-progress" role="status" aria-label="Opening composer" />,
 });
-
-function Splash({ label = 'Loading your workspace…' }: { label?: string }) {
-  return (
-    <div className="splash">
-      <div className="splash-inner">
-        <Logo size={48} />
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-          <span className="spinner dark" />
-          {label}
-        </div>
-      </div>
-    </div>
-  );
-}
 
 export function AppShell({ children, initialUser }: { children: ReactNode; initialUser: UserProfile | null }) {
   const { unreadNotificationIds, unreadChatIds } = useUnreadActivity();
@@ -56,8 +43,7 @@ export function AppShell({ children, initialUser }: { children: ReactNode; initi
 
   if (isAuthRoute) return <>{children}</>;
 
-  if (!ready && !user) return <Splash label="Checking your session…" />;
-  if (!user) return <Splash label="Taking you to sign in…" />;
+  if (!user) return <RouteLoading />;
 
   const isActive = (href: string) => pathname === href || pathname.startsWith(`${href}/`);
 

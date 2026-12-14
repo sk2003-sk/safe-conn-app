@@ -1,5 +1,6 @@
 'use client';
 
+import { LoadingSkeleton } from '@/components/ui/LoadingSkeleton';
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
@@ -138,10 +139,7 @@ export default function ProfileContent({ route, initialProfile, initialPosts, in
   if (resolving) {
     return (
       <div className="page profile-page">
-        <div className="empty">
-          <span className="spinner dark" />
-          <p style={{ marginTop: 10 }}>Loading profile…</p>
-        </div>
+        <LoadingSkeleton kind="profile" label="Loading profile" />
       </div>
     );
   }

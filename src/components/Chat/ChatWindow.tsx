@@ -1,5 +1,6 @@
 'use client';
 
+import { LoadingSkeleton } from '@/components/ui/LoadingSkeleton';
 import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
@@ -90,7 +91,9 @@ export default function ChatWindow({ chatId, initialChat, initialMessages, viewe
     return () => { active = false; };
   }, [memberKey]);
 
-  if (!userId) return null;
+  if (!userId || (!chat && !accessChecked && !error)) {
+    return <div className="chat-window"><LoadingSkeleton kind="messages" label="Opening conversation" /></div>;
+  }
 
   if (error) {
     return (
@@ -110,13 +113,8 @@ export default function ChatWindow({ chatId, initialChat, initialMessages, viewe
     return (
       <div className="chat-window">
         <div className="empty" style={{ margin: 'auto' }}>
-          {accessChecked ? <>
-            <h3>This chat is unavailable</h3>
-            <Link href="/chat" className="btn btn-ghost">Back to messages</Link>
-          </> : <>
-            <span className="spinner dark" />
-            <p style={{ marginTop: 10 }}>Opening conversation…</p>
-          </>}
+          <h3>This chat is unavailable</h3>
+          <Link href="/chat" className="btn btn-ghost">Back to messages</Link>
         </div>
       </div>
     );

@@ -5,6 +5,7 @@ import { storyMediaUrl } from '@/lib/storyMedia';
 import { supabase } from '@/lib/supabase';
 import { STORY_LIFETIME_MS, storyExpiresAt } from '@/lib/storyTimeline.mjs';
 import { Icon } from '@/components/ui/Icon';
+import { LoadingSkeleton } from '@/components/ui/LoadingSkeleton';
 
 type Preview = { url: string; type: string };
 
@@ -38,6 +39,7 @@ export function StoryReplyPreview({ storyId, authorId }: { storyId?: string; aut
   return (
     <div className="chat-story-preview">
       <span><Icon name="image" size={13} /> {preview || loading ? 'Story' : storyId ? 'Story expired or unavailable' : 'Story'}</span>
+      {loading ? <LoadingSkeleton kind="media" label="Loading Story preview" className="skeleton-inline" /> : null}
       {preview?.type === 'image' ? <img src={preview.url} alt="Story preview" loading="lazy" /> : null}
       {preview?.type === 'video' ? <video src={preview.url} controls playsInline preload="none" aria-label="Story video" /> : null}
     </div>

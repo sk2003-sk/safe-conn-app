@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from 'next';
+import { Suspense } from 'react';
 import localFont from 'next/font/local';
 import './globals.scss';
 import { AuthProvider } from '@/components/providers/AuthProvider';
@@ -9,6 +10,7 @@ import { CreateProvider } from '@/contexts/CreateContext';
 import { AppShell } from '@/components/layout/AppShell';
 import { getServerSession } from '@/lib/serverSession';
 import { Toaster } from '@/components/ui/Toaster';
+import { RouteLoading } from '@/components/layout/RouteLoading';
 
 const displayFont = localFont({
   src: './fonts/instrument-serif.woff2',
@@ -40,22 +42,30 @@ export const viewport: Viewport = {
   viewportFit: 'cover',
 };
 
-export default async function RootLayout({ children }: { children: React.ReactNode }) {
+async function SessionLayout({ children }: { children: React.ReactNode }) {
   const { user } = await getServerSession();
+  return (
+    <AuthProvider initialUser={user}>
+      <ChatProvider>
+        <CreateProvider>
+          <UnreadActivityProvider>
+            <SavedPostsProvider>
+              <AppShell initialUser={user}>{children}</AppShell>
+            </SavedPostsProvider>
+          </UnreadActivityProvider>
+        </CreateProvider>
+      </ChatProvider>
+    </AuthProvider>
+  );
+}
+
+export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en" className={`${displayFont.variable} ${bodyFont.variable}`}>
       <body>
-        <AuthProvider initialUser={user}>
-          <ChatProvider>
-            <CreateProvider>
-              <UnreadActivityProvider>
-                <SavedPostsProvider>
-                  <AppShell initialUser={user}>{children}</AppShell>
-                </SavedPostsProvider>
-              </UnreadActivityProvider>
-            </CreateProvider>
-          </ChatProvider>
-        </AuthProvider>
+        <Suspense fallback={<RouteLoading />}>
+          <SessionLayout>{children}</SessionLayout>
+        </Suspense>
         <Toaster />
       </body>
     </html>

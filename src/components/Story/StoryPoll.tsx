@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { StoryPollSticker } from '@/types';
 import { supabase } from '@/lib/supabase';
+import { LoadingSkeleton } from '@/components/ui/LoadingSkeleton';
 
 interface PollResults {
   counts: number[];
@@ -21,7 +22,7 @@ export default function StoryPoll({
 }) {
   const [results, setResults] = useState<PollResults | null>(null);
   const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState('Loading poll…');
+  const [message, setMessage] = useState('');
 
   const refresh = useCallback(async () => {
     const { data, error } = await supabase.rpc('story_poll_results', {
@@ -79,9 +80,9 @@ export default function StoryPoll({
           </button>
         );
       })}
-      <span className="story-poll-total" aria-live="polite">
+      {!results && !message ? <LoadingSkeleton kind="button" label="Loading poll results" /> : <span className="story-poll-total" aria-live="polite">
         {message || `${results?.total ?? 0} vote${results?.total === 1 ? '' : 's'}`}
-      </span>
+      </span>}
     </div>
   );
 }

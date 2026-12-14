@@ -1,5 +1,6 @@
 'use client';
 
+import { LoadingSkeleton } from '@/components/ui/LoadingSkeleton';
 import { useEffect, useRef, useState } from 'react';
 import { normalizeVideoTrim, videoTrimProgress } from '@/lib/videoTrim.mjs';
 import { toast } from '@/store/useToast';
@@ -150,7 +151,7 @@ export default function VideoTrimEditor({
           </div>
           {error ? <p className="video-trim-error" role="alert">{error}</p> : null}
         </div>
-      ) : <p className="hint">Loading video preview…</p>}
+      ) : <LoadingSkeleton kind="media" label="Loading video preview" />}
     </div>
   );
 }

@@ -20,7 +20,6 @@ export default function ReelsFeed({ initialUser, initialPosts }: { initialUser: 
     for (const video of videos) {
       video.muted = true;
       video.playsInline = true;
-      video.preload = 'metadata';
     }
 
     const observer = new IntersectionObserver((entries) => {

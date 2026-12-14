@@ -1,5 +1,6 @@
 'use client';
 
+import { LoadingSkeleton } from '@/components/ui/LoadingSkeleton';
 import { useEffect, useState } from 'react';
 import { createChatAttachmentUrl } from '@/lib/storage';
 import { Icon } from '@/components/ui/Icon';
@@ -23,7 +24,7 @@ export function PrivateMediaPreview({ path, kind }: { path: string; kind?: strin
   }, [path]);
 
   if (failed) return <span className="hint">Attachment unavailable.</span>;
-  if (!url) return <span className="hint">Loading attachment…</span>;
+  if (!url) return <LoadingSkeleton kind="media" label="Loading attachment" className="skeleton-inline" />;
   return <MediaPreview url={url} kind={kind} />;
 }
 
@@ -35,7 +36,7 @@ export function MediaPreview({ url, kind }: { url: string; kind?: string | null 
   }
 
   if (kind === 'video') {
-    return <video src={url} controls preload="metadata" />;
+    return <video src={url} controls preload="none" />;
   }
 
   if (kind === 'audio') {

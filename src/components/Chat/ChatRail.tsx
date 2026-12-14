@@ -1,5 +1,6 @@
 'use client';
 
+import { LoadingSkeleton } from '@/components/ui/LoadingSkeleton';
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAuthStore } from '@/store/useAuthStore';
@@ -191,9 +192,7 @@ export function ChatRail({ conversations }: { conversations: ReturnType<typeof u
 
       <div className="rail-list">
         {loading ? (
-          <div className="rail-empty" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-            <span className="spinner dark" /> Loading chats…
-          </div>
+          <LoadingSkeleton kind="rows" label="Loading chats" />
         ) : error ? (
           <div className="rail-empty">{error}</div>
         ) : rows.length === 0 ? (

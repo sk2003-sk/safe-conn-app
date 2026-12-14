@@ -1,5 +1,6 @@
 'use client';
 
+import { LoadingSkeleton } from '@/components/ui/LoadingSkeleton';
 import { useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { useUnreadActivity } from '@/contexts/UnreadActivityContext';
@@ -36,10 +37,7 @@ export default function NotificationList({ initialItems }: { initialItems: AppNo
 
   if (loading && !initialItems) {
     return (
-      <div className="empty">
-        <span className="spinner dark" />
-        <p style={{ marginTop: 10 }}>Loading notifications…</p>
-      </div>
+      <LoadingSkeleton kind="rows" label="Loading notifications" />
     );
   }
 

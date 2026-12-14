@@ -1,5 +1,7 @@
 'use client';
 
+import { LoadingSkeleton } from '@/components/ui/LoadingSkeleton';
+
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { matchesConversation, type useChats } from '@/hooks/useChats';
 import { forwardMessage, messageText } from '@/lib/chatService';
@@ -81,7 +83,7 @@ export function ForwardMessageDialog({ message, sourceChat, conversations, onClo
               </label>
             ))}
           </fieldset>
-        ) : <p role="status">{loading ? 'Loading conversations…' : loadError ? 'Could not load conversations.'
+        ) : loading ? <LoadingSkeleton kind="rows" label="Loading conversations" /> : <p role="status">{loadError ? 'Could not load conversations.'
           : destinations.length ? 'No conversations match your search.' : 'Start another conversation to forward this message.'}</p>}
         {error ? <p role="alert">{error}</p> : null}
         <div className="dialog-actions">

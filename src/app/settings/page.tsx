@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { Suspense } from 'react';
 import { redirect } from 'next/navigation';
 import { getServerIdentity } from '@/lib/serverSession';
 import { SettingsSignOut } from '@/components/Settings/SettingsSignOut';
@@ -9,11 +10,19 @@ import { NotificationPreferences } from '@/components/Settings/NotificationPrefe
 import { fetchMutedAlerts } from '@/lib/notificationQueries';
 import { BrowserAlerts } from '@/components/Settings/BrowserAlerts';
 import { browserPushPublicKey } from '@/lib/webPush';
+import { LoadingSkeleton } from '@/components/ui/LoadingSkeleton';
+
+async function LoadedPreferences({ uid, muted }: {
+  uid: string;
+  muted: Promise<Awaited<ReturnType<typeof fetchMutedAlerts>> | null>;
+}) {
+  return <NotificationPreferences key={uid} uid={uid} initialMuted={await muted} />;
+}
 
 export default async function SettingsPage() {
   const { client, uid } = await getServerIdentity();
   if (!uid) redirect('/auth/login');
-  const muted = await fetchMutedAlerts(client, uid).catch(() => null);
+  const muted = fetchMutedAlerts(client, uid).catch(() => null);
 
   return (
     <div className="page feed-page">
@@ -39,7 +48,9 @@ export default async function SettingsPage() {
           </Link>
         </section>
         <FollowRequests uid={uid} />
-        <NotificationPreferences key={uid} uid={uid} initialMuted={muted} />
+        <Suspense fallback={<section className="feed-card skeleton-panel"><LoadingSkeleton kind="form" label="Loading notification preferences" /></section>}>
+          <LoadedPreferences uid={uid} muted={muted} />
+        </Suspense>
         <SecuritySettings />
         <section className="feed-card settings-options" aria-label="Session">
           <SettingsSignOut />

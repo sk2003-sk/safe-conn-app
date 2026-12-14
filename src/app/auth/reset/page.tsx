@@ -1,5 +1,7 @@
 'use client';
 
+import { LoadingSkeleton } from '@/components/ui/LoadingSkeleton';
+
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
@@ -187,9 +189,7 @@ export default function ResetPasswordPage() {
             </div>
           ) : phase === 'checking' ? (
             <div className="auth-form">
-              <p className="hint">
-                <span className="spinner dark" /> Checking your reset link…
-              </p>
+              <LoadingSkeleton kind="form" label="Checking your reset link" />
             </div>
           ) : (
             <form

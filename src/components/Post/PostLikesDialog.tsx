@@ -1,5 +1,6 @@
 'use client';
 
+import { LoadingSkeleton } from '@/components/ui/LoadingSkeleton';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { supabase } from '@/lib/supabase';
@@ -45,7 +46,7 @@ export function PostLikesDialog({ postId, onClose }: { postId: string; onClose: 
     <Dialog title="Liked by" onClose={onClose} showAlertIcon={false}>
       <div className="post-sheet-list">
         {error ? <p role="alert">Could not load likes. Close and reopen the list to try again.</p>
-          : !rows ? <p role="status">Loading likes…</p>
+          : !rows ? <LoadingSkeleton kind="people" label="Loading likes" />
           : rows.length === 0 ? <p>No likes here yet.</p>
           : rows.slice(0, PAGE_SIZE).map(({ user_id: uid, profile }) => {
             const name = profile?.name && !/^[^\s@]+@[^\s@]+$/.test(profile.name)

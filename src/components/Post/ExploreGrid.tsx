@@ -1,5 +1,6 @@
 'use client';
 
+import { LoadingSkeleton } from '@/components/ui/LoadingSkeleton';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { fetchExplorePosts, type ExplorePost } from '@/lib/postQueries';
@@ -137,9 +138,7 @@ export default function ExploreGrid({ initialPosts, preferredTopics }: { initial
         {showPeople ? (
           <section className="feed-card explore-people">
             {searching ? (
-              <div className="rail-empty" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                <span className="spinner dark" /> Searching…
-              </div>
+              <LoadingSkeleton kind="people" label="Searching people" />
             ) : people.length === 0 ? (
               <div className="rail-empty">No people found for “{term.trim()}”.</div>
             ) : (
@@ -160,7 +159,7 @@ export default function ExploreGrid({ initialPosts, preferredTopics }: { initial
             )}
           </section>
         ) : posts === null ? (
-          <div className="rail-empty" role="status">Loading Explore…</div>
+          <LoadingSkeleton kind="grid" label="Loading Explore" />
         ) : visiblePosts?.length === 0 ? (
           <div className="feed-card">
             <div className="rail-empty">{topicSearch ? `No recent posts for ${topicSearch}.` : 'No posts to explore yet. Be the first to share something.'}</div>
