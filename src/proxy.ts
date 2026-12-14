@@ -29,6 +29,9 @@ export async function proxy(request: NextRequest) {
   }
 
   const { data, error } = await client.auth.getClaims();
+  if (request.nextUrl.pathname === '/') {
+    return redirectTo(new URL(error || !data?.claims.sub ? '/auth/login' : '/posts', request.url));
+  }
   const status = error || !data?.claims.sub ? 'unauthenticated' : await cookieAccess(client, data.claims.aal);
   if (status === 'unauthenticated') {
     const login = new URL('/auth/login', request.url);
@@ -48,6 +51,6 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ['/posts/:path*', '/explore/:path*', '/reels/:path*', '/stories/:path*', '/profile/:path*', '/dashboard/:path*',
+  matcher: ['/', '/posts/:path*', '/explore/:path*', '/reels/:path*', '/stories/:path*', '/profile/:path*', '/dashboard/:path*',
     '/p/:path*', '/chat/:path*', '/channels/:path*', '/notifications/:path*', '/saved', '/settings/:path*'],
 };

@@ -3436,21 +3436,30 @@ button.notif-link:last-child {
   }
 
   .mobile-top {
+    --header-top-inset: env(safe-area-inset-top, 0px);
     display: flex;
     align-items: center;
     gap: 6px;
-    height: calc(54px + env(safe-area-inset-top, 0px));
-    padding: env(safe-area-inset-top, 0px)
+    height: calc(54px + var(--header-top-inset));
+    padding: var(--header-top-inset)
       max(12px, env(safe-area-inset-right, 0px))
       0
       max(12px, env(safe-area-inset-left, 0px));
     border-bottom: 1px solid var(--line);
-    background: rgba(0, 0, 0, 0.86);
-    backdrop-filter: blur(16px);
+    background: var(--bg);
     position: sticky;
     top: 0;
     z-index: 40;
     flex-shrink: 0;
+  }
+
+  @media (display-mode: standalone) and (orientation: portrait) {
+    @supports (-webkit-touch-callout: none) {
+      .mobile-top {
+        // Older Home Screen installs can still draw beneath the iOS status-bar blur.
+        --header-top-inset: calc(env(safe-area-inset-top, 0px) + min(36px, env(safe-area-inset-top, 0px)));
+      }
+    }
   }
 
   .mobile-top .spacer {

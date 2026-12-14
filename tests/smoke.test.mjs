@@ -54,11 +54,11 @@ after(async () => {
 });
 
 const pages = {
-  entry: ['/'],
   authentication: ['/auth/login', '/auth/signup', '/auth/reset', '/auth/verify'],
 };
 
 const protectedPages = {
+  entry: ['/'],
   social: ['/posts', '/saved', '/explore', '/explore/people', '/reels', '/stories', '/profile/smoke-user', '/p/00000000-0000-4000-8000-000000000001'],
   settings: ['/settings', '/settings/story-history'],
   messaging: ['/chat', '/chat/00000000-0000-4000-8000-000000000001', '/channels', '/notifications'],
@@ -360,6 +360,10 @@ test('signed-in SSR renders social routes and keeps creator insights scoped to t
   }
 
   const [member, unrelated] = await Promise.all([createMember(), createMember()]);
+  const entry = await fetch(origin + '/', { redirect: 'manual', headers: { cookie: member.cookie } });
+  assert.equal(entry.status, 307);
+  assert.equal(new URL(entry.headers.get('location'), origin).pathname, '/posts');
+  assert.match(entry.headers.get('cache-control'), /no-store/);
   const oversized = await fetch(origin + '/api/moderation', {
     method: 'POST',
     headers: {

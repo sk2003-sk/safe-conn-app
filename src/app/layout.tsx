@@ -11,14 +11,14 @@ import { getServerSession } from '@/lib/serverSession';
 import { Toaster } from '@/components/ui/Toaster';
 
 const displayFont = localFont({
-  src: './fonts/instrument-serif.ttf',
+  src: './fonts/instrument-serif.woff2',
   weight: '400',
   variable: '--font-display',
   display: 'swap',
   adjustFontFallback: 'Times New Roman',
 });
 const bodyFont = localFont({
-  src: './fonts/geist.ttf',
+  src: './fonts/geist.woff2',
   weight: '100 900',
   variable: '--font-body',
   display: 'swap',
@@ -30,7 +30,7 @@ export const metadata: Metadata = {
     'Share photos and stories, follow people by @username, and chat privately with AI safety checks on every message.',
   applicationName: 'Safe Conn',
   manifest: '/manifest.webmanifest',
-  appleWebApp: { capable: true, statusBarStyle: 'black-translucent', title: 'Safe Conn' },
+  appleWebApp: { capable: true, title: 'Safe Conn' },
 };
 
 export const viewport: Viewport = {
